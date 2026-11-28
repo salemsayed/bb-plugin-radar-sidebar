@@ -263,6 +263,6 @@ export async function speedGate({ iso, setup, reference, builds, out, log, answe
     write(report);
     const regressions = slower(measured.timings, now.timings);
     assert.ok(!regressions.length, `slower than the installed builds measured just now: ${regressions.join("; ")}`);
-    log("the installed builds measured just now are as slow, so the server was busy; the new builds pass");
+    log("the installed builds measured just now are as slow on this server, so the miss is the server, not the new builds; they pass");
   } finally { setup.stop(); }
 }
