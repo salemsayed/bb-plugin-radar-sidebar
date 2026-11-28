@@ -32,6 +32,10 @@ export class Results {
     return row;
   }
 
+  passedViews(scenario, id) {
+    return this.rows.filter(row => row.scenario === scenario && row.id === id && row.pass).map(row => row.view);
+  }
+
   failed() {
     return this.rows.filter(row => !row.pass).length;
   }

@@ -15,7 +15,7 @@ import { speedGate } from "./lib/speed.mjs";
 
 const { values } = parseArgs({ options: {
   radar: { type: "string" }, core: { type: "string" }, out: { type: "string" },
-  only: { type: "string" }, views: { type: "string", default: "desktop,phone" }, case: { type: "string" }, "seed-only": { type: "boolean", default: false }, "speed-gate": { type: "boolean", default: false }, reuse: { type: "boolean", default: false },
+  only: { type: "string" }, views: { type: "string", default: "desktop,phone" }, case: { type: "string" }, "seed-only": { type: "boolean", default: false }, "speed-gate": { type: "boolean", default: false }, "reference-radar": { type: "string" }, "reference-core": { type: "string" }, reuse: { type: "boolean", default: false },
 } });
 
 const out = resolve(values.out ?? join(here, "results"));
@@ -31,6 +31,9 @@ const builds = resolveBuilds({ radar: values.radar, core: values.core });
 log(`Radar ${builds.radar.commit ?? "?"} from ${builds.radar.dir}`);
 log(`core ${builds.core.commit ?? "?"} from ${builds.core.dir}`);
 const setup = new Setup(iso, builds, log);
+const referenceGiven = values["reference-radar"] || values["reference-core"];
+const reference = referenceGiven ? new Setup(iso, resolveBuilds({ radar: values["reference-radar"], core: values["reference-core"] }), log) : null;
+if (reference) log(`speed reference if the baseline is missed: Radar ${reference.builds.radar.commit ?? "?"}, core ${reference.builds.core.commit ?? "?"}`);
 const results = new Results(out, builds);
 
 async function build(view) {
@@ -74,5 +77,5 @@ for (const view of values.views.split(",")) {
 }
 results.write(logLines);
 log(`results: ${join(out, "results.md")}`);
-if (values["speed-gate"] && !results.failed()) await speedGate({ iso, setup, builds, out, log });
+if (values["speed-gate"] && !results.failed()) await speedGate({ iso, setup, reference, builds, out, log, answered: results.passedViews("buttons", "answer") });
 process.exitCode = results.failed() ? 1 : 0;

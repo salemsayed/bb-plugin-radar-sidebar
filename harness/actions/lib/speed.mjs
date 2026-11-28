@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep } from "./bb.mjs";
 import { Bot, chip } from "./seed.mjs";
@@ -10,6 +10,8 @@ import { SCENARIOS } from "./world.mjs";
 const MODES = ["idle", "busy", "reconnected"];
 const VIEWS = ["desktop", "phone"];
 const METRICS = ["typing", "receipt", "result"];
+const MARGIN = 1.5;
+const SLACK_MS = 250;
 
 async function prepareState(driver, bot, mode) {
   const { iso } = driver;
@@ -166,68 +168,101 @@ function summarize(rows) {
   return stats;
 }
 
-export async function speedGate({ iso, setup, builds, out, log }) {
-  const baseline = JSON.parse(readFileSync(new URL("./speed-baseline.json", import.meta.url)));
+function timings(stats, savedReplyMedians) {
+  const flat = {};
+  for (const [key, sample] of Object.entries(stats)) for (const percentile of ["median", "p90"]) flat[`${key} ${percentile}`] = sample[percentile];
+  for (const [view, median] of Object.entries(savedReplyMedians)) flat[`${view} saved reply median`] = median;
+  return flat;
+}
+
+function slower(measured, reference) {
+  return Object.entries(measured).flatMap(([key, ms]) => {
+    const limit = reference[key] * MARGIN + SLACK_MS;
+    return ms > limit ? [`${key}: ${ms} ms exceeds ${limit} ms`] : [];
+  });
+}
+
+async function measureSpeed({ iso, setup, out, log }) {
+  mkdirSync(out, { recursive: true });
+  await setup.fresh(0);
+  iso.run(["settings", "general", "steerActiveThreadOnEnter", "false"]);
+  const bot = await Bot.register(iso, { key: "speed", name: "Speed Bot" });
+  const id = await bot.task({ ask: "Prepare the speed fixture", title: "Speed fixture" });
+  await bot.finish(id, "Speed fixture completed.");
+  const chipSeq = await bot.say(chip(id));
   const rows = [];
+  for (const view of VIEWS) {
+    const driver = await Driver.open(iso, view, out, log);
+    try {
+      for (let index = 0; index < 3; index++) for (const mode of MODES) {
+        const row = await measure(driver, bot, id, chipSeq, mode, index);
+        rows.push(row);
+        log(JSON.stringify(row));
+      }
+    } catch (error) {
+      await driver.page.screenshot({ path: join(out, view + "-failure.png") });
+      throw error;
+    } finally { await driver.close(); }
+  }
+  const stats = summarize(rows);
+  log("Browser interaction timings in milliseconds " + JSON.stringify(stats));
+  const messages = iso.messages(bot.coordinator);
+  const reply = messages.filter(message => message.from === "bot").at(-1);
+  assert.match(reply?.text ?? "", /^Response to: Speed receipt/);
+  const transcript = { messages: messages.length, seq: reply.seq, views: {} };
+  for (const view of VIEWS) {
+    const driver = await Driver.open(iso, view, out, log);
+    const samples = [];
+    try {
+      for (let run = 0; run < 5; run++) samples.push(await measureSavedReply(driver, bot, reply.text));
+    } finally { await driver.close(); }
+    const median = [...samples].sort((a, b) => a - b)[2];
+    transcript.views[view] = { samples, median };
+    log(view + " saved reply visible in " + median + " ms (median)");
+  }
+  const medians = Object.fromEntries(Object.entries(transcript.views).map(([view, { median }]) => [view, median]));
+  return { rows, stats, transcript, timings: timings(stats, medians) };
+}
+
+async function checkAnswers({ iso, out, log, views }) {
+  const answers = {};
+  const scenario = SCENARIOS.find(item => item.key === "buttons");
+  const answer = CASES.find(item => item.scenario === "buttons" && item.id === "answer");
+  for (const view of views) {
+    const owner = await Bot.register(iso, { key: "answer-" + view, name: "Answer " + view + " Bot" });
+    const world = {};
+    await scenario.now(owner, world);
+    const driver = await Driver.open(iso, view, out, log);
+    try {
+      answers[view] = await answer.run({ driver, iso, bot: owner, world });
+      for (const check of answers[view]) assert.ok(check.ok, `${view} ${check.what}: ${check.saw}`);
+      log(view + " answered question remained closed after reload");
+    } finally { await driver.close(); }
+  }
+  return answers;
+}
+
+export async function speedGate({ iso, setup, reference, builds, out, log, answered = [] }) {
+  const baseline = JSON.parse(readFileSync(new URL("./speed-baseline.json", import.meta.url)));
+  const saved = timings(baseline.stats, baseline.transcript.medianMs);
+  const write = report => writeFileSync(join(out, "speed.json"), JSON.stringify({ core: builds.core.commit, radar: builds.radar.commit, ...report }, null, 2));
   try {
-    await setup.fresh(0);
-    iso.run(["settings", "general", "steerActiveThreadOnEnter", "false"]);
-    const bot = await Bot.register(iso, { key: "speed", name: "Speed Bot" });
-    const id = await bot.task({ ask: "Prepare the speed fixture", title: "Speed fixture" });
-    await bot.finish(id, "Speed fixture completed.");
-    const chipSeq = await bot.say(chip(id));
-    for (const view of VIEWS) {
-      const driver = await Driver.open(iso, view, out, log);
-      try {
-        for (let index = 0; index < 3; index++) for (const mode of MODES) {
-          const row = await measure(driver, bot, id, chipSeq, mode, index);
-          rows.push(row);
-          log(JSON.stringify(row));
-        }
-      } catch (error) {
-        await driver.page.screenshot({ path: join(out, view + "-failure.png") });
-        throw error;
-      } finally { await driver.close(); }
-    }
-    const stats = summarize(rows);
-    writeFileSync(join(out, "speed.json"), JSON.stringify({ core: builds.core.commit, radar: builds.radar.commit, rows, stats }, null, 2));
-    log("Browser interaction timings in milliseconds " + JSON.stringify(stats));
-    for (const [key, sample] of Object.entries(stats)) for (const percentile of ["median", "p90"]) {
-      const limit = baseline.stats[key][percentile] * 1.5 + 250;
-      assert.ok(sample[percentile] <= limit, `${key} ${percentile}: ${sample[percentile]} ms exceeds ${limit} ms`);
-    }
-    const messages = iso.messages(bot.coordinator);
-    const reply = messages.filter(message => message.from === "bot").at(-1);
-    assert.match(reply?.text ?? "", /^Response to: Speed receipt/);
-    const transcript = { messages: messages.length, seq: reply.seq, views: {} };
-    for (const view of VIEWS) {
-      const driver = await Driver.open(iso, view, out, log);
-      const samples = [];
-      try {
-        for (let run = 0; run < 5; run++) samples.push(await measureSavedReply(driver, bot, reply.text));
-      } finally { await driver.close(); }
-      const sorted = [...samples].sort((a, b) => a - b);
-      const median = sorted[2];
-      transcript.views[view] = { samples, median };
-      writeFileSync(join(out, "transcript.json"), JSON.stringify(transcript, null, 2));
-      log(view + " saved reply visible in " + median + " ms (median)");
-      const limit = baseline.transcript.medianMs[view] * 1.5 + 250;
-      assert.ok(median <= limit, `${view} saved reply median: ${median} ms exceeds ${limit} ms`);
-    }
-    const answers = {};
-    const scenario = SCENARIOS.find(item => item.key === "buttons");
-    const answer = CASES.find(item => item.scenario === "buttons" && item.id === "answer");
-    for (const view of VIEWS) {
-      const owner = await Bot.register(iso, { key: "answer-" + view, name: "Answer " + view + " Bot" });
-      const world = {};
-      await scenario.now(owner, world);
-      const driver = await Driver.open(iso, view, out, log);
-      try {
-        answers[view] = await answer.run({ driver, iso, bot: owner, world });
-        for (const check of answers[view]) assert.ok(check.ok, `${view} ${check.what}: ${check.saw}`);
-        log(view + " answered question remained closed after reload");
-      } finally { await driver.close(); }
-    }
-    writeFileSync(join(out, "speed.json"), JSON.stringify({ core: builds.core.commit, radar: builds.radar.commit, rows, stats, answers, transcript }, null, 2));
+    const measured = await measureSpeed({ iso, setup, out, log });
+    const report = { rows: measured.rows, stats: measured.stats, transcript: measured.transcript };
+    write(report);
+    const skipped = VIEWS.filter(view => answered.includes(view));
+    if (skipped.length) log(`answer check already passed in this run on ${skipped.join(", ")}; not repeated`);
+    report.answers = await checkAnswers({ iso, out, log, views: VIEWS.filter(view => !answered.includes(view)) });
+    write(report);
+    const misses = slower(measured.timings, saved);
+    if (!misses.length) return;
+    assert.ok(reference, misses.join("; "));
+    log(`slower than the saved baseline (${misses.join("; ")}); measuring the installed builds now to tell a busy server from slower code`);
+    const now = await measureSpeed({ iso, setup: reference, out: join(out, "reference"), log });
+    report.reference = { core: reference.builds.core.commit, radar: reference.builds.radar.commit, rows: now.rows, stats: now.stats, transcript: now.transcript };
+    write(report);
+    const regressions = slower(measured.timings, now.timings);
+    assert.ok(!regressions.length, `slower than the installed builds measured just now: ${regressions.join("; ")}`);
+    log("the installed builds measured just now are as slow, so the server was busy; the new builds pass");
   } finally { setup.stop(); }
 }

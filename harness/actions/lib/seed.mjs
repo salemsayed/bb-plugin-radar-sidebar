@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { sleep } from "./bb.mjs";
 
 const PROVIDER = ["--provider", "scripted-echo", "--model", "claude-sonnet-5-5"];
+const ENVIRONMENT_NOT_READY = /Registration requires an available root coordinator environment/;
 
 const quote = text => JSON.stringify(text);
 const fence = lines => `\`\`\`ui\n${lines.join("\n")}\n\`\`\``;
@@ -46,7 +47,13 @@ export class Bot {
     const thread = iso.json(["thread", "spawn", "--project", bot.project, "--environment", workspace, ...PROVIDER, "--prompt", `${name} starting`]);
     bot.coordinator = thread.id ?? thread.thread.id;
     await iso.idle(bot.coordinator);
-    iso.json(["saelmbot", "bot", "register", "--bot", key, "--thread", bot.coordinator, "--name", name]);
+    await iso.until(`${name} registration`, () => {
+      const result = iso.run(["saelmbot", "bot", "register", "--bot", key, "--thread", bot.coordinator, "--name", name, "--json"], { allowFail: true });
+      if (result.ok) return true;
+      const reason = (result.err || result.out).slice(0, 600);
+      if (!ENVIRONMENT_NOT_READY.test(reason)) throw new Error(`isolated bb saelmbot bot register failed: ${reason}`);
+      return false;
+    }, 60_000, 2_000);
     iso.run(["saelmbot", "result-close", "on", "--bot", key]);
     return bot;
   }
