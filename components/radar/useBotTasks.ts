@@ -74,6 +74,7 @@ function tasksRead(bot?: string, sidebar = false) {
     writeCache: data => writeCache(cacheKey, data),
     absent: isPluginAbsentError,
     refreshMs: BOT_TASKS_REFRESH_MS,
+    keepAliveMs: bot ? 2_000 : undefined,
     events: ["focus", NEEDS_CHANGED],
     key: tasksKey,
     isStale: (incoming, current) =>
@@ -102,18 +103,23 @@ const idleSubscribe = () => () => {};
  * "missing" so the view can say so instead of showing an empty list.
  */
 export function useBotTasks(enabled: boolean, bot?: string): BotTasksState {
+  useBotsPush(enabled, needsChanged);
   return useTasksRead(enabled, readFor(bot));
 }
 
 export function useBotSidebar(enabled: boolean): BotTasksState {
+  useBotsPush(enabled, needsChanged);
   return useTasksRead(enabled, sidebar);
+}
+
+export function useSidebarPanelDetails(enabled: boolean, bot: string): BotTasksState {
+  return useTasksRead(enabled, readFor(bot));
 }
 
 export const refreshBotSidebar = () => sidebar.refresh();
 
 function useTasksRead(enabled: boolean, tasks: typeof fleet): BotTasksState {
   latestSdk = useSdk();
-  useBotsPush(enabled, needsChanged);
   return useSyncExternalStore(enabled ? tasks.subscribe : idleSubscribe, enabled ? tasks.get : idleState);
 }
 

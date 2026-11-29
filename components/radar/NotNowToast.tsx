@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from "react";
+import { SelectedPanel } from "./panel/PanelSelection";
+import { useContext, useEffect, useLayoutEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import { bringBack, dismissToast, type NotNowToast } from "@/lib/notNow";
@@ -22,7 +23,8 @@ function placement(): CSSProperties {
   return { left: `${GAP}px`, bottom: `${Math.round(window.innerHeight - top + 8)}px` };
 }
 
-export function NotNowToastView({ toast, scope, layout = "", inline = false }: { toast: NotNowToast | null; scope?: string; layout?: string; inline?: boolean }) {
+export function NotNowToastView({ toast, scope }: { toast: NotNowToast | null; scope?: string }) {
+  const layout = useContext(SelectedPanel)?.key;
   const [style, setStyle] = useState<CSSProperties>({});
   useLayoutEffect(() => { if (toast) setStyle(placement()); }, [toast?.key, toast?.error, layout]);
   useEffect(() => {
@@ -38,7 +40,7 @@ export function NotNowToastView({ toast, scope, layout = "", inline = false }: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [toast]);
-  if (!toast || inline) return null;
+  if (!toast || !layout) return null;
   return createPortal(<div className="radar-later-toast" data-bb-plugin={scope} role="status" aria-live="polite" data-error={toast.error ? "" : undefined} style={style}>
     <Icon name={toast.error ? "AlertCircle" : "Clock"} aria-hidden="true" />
     <span className="radar-later-toast-text" dir="auto">{toast.error ?? <>Moved to Later: <Isolated text={toast.label} /><span className="radar-later-toast-hint">. Press Control Z to undo, Escape to dismiss.</span></>}</span>

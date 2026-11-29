@@ -1,9 +1,10 @@
 import { BotWorkPanel, type PanelAnchor } from "./panel/BotWorkPanel";
+import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/PanelSelection";
 import { panelItemKey } from "./panel/fromItem";
 import { useThreadClaims } from "./useThreadClaims";
 import { ThreadsSection, threadsSummary } from "./ThreadsSection";
 import { useVisibleSurface } from "@/lib/useVisibleSurface";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { experimental_useSidebarThreads, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { flushSync } from "react-dom";
 import { needsYou, orderedBots, shortModel, type BotTasksData, type BotTasksBot } from "@/lib/botTasks";
@@ -60,10 +61,11 @@ function panelAnchor(row: HTMLElement): PanelAnchor {
 const OPENING_TIMEOUT_MS = 8000;
 const STALE_AFTER_MS = 8000;
 
-function StageRow({ bot, look, current, here, marked, opening, unread, needs, panelOpen, onChat, onShowWork }: {
-  bot: BotTasksBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number; panelOpen: boolean;
+function StageRow({ bot, look, current, here, marked, opening, unread, needs, onChat, onShowWork }: {
+  bot: BotTasksBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
   onChat: () => void; onShowWork: (anchor: PanelAnchor) => void;
 }) {
+  const panelOpen = useContext(SelectedPanel)?.key === bot.key;
   const press = useDeskPress();
   const name = bot.name;
   const needsLabel = needs ? look.pose === "asking" && / for you$/.test(look.line) ? look.line : `${needs} ${needs === 1 ? "question" : "questions"} for you` : "";
@@ -219,7 +221,11 @@ function ownerOf(threadId: string, data: BotTasksData, snapshot: WorkerSnapshot,
 }
 
 
-export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewport, now, onOpen, onShowThreads, unreadChats }: {
+export function DispatchBoard(props: ComponentProps<typeof Board>) {
+  return <PanelSelectionProvider><Board {...props} /></PanelSelectionProvider>;
+}
+
+function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpen, onShowThreads, unreadChats }: {
   data: BotTasksData; state: BotTasksState; activeThreadId: string | null; isCompactViewport: boolean; now: number; onOpen: (id: string, messageSeq?: number) => void; onShowThreads: () => void; deskMenu?: DeskMenu; unreadChats?: ReadonlySet<string>;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -234,11 +240,7 @@ export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewp
   const byId = useMemo(() => new Map(threads.map(thread => [thread.id, thread])), [threads]);
   const visible = useVisibleSurface(root);
   const snapshot = useBotWorkers(data, visible);
-  const [sheet, setSheet] = useState<string | null>(null);
-  const [fromItem, setFromItem] = useState<string | null>(null);
-  const [anchor, setAnchor] = useState<PanelAnchor | undefined>(undefined);
-  const [focusDesks, setFocusDesks] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const select = useSelectPanel();
   const [opening, setOpening] = useState<string | null>(null);
   const [pointerIn, setPointerIn] = useState(false);
   const touchIn = useTouchHold(root);
@@ -273,12 +275,8 @@ export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewp
     };
   }, [pointerIn]);
   useEffect(() => { if (!later.toast) setPointerIn(value => value && !!root.current?.matches(":hover")); }, [later.toast]);
-  const opener = useRef<HTMLElement | null>(null);
   const claims = useThreadClaims();
-  const summaryBot = data.bots.find(b => b.key === sheet);
   useRailHomeCurrent(!!activeThreadId);
-  const close = () => { setSheet(null); opener.current?.focus(); };
-  useEffect(() => { if (sheet && !data.bots.some(b => b.key === sheet)) setSheet(null); }, [data.bots, sheet]);
   useEffect(() => {
     if (!opening) return;
     if (opening === activeThreadId) { setOpening(null); return; }
@@ -305,12 +303,9 @@ export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewp
   };
   const threadNeeds = outsideItems(data, byId);
   const showPanel = (key: string, desks: boolean, from: string | null = null) => (point: PanelAnchor) => {
-    opener.current = document.activeElement as HTMLElement;
-    setKeyboardOpen(!!opener.current?.matches?.(":focus-visible"));
-    setAnchor(point);
-    setFocusDesks(desks);
-    setFromItem(from);
-    setSheet(key);
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
+    select({ key, anchor: point, focusNeeds: desks, fromItem: from, keyboard: !!opener?.matches(":focus-visible"), opener, scope });
   };
   const currentKey = orderedBots(data).find(b => b.coordinatorThreadId === activeThreadId)?.key ?? null;
   const pageKey = useBotPage(!activeThreadId);
@@ -319,7 +314,6 @@ export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewp
   const unreachable = state.status === "error" || state.cached && state.status === "loading" && slow;
   const retry = () => { setRetrying(true); void refreshBotSidebar().finally(() => setRetrying(false)); };
   const staleNote = { asOf: asOf(data.observedAt, now), retrying, onRetry: retry };
-  const inlineUndo = !sheet;
   const armItem = (item: NeedItem) => armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
   const roving = useRoving(list, { item: ".stage-chat", row: ".stage-row", side: ".stage-more", preferred: hereKey });
   const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
@@ -347,7 +341,7 @@ export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewp
         onAnswer={(item, label) => { armItem(item); requestFill(item.threadId, label, boxAnswers(item), true, item.id); open(item.threadId, item.messageSeq); }}
         checking={!fresh && !unreachable} cold={!held.current}
         stale={unreachable ? staleNote : null}
-        inlineUndo={inlineUndo} undo={inlineUndo ? later.toast : null}
+        toast={later.toast}
         onMenu={(item, at) => { if (item.botKey) showPanel(item.botKey, true, panelItemKey(item.id))(panelAnchor(at)); }}
         onNotNow={item => { if (item.notNowKey) void notNow(item.notNowKey, notNowLabel(item)); }}
         parked={id => !!later.pending(id)?.on || data.questions.some(q => q.id === id && q.state === "later")} />
@@ -360,7 +354,7 @@ export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewp
       roving.onKeyDown(event);
     }}>
     {rows.map(({ bot: b, unread, look, current, here, needs }) =>
-      <div role="listitem" key={b.key}><StageRow bot={b} look={look} current={current} here={here} marked={!needMarked} opening={opening === b.coordinatorThreadId} unread={unread} needs={needs} panelOpen={sheet === b.key}
+      <div role="listitem" key={b.key}><StageRow bot={b} look={look} current={current} here={here} marked={!needMarked} opening={opening === b.coordinatorThreadId} unread={unread} needs={needs}
         onChat={() => open(b.coordinatorThreadId)}
         onShowWork={showPanel(b.key, needs > 0)} /></div>)}
     </div>
@@ -369,12 +363,29 @@ export function DispatchBoard({ data: raw, state, activeThreadId, isCompactViewp
     <CollapsedBots root={root} scope={scope} onOpen={open} threads={collapsedThreads} bots={rows.map(({ bot: b, unread, look, current, here, needs }) => ({
       key: b.key, name: b.name, pose: look.pose, status: look.ask ?? [look.whole ?? look.line, look.extra].filter(Boolean).join(" · "), needs, unread, working: look.tone === "busy", current, here, threadId: b.coordinatorThreadId,
     }))} />
-    {summaryBot ? <BotWorkPanel key={`${summaryBot.key}:${focusDesks}`} summary={summaryBot} yours={claims.byBot[summaryBot.key] ?? []} fleet={data} sidebarReady={!state.cached && state.status === "ready"} stale={unreachable ? staleNote : null} askerOf={threadId => botOfThread(threadId, data, byId) ?? data.bots.find(b => b.key === ownerOf(threadId, data, snapshot, byId))?.name} anchor={anchor} focusNeeds={focusDesks} fromItem={fromItem} keyboard={keyboardOpen} snapshot={snapshot} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport} now={now}
-      onShowThreads={onShowThreads}
-      scope={scope}
-      onNavigate={(id, messageSeq) => { flushSync(() => setSheet(null)); opener.current?.focus(); open(id, messageSeq); }}
-      onOpenDesk={(id, messageSeq) => { flushSync(() => setSheet(null)); opener.current?.focus(); openDeskOrThread(id, messageSeq); }}
-      onClose={close} /> : null}
-    <NotNowToastView toast={later.toast} scope={scope} layout={sheet ?? ""} inline={inlineUndo} />
+    <WorkPanel fleet={data} claimed={claims.byBot} sidebarReady={!state.cached && state.status === "ready"} stale={unreachable ? staleNote : null}
+      askerOf={threadId => botOfThread(threadId, data, byId) ?? data.bots.find(b => b.key === ownerOf(threadId, data, snapshot, byId))?.name}
+      snapshot={snapshot} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport} now={now}
+      onShowThreads={onShowThreads} onNavigate={open} onOpenDesk={openDeskOrThread} />
+    <NotNowToastView toast={later.toast} scope={scope} />
   </div>;
+}
+
+function WorkPanel({ claimed, onNavigate, onOpenDesk, ...props }: Omit<ComponentProps<typeof BotWorkPanel>, "summary" | "yours" | "onClose"> & {
+  claimed: Readonly<Record<string, readonly PluginSidebarThread[]>>;
+}) {
+  const selected = useContext(SelectedPanel);
+  const select = useSelectPanel();
+  const summary = selected && props.fleet.bots.find(bot => bot.key === selected.key);
+  useEffect(() => { if (selected && !summary) select(null); }, [selected, summary, select]);
+  if (!selected || !summary) return null;
+  const close = () => { select(null); selected.opener?.focus(); };
+  const leave = (navigate: typeof onNavigate) => (id: string, seq?: number) => {
+    flushSync(() => select(null));
+    selected.opener?.focus();
+    navigate(id, seq);
+  };
+  return <BotWorkPanel {...props} key={`${summary.key}:${selected.focusNeeds}`} summary={summary} scope={selected.scope} yours={claimed[summary.key] ?? []}
+    anchor={selected.anchor} focusNeeds={selected.focusNeeds} fromItem={selected.fromItem} keyboard={selected.keyboard}
+    onClose={close} onNavigate={leave(onNavigate)} onOpenDesk={leave(onOpenDesk ?? onNavigate)} />;
 }

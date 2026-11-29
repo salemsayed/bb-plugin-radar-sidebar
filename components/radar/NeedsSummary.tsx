@@ -1,5 +1,6 @@
+import { SelectedPanel } from "./panel/PanelSelection";
 import { answerRow } from "./answerRow";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { experimental_ThreadActionsMenu as ThreadActionsMenu, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { threadActionTarget } from "./threadActions";
 import { needsYou, orderedBots, sortDesks, type BotTasksData } from "@/lib/botTasks";
@@ -366,7 +367,7 @@ function useHashSeq(): number | null {
 
 export interface StaleNote { asOf: string; retrying: boolean; onRetry: () => void }
 
-export function NeedsSummary({ data, extra, hold, watching = false, seen = false, now, activeThreadId, checking = false, cold = false, stale, undo = null, inlineUndo = false, onOpen, onMenu, onNotNow, onAnswer, parked }: {
+export function NeedsSummary({ data, extra, hold, watching = false, seen = false, now, activeThreadId, checking = false, cold = false, stale, toast = null, onOpen, onMenu, onNotNow, onAnswer, parked }: {
   data: BotTasksData;
   activeThreadId: string | null;
   extra: readonly NeedItem[];
@@ -377,14 +378,15 @@ export function NeedsSummary({ data, extra, hold, watching = false, seen = false
   checking?: boolean;
   cold?: boolean;
   stale?: StaleNote | null;
-  undo?: NotNowToast | null;
-  inlineUndo?: boolean;
+  toast?: NotNowToast | null;
   onOpen: (threadId: string, messageSeq?: number, item?: NeedItem) => void;
   onMenu: (item: NeedItem, at: HTMLElement) => void;
   onNotNow?: (item: NeedItem) => void;
   onAnswer?: (item: NeedItem, label: string) => void;
   parked?: (key: string) => boolean;
 }) {
+  const inlineUndo = !useContext(SelectedPanel);
+  const undo = inlineUndo ? toast : null;
   const outcomes = useSyncExternalStore(subscribeFill, fillOutcomes, fillOutcomes);
   const [all, setAll] = useState(false);
   const [rebase, setRebase] = useState(0);
@@ -634,6 +636,16 @@ function AgeFit({ forms, className }: { forms: readonly string[]; className: str
   return <span ref={ref} className={className}>{forms[fit] ?? ""}</span>;
 }
 
+const NeedQuestion = memo(function NeedQuestion({ what, title, count, lined, lines, name, age }: {
+  what: string; title?: string; count: number; lined: boolean; lines: number; name: string; age: string;
+}) {
+  return <FitLines className="stage-needs-what" forms={lined ? linedForms(what, title, count) : oneForms(what, OPEN_FORMS, title, count)}
+    room={lined ? lines : 0}
+    fallback={lined ? fits => protectedCut(what, count, fits) : undefined}
+    lead={lined ? <span className="stage-needs-lined-who" data-text={name} aria-hidden="true" /> : undefined}
+    trail={lined ? <span className="stage-needs-lined-age" data-text={age} data-trail="" aria-hidden="true" /> : undefined} />;
+});
+
 function NeedRow({ item, bot, now, current, offline, outcome, lined = false, lines = 3, folded: foldedAsked = false, onUnfold, onOpen, onMenu, onNotNow, onAnswer }: {
   item: NeedItem;
   lined?: boolean;
@@ -713,11 +725,8 @@ function NeedRow({ item, bot, now, current, offline, outcome, lined = false, lin
       {bot ? <BotTaskFace bot={bot} size={16} /> : <Icon name="MessageSquare" aria-hidden="true" className="stage-needs-thread-icon" />}
       <span className="stage-needs-copy">
         <span className="stage-needs-who"><b>{shortName}</b><span className="stage-needs-status" aria-hidden="true">{headStatus}</span></span>
-        <FitLines className="stage-needs-what" forms={lined ? linedForms(what, item.title, count) : oneForms(what, OPEN_FORMS, item.title, count)}
-          room={lined ? lines : 0}
-          fallback={lined ? fits => protectedCut(what, count, fits) : undefined}
-          lead={lined ? <span className="stage-needs-lined-who" data-text={shortName} aria-hidden="true" /> : undefined}
-          trail={lined ? <span className="stage-needs-lined-age" data-text={item.state === "later" ? "Later" : item.state ? item.state === "answered" ? "Answered" : "Done" : ageText} data-trail="" aria-hidden="true" /> : undefined} />
+        <NeedQuestion what={what} title={item.title} count={count} lined={lined} lines={lines} name={shortName}
+          age={item.state === "later" ? "Later" : item.state ? item.state === "answered" ? "Answered" : "Done" : ageText} />
         {!folded && !lined && !item.state ? <AskImpact className="stage-needs-impact" text={item.consequence} /> : null}
         {folded ? <span className="stage-needs-unfold" aria-hidden="true">{`${boxAnswers(item).length} answers`}<Icon name="ChevronDown" aria-hidden="true" /></span> : null}
       </span>

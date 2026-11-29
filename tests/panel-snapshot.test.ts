@@ -163,3 +163,30 @@ test("createSharedRead discards out-of-order responses when isStale returns true
   await read.refresh();
   assert.deepEqual(read.get().data, { revision: 11, value: "newer" });
 });
+
+test("a briefly closed panel keeps one shared read and refreshes on the next cold subscription", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  let loads = 0;
+  const read = createSharedRead({
+    load: async () => ++loads, readCache: () => null, writeCache: () => {}, absent: () => false,
+    refreshMs: 60_000, keepAliveMs: 2_000, events: [],
+  });
+  const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+  const first = read.subscribe(() => {});
+  await settle();
+  first();
+  t.mock.timers.tick(1_000);
+  const second = read.subscribe(() => {});
+  await settle();
+  assert.equal(loads, 1);
+  t.mock.timers.tick(2_000);
+  await read.refresh();
+  assert.equal(read.get().data, 2);
+  second();
+  t.mock.timers.tick(2_001);
+  const third = read.subscribe(() => {});
+  await settle();
+  assert.equal(loads, 3);
+  third();
+  t.mock.timers.tick(2_001);
+});

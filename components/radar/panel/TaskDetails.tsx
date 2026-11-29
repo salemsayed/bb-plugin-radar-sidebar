@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { isClosed, type Attempt } from "@/lib/botTasks";
 import { Isolated } from "../Isolated";
-import { capitalFirst, datedHead, mergeRequestWords, workerNames } from "../workText";
+import { capitalFirst, datedHead, hasRelayedQuote, mergeRequestWords, workerNames } from "../workText";
 import type { TaskItem } from "./panelModel";
+import { originalLookup, useRequestOriginals } from "../useRequestOriginals";
 import { quoteShown, taskDetail, type DetailContext } from "./taskDetail";
 import { attemptStatus, dayAndTime } from "./taskWords";
 
@@ -43,7 +44,24 @@ function Fact({ label, text }: { label: string; text: string }) {
   return <p className="panel-fact" dir="auto"><span>{label}</span><Isolated text={text} /></p>;
 }
 
-export function TaskDetails({ item, context, onOpen }: { item: TaskItem; context: DetailContext; onOpen: (threadId: string, messageSeq?: number) => void }) {
+interface TaskDetailsProps {
+  item: TaskItem;
+  context: DetailContext;
+  onOpen: (threadId: string, messageSeq?: number) => void;
+}
+
+export function TaskDetails(props: TaskDetailsProps) {
+  const ask = props.item.task.ask;
+  return ask && hasRelayedQuote(ask.excerpt) ? <RelayedDetails {...props} /> : <Details {...props} />;
+}
+
+function RelayedDetails(props: TaskDetailsProps) {
+  const originals = useRequestOriginals();
+  const context = originals ? { ...props.context, originalOf: originalLookup(originals) } : props.context;
+  return <Details {...props} context={context} />;
+}
+
+function Details({ item, context, onOpen }: TaskDetailsProps) {
   const detail = taskDetail(item, context);
   const { task, attempts } = item;
   const elsewhere = !isClosed(task.displayState) && task.conversationThreadId && !attempts.some(attempt => attempt.threadId === task.conversationThreadId) ? task.conversationThreadId : null;

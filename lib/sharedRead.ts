@@ -18,6 +18,7 @@ export interface SharedReadOptions<T> {
   writeCache: (data: T | null) => void;
   absent: (error: unknown) => boolean;
   refreshMs: number;
+  keepAliveMs?: number;
   events: readonly string[];
   key?: (data: T) => string;
   /** Return true if an incoming response is older than the currently published copy and must be discarded. */
@@ -31,6 +32,7 @@ export function createSharedRead<T>(options: SharedReadOptions<T>): SharedRead<T
   let pending: Promise<void> | null = null;
   let dirty = false;
   let stop: (() => void) | null = null;
+  let release: ReturnType<typeof setTimeout> | null = null;
   let failures = 0;
   let retry: ReturnType<typeof setTimeout> | null = null;
   const key = options.key ?? ((data: T) => JSON.stringify(data));
@@ -102,11 +104,13 @@ export function createSharedRead<T>(options: SharedReadOptions<T>): SharedRead<T
   return {
     get: current,
     subscribe(listener) {
+      if (release !== null) { clearTimeout(release); release = null; }
       listeners.add(listener);
       if (!stop) start();
       return () => {
-        listeners.delete(listener);
-        if (!listeners.size) stop?.();
+        if (!listeners.delete(listener) || listeners.size) return;
+        if (options.keepAliveMs) release = setTimeout(() => { release = null; stop?.(); }, options.keepAliveMs);
+        else stop?.();
       };
     },
     refresh,

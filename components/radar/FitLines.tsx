@@ -8,11 +8,11 @@ export function FitLines({ forms, className, dir = "auto", lead, aside, trail, r
   const key = forms.join("\n");
   const [at, setAt] = useState(0);
   const [cut, setCut] = useState<string | null>(null);
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => { setAt(0); setCut(null); }, [key, width, room]);
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!node || cut !== null || node.scrollHeight <= node.clientHeight + 1) return;
+    if (!node || width === null || cut !== null || node.scrollHeight <= node.clientHeight + 1) return;
     if (at < forms.length - 1) { setAt(at + 1); return; }
     const host = node.parentElement;
     if (!host) return;
@@ -31,7 +31,7 @@ export function FitLines({ forms, className, dir = "auto", lead, aside, trail, r
     if (!node) return;
     const observer = new ResizeObserver(entries => {
       const next = Math.round(entries[0]!.contentRect.width);
-      setWidth(prev => Math.abs(prev - next) > 1 ? next : prev);
+      setWidth(prev => prev === null || Math.abs(prev - next) > 1 ? next : prev);
     });
     observer.observe(node);
     return () => observer.disconnect();
