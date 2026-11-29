@@ -69,14 +69,19 @@ export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = 
   const drag = useRef<number | null>(null);
   const openingUntil = useRef(isCompactViewport ? performance.now() + SETTLE_MS : 0);
   const parkUntil = useRef(0);
+  const revealed = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (document.activeElement !== panel.current && panel.current?.contains(document.activeElement)) return;
     const from = fromItem ? panel.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(fromItem)}"]`) : null;
-    from?.scrollIntoView({ block: "nearest" });
+    if (from && from === revealed.current) return;
+    if (from) {
+      from.scrollIntoView({ block: "nearest" });
+      revealed.current = from;
+    }
     const firstAsk = focusNeeds && keyboard ? (from ?? panel.current)?.querySelector<HTMLElement>(".panel-ask-question") : null;
     if (firstAsk) (firstAsk as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
     else panel.current?.focus({ preventScroll: true });
-  }, [focusNeeds, fromItem, keyboard]);
+  }, [focusNeeds, fromItem, keyboard, detailStatus, bot, snapshot]);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -120,7 +125,7 @@ export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = 
   const jump = (group: Group) => body.current?.querySelector<HTMLElement>(`[data-group="${group}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   const isCurrent = (item: WorkItem) => !!activeThreadId && (item.kind === "task" ? item.task.conversationThreadId === activeThreadId : item.kind === "desk" ? item.desk.threadId === activeThreadId : item.threadId === activeThreadId);
   const deskNavigate = onOpenDesk ?? onNavigate;
-  const rows = (items: readonly WorkItem[]) => <ul className="panel-rows">{items.map(item => <WorkRow key={item.key} item={item} bot={bot} context={context} current={isCurrent(item)} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}</ul>;
+  const rows = (items: readonly WorkItem[]) => <ul className="panel-rows">{items.map(item => <WorkRow key={item.key} selected={item.key === fromItem} item={item} bot={bot} context={context} current={isCurrent(item)} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}</ul>;
   const workersNote = model.workers ? `${model.workers} ${model.workers === 1 ? "worker" : "workers"} running` : undefined;
   const workingAside = model.working.some(item => item.kind !== "task") ? `${model.working.length} active` : workersNote ?? model.working.length;
   const busy = (model.workers ?? 0) > 0 || model.chatting || model.working.length > 0;
@@ -175,7 +180,7 @@ export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = 
         {openCount || detailStatus ? null : <p className="panel-quiet">{quietLine}</p>}
         {detailStatus === "error" && <p role="status">Couldn’t load work details. <button type="button" onClick={retryDetail}>Try again</button></p>}
         {detailStatus === "loading" && <p role="status">Loading work details…</p>}
-        {!detailStatus && <DoneSection today={model.doneToday} earlier={model.doneEarlier} now={now} renderRows={rows} />}
+        {!detailStatus && <DoneSection fromItem={fromItem} today={model.doneToday} earlier={model.doneEarlier} now={now} renderRows={rows} />}
       </div></PanelActionsReady.Provider>
     </div>
   </div>, document.body);

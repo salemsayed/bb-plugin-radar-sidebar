@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/icon";
 import { readStored, writeStored } from "./useListSettings";
 import { threadActionTarget } from "./threadActions";
 import { effectiveIndicator, isRunningThread, shortAgo } from "./time";
+import type { RosterBot } from "./bots";
 import { useThreadClaims } from "./useThreadClaims";
 import { useRoving } from "./useRoving";
 
@@ -56,8 +57,8 @@ export function threadsSummary(threads: readonly PluginSidebarThread[]) {
   return { needs, loud: loud.length, failed: loud.includes("failed"), text: needs ? `${needs} ${needs === 1 ? "needs" : "need"} you` : loud.length ? `${loud.length} new` : "" };
 }
 
-export function ThreadsSection({ activeThreadId, now, onOpen, onShowAll }: { activeThreadId: string | null; now: number; onOpen: (id: string) => void; onShowAll?: () => void }) {
-  const claims = useThreadClaims();
+export function ThreadsSection({ bots, activeThreadId, now, onOpen, onShowAll }: { bots?: RosterBot[]; activeThreadId: string | null; now: number; onOpen: (id: string) => void; onShowAll?: () => void }) {
+  const claims = useThreadClaims(bots);
   const [open, setOpen] = useThreadsOpen();
   const listId = useId();
   const rows = useMemo(() => withDepth(claims.loose), [claims.loose]);

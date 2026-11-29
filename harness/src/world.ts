@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { PluginSidebarThread, PluginThreadActionEntry } from "@get-bb/plugin-sdk/app";
-import type { botTasksSchema, taskDetailSchema } from "@/lib/botTasks";
+import { railWork } from "@/lib/railWork";
+import { botTasksSchema, type taskDetailSchema } from "@/lib/botTasks";
 import type { needsItemSchema } from "@/lib/needs";
 import type { rosterSchema } from "@/components/radar/bots";
 
@@ -38,6 +39,11 @@ export function currentWorld(): World {
 export function answerRpc(plugin: string, method: string, input: unknown): unknown {
   const state = currentWorld();
   state.calls.push({ plugin, method, input });
+  if (method === "rail_activity") {
+    const data = botTasksSchema.parse(state.tasks);
+    return { bots: data.bots.map(bot => ({ threadId: bot.coordinatorThreadId, ...railWork(bot, data.observedAt), reply: null,
+      replyAt: state.sidebarThreads.find(t => t.id === bot.coordinatorThreadId)?.latestAttentionAt ?? null })) };
+  }
   if (method === "bot_tasks") return state.tasks;
   if (method === "bot_questions") return { questions: state.tasks.questions };
   if (method === "bot_panel_snapshot") {

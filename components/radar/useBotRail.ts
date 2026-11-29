@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useSdk } from "@get-bb/plugin-sdk/app";
 import { z } from "zod";
+import { activityContract } from "@/lib/railActivity";
 import { questionSchema } from "@/lib/questionRecords";
 import { NEEDS_CHANGED } from "@/lib/needsClient";
 import { createSharedRead } from "@/lib/sharedRead";
@@ -29,6 +30,15 @@ const asks = createSharedRead<z.infer<typeof saved>>({
   events: ["focus", NEEDS_CHANGED],
   refreshMs: 60_000,
 });
+const activity = createSharedRead({
+  load: () => sdk.plugins.callRpc({ pluginId: "radar-sidebar", method: "rail_activity", input: null, outputSchema: activityContract.rail_activity.output }),
+  readCache: () => null,
+  writeCache: () => {},
+  absent: isPluginAbsentError,
+  events: ["focus", NEEDS_CHANGED],
+  refreshMs: 30_000,
+  keepAliveMs: 2_000,
+});
 const idle = { data: null, status: "loading" as const, cached: false };
 const idleState = () => idle;
 const idleSubscribe = () => () => {};
@@ -37,8 +47,10 @@ export function useBotRail(enabled: boolean) {
   sdk = useSdk();
   const roster = useRosterState(enabled);
   const questions = useSyncExternalStore(enabled ? asks.subscribe : idleSubscribe, enabled ? asks.get : idleState);
-  return { roster, questions };
+  const showActivity = enabled && !!roster.data?.length;
+  const summaries = useSyncExternalStore(showActivity ? activity.subscribe : idleSubscribe, showActivity ? activity.get : idleState);
+  return { roster, questions, summaries };
 }
 
-export const refreshBotRail = () => Promise.all([refreshRoster(), asks.refresh()]);
+export const refreshBotRail = () => Promise.all([refreshRoster(), asks.refresh(), activity.refresh()]);
 export type BotRailState = ReturnType<typeof useBotRail>;
