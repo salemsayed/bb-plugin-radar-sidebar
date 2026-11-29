@@ -10,6 +10,23 @@ await page.evaluate(({ destination, button }) => {
   const id = roster.bots.find(bot => bot.key === destination).coordinatorThreadId;
   const base = '/api/v1/threads/' + id;
   performance.setResourceTimingBufferSize(4000);
+  const saved = JSON.parse(localStorage.getItem('radar-scroll:' + id) || 'null');
+  function scrollError() {
+    const row = document.querySelector('[data-timeline-row-id^="' + id + ':"]');
+    const viewport = row?.closest('[data-page-scroll-viewport]');
+    if (!viewport || !saved) return null;
+    if (saved.atBottom) return Math.round(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop);
+    const line = saved.line;
+    if (!line?.row) return null;
+    let element = viewport.querySelector('[data-timeline-row-id="' + CSS.escape(line.row) + '"]');
+    for (const index of line.path) element = element?.children[index];
+    if (!element) return null;
+    const text = element.textContent ?? '';
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < Math.min(96, text.length); i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    if ((hash | 0) !== line.hash) return null;
+    return Math.round(element.getBoundingClientRect().top - viewport.getBoundingClientRect().top - viewport.clientTop - line.offset);
+  }
   function readable() {
     const selector = ['assistant', 'user-seed'].map(kind => '[data-timeline-row-id^="' + id + ':' + kind + ':"]').join(',');
     for (const row of document.querySelectorAll(selector)) {
@@ -41,6 +58,7 @@ await page.evaluate(({ destination, button }) => {
           return requestAnimationFrame(frame);
         }
         const ms = Math.round(performance.now() - start);
+        const scrollErrorAtText = scrollError();
         setTimeout(() => {
           const resources = performance.getEntriesByType('resource').filter(entry => entry.responseEnd >= start);
           function timing(e) {
@@ -56,11 +74,8 @@ await page.evaluate(({ destination, button }) => {
           const rpc = resources.filter(e => path(e).includes('/rpc/') && e.startTime < start + ms)
             .map(e => ({ name: path(e).split('/plugins/').pop(), ...timing(e) }));
           const readWrites = resources.filter(e => path(e) === base + '/read' && e.startTime >= start).length;
-          const saved = JSON.parse(localStorage.getItem('radar-scroll:' + id) || 'null');
-          const row = document.querySelector('[data-timeline-row-id^="' + id + ':"]');
-          const viewport = row?.closest('[data-page-scroll-viewport]');
-          const bottomGap = viewport ? Math.round(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop) : null;
-          resolve({ ms, timeline: timing(timeline), meta: timing(meta), rpc, readWrites, bottomGap, savedAtBottom: saved?.atBottom ?? null });
+          resolve({ ms, timeline: timing(timeline), meta: timing(meta), rpc, readWrites,
+            savedAtBottom: saved?.atBottom ?? null, scrollErrorAtText, scrollErrorSettled: scrollError() });
         }, 1200);
       }
       requestAnimationFrame(frame);

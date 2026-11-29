@@ -470,6 +470,13 @@ export function rememberScroll(threadId: string, store: ScrollStore, activeCheck
     const reach = veiledAt !== null && now() - placedAt < SPOT_WAIT_MS ? unreachable(anchor, pin) : null;
     const blocked = reach === "card" && now() - placedAt >= CARD_LINE_WAIT_MS ? null : reach;
     if (blocked) { if (spotWaitAt === null) trace("spot-wait", { why: blocked }); spotWaitAt = now(); stable = 0; return; }
+    if (frameTick && veiledAt !== null && !requested && !hostDefers && !cards && spotWaitAt === null && position.line && placed.pin && veiledSince(threadId) !== null) {
+      const box = placed.pin.element.getBoundingClientRect();
+      const bounds = found.getBoundingClientRect();
+      if (box.bottom > bounds.top && box.top < bounds.bottom && Math.abs(box.top - bounds.top - found.clientTop - position.line.offset) <= PLACED_PX) {
+        unveilChat(threadId);
+      }
+    }
     const spotSettled = spotWaitAt === null || stable >= 2 || now() - spotWaitAt > SPOT_SETTLE_MS;
     if (expired || veiledAt === null || !waitLine && !revealing && !cards && steady && spotSettled) settle();
   };
