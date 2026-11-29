@@ -98,7 +98,7 @@ export function useListSettings() {
     ),
     wrapTitles: readStored(LAST_TWO_LINE_TITLES_KEY, "off", ["off", "on"]) === "on",
     grouping: readStored<Grouping>(LAST_GROUPING_KEY, "time", ["time", "project", "section"]),
-    botsSwitch: readStored(LAST_BOTS_SWITCH_KEY, "on", ["off", "on"]) === "on",
+    botsSwitch: readStored(LAST_BOTS_SWITCH_KEY, "off", ["off", "on"]) === "on",
   }));
   const loaded = values !== undefined;
   const density: DensityMode = loaded
@@ -112,7 +112,7 @@ export function useListSettings() {
   // running on the defaults for someone who turned them off.
   const swipeOn = loaded && flag("swipeActions", true);
   // The Bots | Threads switch changes the whole list, so a reload paints the last-seen choice too.
-  const botsSwitch = loaded ? flag("botsSwitch", true) : lastSeen.botsSwitch;
+  const botsSwitch = loaded ? flag("botsSwitch", false) : lastSeen.botsSwitch;
   useEffect(() => {
     if (!loaded) return;
     writeStored(LAST_DEFAULT_DENSITY_KEY, density);

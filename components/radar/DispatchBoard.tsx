@@ -1,29 +1,36 @@
 import { BotWorkPanel, type PanelAnchor } from "./panel/BotWorkPanel";
 import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/PanelSelection";
-import { railAsks } from "./railAsks";
+import { panelItemKey } from "./panel/fromItem";
+import { useThreadClaims } from "./useThreadClaims";
+import { ThreadsSection, threadsSummary } from "./ThreadsSection";
 import { useVisibleSurface } from "@/lib/useVisibleSurface";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { experimental_useSidebarThreads, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { flushSync } from "react-dom";
+import { needsYou, orderedBots, shortModel, type BotTasksData, type BotTasksBot } from "@/lib/botTasks";
 import { asOf, useDeskPress, type DeskMenu } from "./BotsView";
-import { botStyle, type RosterBot } from "./bots";
-import { sentenceEnd } from "./displayText";
+import { botStyle } from "./bots";
+import { keepHyphens, sentenceEnd } from "./displayText";
 import { Icon } from "@/components/ui/icon";
-import { NeedsSummary, boxAnswers, botMenuLabel, notNowLabel, type NeedItem } from "./NeedsSummary";
+import { useBotWorkers, type WorkerSnapshot } from "./useDispatchWorkers";
+import { NeedsSummary, askPlace, boxAnswers, botMenuLabel, needItems, notNowLabel, outsideItems, type NeedItem } from "./NeedsSummary";
 import { useGrowSlot, useTouchHold, useWatching } from "./useGrowSlot";
 import { CollapsedBots } from "./CollapsedBots";
 import { useRoving } from "./useRoving";
-import { ThreadsSection } from "./ThreadsSection";
-import { isRunningThread, shortAgo } from "./time";
-import type { ActivityItem, RailActivity } from "@/lib/railActivity";
-import { StageFace, type StagePose } from "./StageFace";
+import { StageFace } from "./StageFace";
 import { useRailHomeCurrent } from "./useRailHomeCurrent";
+import { needsCount, rowLook, type RowLook } from "./stage";
+import { fitWords } from "./FitLines";
 import { requestFill } from "@/lib/composerFill";
 import { armAskStrip, clearAskStrip, currentAskStrip } from "@/lib/askStrip";
-import { refreshBotRail, type BotRailState } from "./useBotRail";
-import { notNow, useNotNow } from "@/lib/notNow";
+import { refreshBotSidebar, type BotTasksState } from "./useBotTasks";
+import { applyNotNow, notNow, useNotNow } from "@/lib/notNow";
 import { NotNowToastView } from "./NotNowToast";
 
+export function dispatchModel(model: string) {
+  const family = /(?:^|[-/])(sol|astra|terra|opus|fable|sonnet|haiku)(?:[-/]|$)/i.exec(model)?.[1];
+  return family ? family[0].toUpperCase() + family.slice(1).toLowerCase() : shortModel(model);
+}
 const BOT_PAGE = /\/plugins\/orchestrator-mode\/bots\/([a-z0-9-]+)\//;
 function useBotPage(watch: boolean): string | null {
   const read = () => BOT_PAGE.exec(location.pathname)?.[1] ?? null;
@@ -38,6 +45,13 @@ function useBotPage(watch: boolean): string | null {
 }
 
 
+const BLOCKED = ["offline", "overdue", "retrying"];
+export const IN_CHAT = "Working in chat";
+export function dispatchSection(bot: BotTasksBot, running = 0, chatting = false): string {
+  if (bot.tasks.some(t => BLOCKED.includes(t.displayState))) return "In motion";
+  return running || chatting || bot.unlinked.length || bot.tasks.some(t => ["working", "queued"].includes(t.displayState)) ? "In motion" : "On call";
+}
+
 function panelAnchor(row: HTMLElement): PanelAnchor {
   const box = row.getBoundingClientRect();
   const side = row.closest(".stage")?.getBoundingClientRect().right ?? box.right;
@@ -47,22 +61,20 @@ function panelAnchor(row: HTMLElement): PanelAnchor {
 const OPENING_TIMEOUT_MS = 8000;
 const STALE_AFTER_MS = 8000;
 
-function StageRow({ bot, current, here, marked, opening, unread, needs, ask, activity, pose, replyAt, now, onChat, onAsk, onShowWork }: {
-  bot: RosterBot; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
-  activity?: RailActivity; pose: StagePose; replyAt?: number; now: number; ask?: NeedItem;
-  onChat: () => void; onAsk: (item: NeedItem, anchor: PanelAnchor) => void; onShowWork: (anchor: PanelAnchor, item?: string) => void;
+function StageRow({ bot, look, current, here, marked, opening, unread, needs, onChat, onShowWork }: {
+  bot: BotTasksBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
+  onChat: () => void; onShowWork: (anchor: PanelAnchor) => void;
 }) {
   const panelOpen = useContext(SelectedPanel)?.key === bot.key;
   const press = useDeskPress();
   const name = bot.name;
-  const reply = activity?.reply;
-  const fallback = unread ? "Unread reply" : "";
-  const sessionStatus = bot.rolloverBlocked ? "Handover blocked" : pose === "working" && activity?.work?.group !== "working" ? "Working in chat" : null;
-  const spoken = [needs ? `${needs} for you` : "", unread ? "Unread reply" : "", reply, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
-  const tone = pose === "blocked" ? "blocked" : needs ? "ask" : pose === "working" ? "busy" : "calm";
+  const needsLabel = needs ? look.pose === "asking" && / for you$/.test(look.line) ? look.line : `${needs} ${needs === 1 ? "question" : "questions"} for you` : "";
+  const full = look.ask ?? [look.whole ?? look.line, look.extra].filter(Boolean).join(" · ");
+  const when = look.time === "<1m" ? "last reply under a minute ago" : look.time ? `last reply ${look.time} ago` : "";
+  const spoken = [needsLabel, unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
   const row = (element: Element) => element.closest<HTMLElement>(".stage-row") ?? (element as HTMLElement);
   const [hover, setHover] = useState(false);
-  return <div className="stage-row" data-bot={bot.key} data-tone={tone} data-kind={pose === "working" ? "live" : needs ? "ask" : "calm"} data-current={current || undefined} data-here={here && !current || undefined}
+  return <div className="stage-row" data-bot={bot.key} data-tone={look.tone} data-kind={look.kind} data-current={current || undefined} data-here={here && !current || undefined}
       data-opening={opening || undefined} data-unread={unread || undefined} data-needs={needs || undefined} data-hover={hover || undefined} data-panel={panelOpen || undefined}
       style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties} {...press}
       onPointerEnter={event => { if (event.pointerType === "mouse") setHover(true); }}
@@ -80,72 +92,154 @@ function StageRow({ bot, current, here, marked, opening, unread, needs, ask, act
           onShowWork(panelAnchor(event.currentTarget));
         }
       }}>
-      <button type="button" className="stage-chat" data-rove={bot.key} data-thread-id={bot.current} aria-current={marked && (current || here) ? "page" : undefined} aria-busy={opening || undefined}
-        aria-label={`${sentenceEnd([name, spoken].filter(Boolean).join(", "))} Open chat. Right arrow for tasks and settings`} aria-keyshortcuts="ArrowRight" onClick={onChat}>
+      <button type="button" className="stage-chat" data-rove={bot.key} aria-current={marked && (current || here) ? "page" : undefined} aria-busy={opening || undefined}
+        aria-label={`${name}: ${sentenceEnd(spoken)} Open chat. Right arrow for tasks and settings`} aria-keyshortcuts="ArrowRight" title={full} onClick={onChat}>
         <span className="stage-figure">
-          <StageFace botKey={bot.key} name={bot.name} pose={pose} bare />
+          <StageFace botKey={bot.key} name={bot.name} pose={look.pose} bare />
         </span>
         <span className="stage-copy">
           <span className="stage-head">
-            <b title={name}>{name}</b>
+            <b>{name}</b>
             {opening ? <span className="stage-opening" aria-hidden="true" />
               : <span className="stage-aside" aria-hidden="true">
-                {replyAt ? <time className="stage-time" dateTime={new Date(replyAt).toISOString()} title={`Last activity: ${new Date(replyAt).toLocaleString()}`}>{shortAgo(replyAt, now)}</time> : null}
+                {look.time ? <span className="stage-time" title={look.timeTitle}>{look.time}</span> : null}
                 {unread ? <span className="stage-unread-dot" title="New reply" /> : null}
               </span>}
           </span>
-          {sessionStatus ? <span className="rail-chat-status">{sessionStatus}</span> : null}
-          {reply || fallback ? <span className="rail-reply" title={reply ?? fallback} dir="auto">{reply ?? fallback}</span> : null}
+          <FitLine look={look} />
         </span>
       </button>
       <button type="button" className="stage-more" tabIndex={-1} aria-haspopup="dialog" aria-expanded={panelOpen}
-        aria-label={`Work. ${botMenuLabel(name, needs > 0)}`}
-        title={`Open ${name} work`}
+        aria-label={botMenuLabel(name, needs > 0)}
+        title={botMenuLabel(name, needs > 0)}
         onPointerDown={event => event.stopPropagation()}
         onClick={event => { event.stopPropagation(); onShowWork(panelAnchor(row(event.currentTarget))); }}>
-        Work
+        <Icon name="MoreHorizontal" aria-hidden="true" />
       </button>
-      {ask || activity?.blocker || activity?.work ? <div className="rail-actions">
-        {ask ? <button type="button" className="rail-activity" data-group="needs" title={ask.what}
-          onClick={event => onAsk(ask, panelAnchor(row(event.currentTarget)))}>
-          <span>{needs > 1 ? `${needs} asks` : "Asks"}</span><bdi>{ask.what}</bdi>
-        </button> : null}
-        {[activity?.blocker, activity?.work].filter((item): item is ActivityItem => !!item).map(item =>
-          <button type="button" className="rail-activity" data-group={item.group} key={item.key} title={`${item.status} · ${item.title}`}
-            onClick={event => onShowWork(panelAnchor(row(event.currentTarget)), item.key)}>
-            <span>{item.group === "stuck" ? "Blocked" : item.group === "waiting" ? "Waiting" : item.status}</span><bdi>{item.title}</bdi>
-          </button>)}
-      </div> : null}
     </div>;
 }
 
-function ownerOf(threadId: string, bots: readonly RosterBot[], threads: ReadonlyMap<string, PluginSidebarThread>): RosterBot | undefined {
+let lineCanvas: HTMLCanvasElement | null = null;
+const MARK_PX = 10;
+
+function lineWidth(text: string, font: string): number {
+  lineCanvas ??= document.createElement("canvas");
+  const context = lineCanvas.getContext("2d");
+  if (!context) return text.length * 7;
+  context.font = font;
+  return Math.ceil(context.measureText(text).width);
+}
+
+const KEEP_WORD = /[\d#!@/\u2192]|^(?:no|not|never|without|un\w+)$/i;
+
+export function shorterForms(line: string): string[] {
+  const split = /^([^:]{2,24}:\s)(.+)$/.exec(line);
+  const lead = split?.[1] ?? "";
+  const words = (split?.[2] ?? line).split(" ");
+  if (words.length < 3 || words.some(word => !/^[\p{L}'\u2019-]+$/u.test(word))) return [];
+  if (words.length > 7) return [];
+  const forms: { text: string; first: boolean }[] = [];
+  const free = words.length - 1;
+  for (let mask = 1; mask < 1 << free; mask++) {
+    const kept = words.filter((word, i) => i === free || !(mask & 1 << i));
+    const dropped = words.filter((word, i) => i < free && mask & 1 << i);
+    if (kept.length < 2 || dropped.some(word => KEEP_WORD.test(word))) continue;
+    const text = kept.join(" ");
+    forms.push({ text: `${lead}${text[0]!.toUpperCase()}${text.slice(1)}`, first: !(mask & 1) });
+  }
+  return forms.sort((a, b) => b.text.length - a.text.length || Number(b.first) - Number(a.first)).map(form => form.text);
+}
+
+const FitLine = memo(function FitLine({ look }: { look: RowLook }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const options = useMemo(() => [look.line, ...(look.alts ?? [])], [look.line, look.alts]);
+  const [pick, setPick] = useState(0);
+  const [cut, setCut] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) { setPick(0); setCut(null); return; }
+    const measure = () => {
+      const style = getComputedStyle(box);
+      const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room = box.clientWidth - (look.tone === "ask" || look.tone === "busy" || look.tone === "blocked" ? MARK_PX : 0);
+      const fits = (option: string) => lineWidth(option, font) <= room;
+      const whole = options.findIndex(option => !/\u2026$/.test(option) && fits(option));
+      if (whole >= 0 || room <= 0) { setPick(Math.max(whole, 0)); setCut(null); return; }
+      const plain = options.filter(option => !/\u2026$/.test(option));
+      const narrowest = [...plain].sort((a, b) => lineWidth(a, font) - lineWidth(b, font))[0] ?? options[0]!;
+      const shorter = look.exact ? undefined : plain.flatMap(shorterForms).find(fits);
+      if (shorter) { setCut(shorter); return; }
+      if (look.bare && fits(look.bare)) { setCut(look.bare); return; }
+      const at = options.findIndex(fits);
+      setPick(at >= 0 ? at : 0);
+      setCut(at >= 0 ? null : fitWords(narrowest, fits));
+    };
+    let measuredWidth: number | undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry || entry.contentRect.width === measuredWidth) return;
+      measuredWidth = entry.contentRect.width;
+      measure();
+    });
+    observer.observe(box);
+
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => { observer.disconnect(); document.fonts?.removeEventListener("loadingdone", measure); };
+  }, [options, look.tone, look.exact, look.bare]);
+  const said = look.whole ?? look.line;
+  const shown = cut ?? options[pick] ?? look.line;
+  return <span className="stage-line" ref={ref} title={shown !== said ? said : undefined}><bdi>{keepHyphens(shown)}</bdi></span>;
+}, ({ look: previous }, { look: next }) =>
+  previous.line === next.line && previous.whole === next.whole && previous.tone === next.tone
+  && previous.exact === next.exact && previous.bare === next.bare
+  && (previous.alts === next.alts || previous.alts?.length === next.alts?.length
+    && previous.alts?.every((line, index) => line === next.alts?.[index]) === true));
+
+function botOfThread(threadId: string, data: BotTasksData, threads: ReadonlyMap<string, PluginSidebarThread>): string | undefined {
+  const byCoordinator = new Map(data.bots.map(b => [b.coordinatorThreadId, b.name]));
   let id: string | null | undefined = threadId;
   for (let hop = 0; id && hop < 4; hop++) {
-    const currentId: string = id;
-    const bot = bots.find(bot => bot.current === currentId || bot.coordinatorIds?.includes(currentId) || bot.deskThreadIds?.includes(currentId));
-    if (bot) return bot;
+    const name = byCoordinator.get(id);
+    if (name) return name;
     const thread = threads.get(id);
     id = thread?.lifecycleOwnerThreadId ?? thread?.parentThreadId;
   }
   return undefined;
 }
 
+function ownerOf(threadId: string, data: BotTasksData, snapshot: WorkerSnapshot, threads: ReadonlyMap<string, PluginSidebarThread>): string | null {
+  const direct = (id: string) => data.bots.find(b => b.coordinatorThreadId === id || b.sidebarThreadIds?.includes(id) || b.desks.some(desk => desk.threadId === id)
+    || b.tasks.some(task => task.conversationThreadId === id || task.needs?.threadId === id || (snapshot.byTask[task.id] ?? []).some(a => a.threadId === id))
+    || (snapshot.byBot[b.key] ?? []).some(a => a.threadId === id))?.key;
+  let id: string | null | undefined = threadId;
+  for (let hop = 0; id && hop < 4; hop++) {
+    const key = direct(id);
+    if (key) return key;
+    const thread = threads.get(id);
+    id = thread?.lifecycleOwnerThreadId ?? thread?.parentThreadId;
+  }
+  return null;
+}
+
+
 export function DispatchBoard(props: ComponentProps<typeof Board>) {
   return <PanelSelectionProvider><Board {...props} /></PanelSelectionProvider>;
 }
 
-function Board({ bots, state, activeThreadId, isCompactViewport, now, onOpen, onShowThreads, unreadChats }: {
-  bots: RosterBot[]; state: BotRailState; activeThreadId: string | null; isCompactViewport: boolean; now: number; onOpen: (id: string, messageSeq?: number) => void; onShowThreads: () => void; deskMenu?: DeskMenu; unreadChats?: ReadonlySet<string>;
+function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpen, onShowThreads, unreadChats }: {
+  data: BotTasksData; state: BotTasksState; activeThreadId: string | null; isCompactViewport: boolean; now: number; onOpen: (id: string, messageSeq?: number) => void; onShowThreads: () => void; deskMenu?: DeskMenu; unreadChats?: ReadonlySet<string>;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const feed = state.questions;
-  const fresh = feed.status === "ready" && !feed.cached;
+  const fresh = state.status !== "loading";
+  const held = useRef<BotTasksData | null | undefined>(undefined);
+  if (held.current === undefined) held.current = state.cached ? raw : null;
+  if (fresh) held.current = null;
   const later = useNotNow();
+  const data = applyNotNow(held.current ?? raw, later);
   const { threads } = experimental_useSidebarThreads();
   const byId = useMemo(() => new Map(threads.map(thread => [thread.id, thread])), [threads]);
   const visible = useVisibleSurface(root);
+  const snapshot = useBotWorkers(data, visible);
   const select = useSelectPanel();
   const [opening, setOpening] = useState<string | null>(null);
   const [pointerIn, setPointerIn] = useState(false);
@@ -160,10 +254,10 @@ function Board({ bots, state, activeThreadId, isCompactViewport, now, onOpen, on
   const [retrying, setRetrying] = useState(false);
   const inside = (target: EventTarget | null) => target instanceof Node && !!root.current?.contains(target);
   useEffect(() => {
-    if (feed.status !== "loading") { setSlow(false); return; }
+    if (state.status !== "loading") { setSlow(false); return; }
     const timer = setTimeout(() => setSlow(true), Math.max(0, STALE_AFTER_MS - (Date.now() - mountedAt)));
     return () => clearTimeout(timer);
-  }, [feed.status, mountedAt]);
+  }, [state.status, mountedAt]);
   useEffect(() => {
     if (!pointerIn) return;
     const check = (event: PointerEvent) => { if (!inside(event.target)) setPointerIn(false); };
@@ -181,6 +275,7 @@ function Board({ bots, state, activeThreadId, isCompactViewport, now, onOpen, on
     };
   }, [pointerIn]);
   useEffect(() => { if (!later.toast) setPointerIn(value => value && !!root.current?.matches(":hover")); }, [later.toast]);
+  const claims = useThreadClaims();
   useRailHomeCurrent(!!activeThreadId);
   useEffect(() => {
     if (!opening) return;
@@ -206,59 +301,50 @@ function Board({ bots, state, activeThreadId, isCompactViewport, now, onOpen, on
     if (detail.handled) return;
     open(id, messageSeq);
   };
-  const asks = railAsks(feed.data?.questions ?? [], bots, byId)
-    .filter(item => !item.notNowKey || !later.pending(item.notNowKey)?.on);
+  const threadNeeds = outsideItems(data, byId);
   const showPanel = (key: string, desks: boolean, from: string | null = null) => (point: PanelAnchor) => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
     select({ key, anchor: point, focusNeeds: desks, fromItem: from, keyboard: !!opener?.matches(":focus-visible"), opener, scope });
   };
-  const currentKey = bots.find(b => b.current === activeThreadId)?.key ?? null;
+  const currentKey = orderedBots(data).find(b => b.coordinatorThreadId === activeThreadId)?.key ?? null;
   const pageKey = useBotPage(!activeThreadId);
-  const hereKey = currentKey ?? (activeThreadId ? ownerOf(activeThreadId, bots, byId)?.key : pageKey);
-  const needMarked = asks.some(item => item.threadId === activeThreadId);
-  const unreachable = feed.status === "error" || feed.status === "missing" || feed.status === "loading" && slow;
-  const retry = () => { setRetrying(true); void refreshBotRail().finally(() => setRetrying(false)); };
-  const staleNote = { asOf: feed.data ? asOf(feed.data.observedAt, now) : "last check", retrying, onRetry: retry };
+  const hereKey = currentKey ?? (activeThreadId ? ownerOf(activeThreadId, data, snapshot, byId) : pageKey && data.bots.some(b => b.key === pageKey) ? pageKey : null);
+  const needMarked = !!activeThreadId && (data.bots.some(b => b.tasks.some(t => t.displayState === "needs" && askPlace(t, b.coordinatorThreadId).threadId === activeThreadId) || b.desks.some(d => needsYou(d) && (d.threadId ?? b.coordinatorThreadId) === activeThreadId)) || threadNeeds.some(item => item.threadId === activeThreadId));
+  const unreachable = state.status === "error" || state.cached && state.status === "loading" && slow;
+  const retry = () => { setRetrying(true); void refreshBotSidebar().finally(() => setRetrying(false)); };
+  const staleNote = { asOf: asOf(data.observedAt, now), retrying, onRetry: retry };
   const armItem = (item: NeedItem) => armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
   const roving = useRoving(list, { item: ".stage-chat", row: ".stage-row", side: ".stage-more", preferred: hereKey });
   const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
-  const openAsks = asks.flatMap(item => [item.id, item.notNowKey]).join("\n");
+  const loose = threadsSummary(claims.ready ? claims.loose : []);
+  const collapsedThreads = { text: loose.text, tone: loose.needs ? "needs" as const : loose.failed ? "failed" as const : loose.loud ? "unread" as const : null, count: claims.ready ? claims.loose.length : null };
+  const openAsks = needItems(data).filter(item => item.kind === "ask").map(item => item.id).join("\n");
   useEffect(() => {
     const strip = currentAskStrip();
-    if (strip && fresh && !openAsks.split("\n").includes(strip.questionId ?? strip.key)) clearAskStrip(strip.key);
+    if (strip && fresh && !openAsks.split("\n").includes(strip.key)) clearAskStrip(strip.key);
   }, [openAsks, fresh]);
-  const summaries = useMemo(() => new Map(state.summaries.data?.bots.map(row => [row.threadId, row])), [state.summaries.data]);
-  const rows = bots.map(bot => {
-    const activity = summaries.get(bot.current);
-    const thread = byId.get(bot.current);
-    const unread = !!unreadChats?.has(bot.current) && activeThreadId !== bot.current;
-    const open = asks.filter(item => item.botKey === bot.key);
-    const working = activity?.work?.group === "working" || !!thread && isRunningThread(thread);
-    const pose: StagePose = activity?.blocker || bot.rolloverBlocked ? "blocked" : open.length ? "asking" : working ? "working" : unread ? "unread" : activity?.work?.group === "waiting" ? "waiting" : activity?.work?.group === "done" ? "done" : "idle";
-    return { bot, activity, pose, unread, working, current: (opening ?? activeThreadId) === bot.current, here: !opening && hereKey === bot.key,
-      needs: open.length, ask: open[0], replyAt: thread?.latestAttentionAt ?? activity?.replyAt ?? undefined };
+  const rows = orderedBots(data).map(b => {
+    const unread = !!unreadChats?.has(b.coordinatorThreadId) && activeThreadId !== b.coordinatorThreadId;
+    const workers = snapshot.byBot[b.key] ?? [];
+    const look = rowLook(b, { running: workers.length, runningTitle: workers[0]?.title, failedChecks: snapshot.failedChecks, chatting: snapshot.chat.has(b.key), unread, now, lastReply: byId.get(b.coordinatorThreadId)?.latestAttentionAt });
+    const current = opening ? opening === b.coordinatorThreadId : activeThreadId === b.coordinatorThreadId;
+    return { bot: b, unread, look, current, here: !opening && hereKey === b.key, needs: needsCount(b, data.tallies) };
   });
-  const openAsk = (item: NeedItem, point: PanelAnchor) => {
-    if (item.inPanel) { showPanel(item.botKey, true, item.panelKey)(point); return; }
-    if (item.kind === "desk") { openDeskOrThread(item.threadId, item.messageSeq); return; }
-    armItem(item);
-    open(item.threadId, item.messageSeq);
-  };
   return <div className="stage" ref={root}
     onPointerEnter={event => { if (event.pointerType === "mouse" && inside(event.target)) setPointerIn(true); }}
     onPointerLeave={() => setPointerIn(false)}
     onFocus={event => { if (inside(event.target)) setKeysIn((event.target as HTMLElement).matches(":focus-visible")); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setKeysIn(false); }}>
     <div className="stage-needs-slot" ref={slot}><div ref={slotInner}>
-      <NeedsSummary bots={bots} asks={asks} hold={pointerIn || keysIn || touchIn} watching={watching} seen={visible} now={now} activeThreadId={activeThreadId} onOpen={(id, seq, item) => { if (item?.kind === "desk") { openDeskOrThread(id, seq); return; } if (item?.kind === "ask" && !item.state) armItem(item); open(id, seq); }}
+      <NeedsSummary data={data} extra={threadNeeds} hold={pointerIn || keysIn || touchIn} watching={watching} seen={visible} now={now} activeThreadId={activeThreadId} onOpen={(id, seq, item) => { if (item?.kind === "desk") { openDeskOrThread(id, seq); return; } if (item?.kind === "ask" && !item.state) armItem(item); open(id, seq); }}
         onAnswer={(item, label) => { armItem(item); requestFill(item.threadId, label, boxAnswers(item), true, item.id); open(item.threadId, item.messageSeq); }}
-        checking={!fresh && !unreachable} cold={!feed.data}
+        checking={!fresh && !unreachable} cold={!held.current}
         stale={unreachable ? staleNote : null}
         toast={later.toast}
-        onMenu={(item, at) => { if (item.botKey) showPanel(item.botKey, true, item.panelKey)(panelAnchor(at)); }}
+        onMenu={(item, at) => { if (item.botKey) showPanel(item.botKey, true, panelItemKey(item.id))(panelAnchor(at)); }}
         onNotNow={item => { if (item.notNowKey) void notNow(item.notNowKey, notNowLabel(item)); }}
-        parked={id => !!later.pending(id)?.on || !!feed.data?.questions.some(q => q.id === id && q.state === "later")} />
+        parked={id => !!later.pending(id)?.on || data.questions.some(q => q.id === id && q.state === "later")} />
       </div>
     </div>
     <div className="stage-bots" role="list" aria-label="Bots" ref={list} onFocus={roving.onFocus} onKeyDown={event => {
@@ -267,31 +353,30 @@ function Board({ bots, state, activeThreadId, isCompactViewport, now, onOpen, on
       if (event.key === "ArrowUp" && above && event.target === first) { event.preventDefault(); above.focus(); return; }
       roving.onKeyDown(event);
     }}>
-    {rows.map(({ bot, unread, current, here, needs, ask, activity, pose, replyAt }) =>
-      <div role="listitem" key={bot.key}><StageRow bot={bot} current={current} here={here} marked={!needMarked} opening={opening === bot.current}
-        unread={unread} needs={needs} ask={ask} activity={activity} pose={pose} replyAt={replyAt} now={now}
-        onChat={() => open(bot.current)} onAsk={openAsk}
-        onShowWork={(point, item) => showPanel(bot.key, !item && needs > 0, item)(point)} /></div>)}
+    {rows.map(({ bot: b, unread, look, current, here, needs }) =>
+      <div role="listitem" key={b.key}><StageRow bot={b} look={look} current={current} here={here} marked={!needMarked} opening={opening === b.coordinatorThreadId} unread={unread} needs={needs}
+        onChat={() => open(b.coordinatorThreadId)}
+        onShowWork={showPanel(b.key, needs > 0)} /></div>)}
     </div>
-    {state.summaries.status === "error" || state.summaries.status === "missing" ? <button type="button" className="radar-threads-all" onClick={retry}>Work summaries unavailable · Retry</button> : null}
-    <ThreadsSection bots={bots} activeThreadId={activeThreadId} now={now} onOpen={open} />
-    <button type="button" className="radar-threads-all" onClick={onShowThreads}>All threads<Icon name="ChevronRight" aria-hidden="true" /></button>
-    <CollapsedBots root={root} scope={scope} onOpen={open} onShowThreads={onShowThreads} bots={rows.map(({ bot, unread, current, here, needs, pose, working, activity, ask }) => ({
-      key: bot.key, name: bot.name, pose, working, status: [ask?.what, activity?.blocker?.title, activity?.work?.title, activity?.reply].filter(Boolean).join(" · "), needs, unread, current, here, threadId: bot.current,
+    {data.notFiled.length ? <button className="dispatch-unfiled" onClick={onShowThreads}>{data.notFiled.length} not filed · All threads</button> : null}
+    <ThreadsSection activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} />
+    <CollapsedBots root={root} scope={scope} onOpen={open} threads={collapsedThreads} bots={rows.map(({ bot: b, unread, look, current, here, needs }) => ({
+      key: b.key, name: b.name, pose: look.pose, status: look.ask ?? [look.whole ?? look.line, look.extra].filter(Boolean).join(" · "), needs, unread, working: look.tone === "busy", current, here, threadId: b.coordinatorThreadId,
     }))} />
-    <WorkPanel bots={bots} askerOf={threadId => ownerOf(threadId, bots, byId)?.name}
-      activeThreadId={activeThreadId} isCompactViewport={isCompactViewport} now={now}
+    <WorkPanel fleet={data} claimed={claims.byBot} sidebarReady={!state.cached && state.status === "ready"} stale={unreachable ? staleNote : null}
+      askerOf={threadId => botOfThread(threadId, data, byId) ?? data.bots.find(b => b.key === ownerOf(threadId, data, snapshot, byId))?.name}
+      snapshot={snapshot} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport} now={now}
       onShowThreads={onShowThreads} onNavigate={open} onOpenDesk={openDeskOrThread} />
     <NotNowToastView toast={later.toast} scope={scope} />
   </div>;
 }
 
-function WorkPanel({ bots, onNavigate, onOpenDesk, ...props }: Omit<ComponentProps<typeof BotWorkPanel>, "identity" | "onClose"> & {
-  bots: RosterBot[];
+function WorkPanel({ claimed, onNavigate, onOpenDesk, ...props }: Omit<ComponentProps<typeof BotWorkPanel>, "summary" | "yours" | "onClose"> & {
+  claimed: Readonly<Record<string, readonly PluginSidebarThread[]>>;
 }) {
   const selected = useContext(SelectedPanel);
   const select = useSelectPanel();
-  const summary = selected && bots.find(bot => bot.key === selected.key);
+  const summary = selected && props.fleet.bots.find(bot => bot.key === selected.key);
   useEffect(() => { if (selected && !summary) select(null); }, [selected, summary, select]);
   if (!selected || !summary) return null;
   const close = () => { select(null); selected.opener?.focus(); };
@@ -300,7 +385,7 @@ function WorkPanel({ bots, onNavigate, onOpenDesk, ...props }: Omit<ComponentPro
     selected.opener?.focus();
     navigate(id, seq);
   };
-  return <BotWorkPanel {...props} key={`${summary.key}:${selected.focusNeeds}:${selected.fromItem ?? ""}`} identity={summary} scope={selected.scope}
+  return <BotWorkPanel {...props} key={`${summary.key}:${selected.focusNeeds}`} summary={summary} scope={selected.scope} yours={claimed[summary.key] ?? []}
     anchor={selected.anchor} focusNeeds={selected.focusNeeds} fromItem={selected.fromItem} keyboard={selected.keyboard}
     onClose={close} onNavigate={leave(onNavigate)} onOpenDesk={leave(onOpenDesk ?? onNavigate)} />;
 }

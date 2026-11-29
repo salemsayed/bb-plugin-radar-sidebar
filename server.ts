@@ -7,7 +7,6 @@
 // waiting on Salem (from its saved Needs You items), and the Working peek's
 // per-thread digests.
 import { registerAnswerAdmission } from "./lib/answerAdmission";
-import { registerRailActivity } from "./lib/railActivityServer";
 import { registerScroll } from "./lib/scrollServer";
 import { registerPresence } from "./lib/presenceServer";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
@@ -117,8 +116,8 @@ export default async function plugin(bb: BbPluginApi) {
     botsSwitch: {
       type: "boolean",
       label: "Bots sidebar",
-      description: "Show bot chats, unread replies and questions. Open Work for a bot’s tasks and workers, or All threads to browse the thread list.",
-      default: true,
+      description: "One list: each bot's tasks from bb-salem-bots on top, and a Threads section at the bottom, collapsed by default, with only the threads no bot owns. Each device remembers whether Threads is open. All threads stays in a bot's ⋯ menu. Off restores the list as it was.",
+      default: false,
     },
     swipeActions: {
       type: "boolean",
@@ -145,7 +144,6 @@ export default async function plugin(bb: BbPluginApi) {
 
   await registerPresence(bb);
   registerScroll(bb);
-  registerRailActivity(bb);
   registerAnswerAdmission(bb);
   const needs = createNeedsServer(bb);
   bb.rpc.register(needsRpcContract, needs.handlers);

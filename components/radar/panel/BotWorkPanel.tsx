@@ -2,18 +2,21 @@ import { DeskHistory } from "../DeskHistory";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
-import type { RosterBot } from "../bots";
+import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
 import { automationsHref } from "../automationsLink";
 import { useCoordinatorTarget } from "../BotDeskMenu";
 import { BotMenu } from "../BotMenu";
 import { BotTaskFace } from "../BotsView";
 import { botStyle } from "../bots";
 import { ago } from "../elapsed";
-import { useThreadClaims } from "../useThreadClaims";
+import type { WorkerSnapshot } from "../useDispatchWorkers";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { usePanelWork } from "./usePanelWork";
 import { PanelActionsReady } from "./PanelActionsReady";
 import { DeskAskCard, TaskAskCard, type Navigate, type Park } from "./AskCard";
 import { DoneSection } from "./DoneSection";
+import type { StaleNote } from "../NeedsSummary";
+import { StaleLine } from "../StaleLine";
 import { panelModel, panelTally, type WorkItem } from "./panelModel";
 import { GROUP_TITLE, type Group } from "./status";
 import { StatusMark } from "./StatusMark";
@@ -57,31 +60,25 @@ function Section({ group, title, aside, children }: { group: Group | "yours"; ti
   </section>;
 }
 
-export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = null, keyboard = false, activeThreadId, isCompactViewport, now, scope, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
-  identity: RosterBot; anchor?: PanelAnchor; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
+export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focusNeeds = false, fromItem = null, keyboard = false, snapshot, activeThreadId, isCompactViewport, now, scope, stale = null, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
+  summary: BotTasksBot; fleet: BotTasksData; sidebarReady: boolean; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; stale?: StaleNote | null; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; snapshot: WorkerSnapshot; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
   onNavigate: Navigate; onOpenDesk?: Navigate; onClose: () => void; onShowThreads?: () => void;
 }) {
-  const yours = useThreadClaims().byBot[identity.key] ?? [];
-  const { bot, snapshot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(identity);
+  const { bot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(summary, fleet, sidebarReady);
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const target = useCoordinatorTarget(bot.coordinatorThreadId);
   const drag = useRef<number | null>(null);
   const openingUntil = useRef(isCompactViewport ? performance.now() + SETTLE_MS : 0);
   const parkUntil = useRef(0);
-  const revealed = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (document.activeElement !== panel.current && panel.current?.contains(document.activeElement)) return;
     const from = fromItem ? panel.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(fromItem)}"]`) : null;
-    if (from && from === revealed.current) return;
-    if (from) {
-      from.scrollIntoView({ block: "nearest" });
-      revealed.current = from;
-    }
+    from?.scrollIntoView({ block: "nearest" });
     const firstAsk = focusNeeds && keyboard ? (from ?? panel.current)?.querySelector<HTMLElement>(".panel-ask-question") : null;
     if (firstAsk) (firstAsk as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
     else panel.current?.focus({ preventScroll: true });
-  }, [focusNeeds, fromItem, keyboard, detailStatus, bot, snapshot]);
+  }, [focusNeeds, fromItem, keyboard]);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -125,7 +122,7 @@ export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = 
   const jump = (group: Group) => body.current?.querySelector<HTMLElement>(`[data-group="${group}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   const isCurrent = (item: WorkItem) => !!activeThreadId && (item.kind === "task" ? item.task.conversationThreadId === activeThreadId : item.kind === "desk" ? item.desk.threadId === activeThreadId : item.threadId === activeThreadId);
   const deskNavigate = onOpenDesk ?? onNavigate;
-  const rows = (items: readonly WorkItem[]) => <ul className="panel-rows">{items.map(item => <WorkRow key={item.key} selected={item.key === fromItem} item={item} bot={bot} context={context} current={isCurrent(item)} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}</ul>;
+  const rows = (items: readonly WorkItem[]) => <ul className="panel-rows">{items.map(item => <WorkRow key={item.key} item={item} bot={bot} context={context} current={isCurrent(item)} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}</ul>;
   const workersNote = model.workers ? `${model.workers} ${model.workers === 1 ? "worker" : "workers"} running` : undefined;
   const workingAside = model.working.some(item => item.kind !== "task") ? `${model.working.length} active` : workersNote ?? model.working.length;
   const busy = (model.workers ?? 0) > 0 || model.chatting || model.working.length > 0;
@@ -157,7 +154,8 @@ export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = 
         <button className="dispatch-close" aria-label={`Close ${bot.name}`} onClick={onClose}><Icon name="X" aria-hidden="true" /></button>
       </header>
       {tally.length ? <p className="panel-tally">{tally.map(part => <button key={part.group} type="button" className="panel-tally-part" data-group={part.group} title={`Jump to ${GROUP_TITLE[part.group]}`} onClick={() => jump(part.group)}><StatusMark mark={TALLY_MARK[part.group]} /><b>{part.count}</b> {part.label}</button>)}</p>
-        : detailStatus ? null : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : "Nothing open"}</p>}
+        : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : "Nothing open"}</p>}
+      {stale ? <StaleLine stale={stale} className="panel-stale" /> : null}
       <nav className="dispatch-panel-actions" aria-label={`${bot.name} actions`}>
         {activeThreadId === bot.coordinatorThreadId ? null : <button className="dispatch-chat-pill" onClick={() => onNavigate(bot.coordinatorThreadId)}><Icon name="MessageSquare" aria-hidden="true" />Chat</button>}
         <a className="dispatch-automations" href={automationsHref(bot.key)} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClose(); }}><Icon name="Clock" aria-hidden="true" />Automations</a>
@@ -180,7 +178,7 @@ export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = 
         {openCount || detailStatus ? null : <p className="panel-quiet">{quietLine}</p>}
         {detailStatus === "error" && <p role="status">Couldn’t load work details. <button type="button" onClick={retryDetail}>Try again</button></p>}
         {detailStatus === "loading" && <p role="status">Loading work details…</p>}
-        {!detailStatus && <DoneSection fromItem={fromItem} today={model.doneToday} earlier={model.doneEarlier} now={now} renderRows={rows} />}
+        {!detailStatus && <DoneSection today={model.doneToday} earlier={model.doneEarlier} now={now} renderRows={rows} />}
       </div></PanelActionsReady.Provider>
     </div>
   </div>, document.body);

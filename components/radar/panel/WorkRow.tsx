@@ -23,14 +23,14 @@ function Copy({ item }: { item: WorkItem }) {
   </span>;
 }
 
-export function WorkRow({ item, bot, context, current, onNavigate, onOpenDesk, onPark, selected = false }: { item: WorkItem; bot: BotTasksBot; context: DetailContext; current: boolean; onNavigate: Navigate; onOpenDesk?: Navigate; onPark: Park; selected?: boolean }) {
-  const [open, setOpen] = useState(selected);
+export function WorkRow({ item, bot, context, current, onNavigate, onOpenDesk, onPark }: { item: WorkItem; bot: BotTasksBot; context: DetailContext; current: boolean; onNavigate: Navigate; onOpenDesk?: Navigate; onPark: Park }) {
+  const [open, setOpen] = useState(false);
   const spoken = `${item.title}. ${[item.status.words, item.status.note].filter(Boolean).join(", ")}`;
   if (item.kind !== "task") {
     const threadId = item.kind === "desk" ? item.desk.threadId : item.threadId;
     const parked = item.kind === "desk" && item.desk.question?.state === "later";
     const go = item.kind === "desk" ? (onOpenDesk ?? onNavigate) : onNavigate;
-    return <li className="panel-row" data-item={item.key} data-from={selected || undefined} data-mark={item.status.mark} data-acts={parked ? "park" : undefined}>
+    return <li className="panel-row" data-item={item.key} data-mark={item.status.mark} data-acts={parked ? "park" : undefined}>
       <button type="button" className="panel-row-main" disabled={!threadId} aria-current={current ? "page" : undefined} aria-label={`${spoken}. Open its chat`} onClick={() => { if (threadId) go(threadId, item.kind === "desk" ? item.desk.question?.messageSeq : undefined); }}>
         <StatusMark mark={item.status.mark} /><Copy item={item} />
         {threadId && !parked ? <Icon name="ChevronRight" className="panel-row-go" aria-hidden="true" /> : null}
@@ -50,7 +50,7 @@ export function WorkRow({ item, bot, context, current, onNavigate, onOpenDesk, o
   };
   const detailsId = `panel-details-${task.id}`;
   const parked = task.later?.reason === "not-now";
-  return <li className="panel-row" data-item={item.key} data-from={selected || undefined} data-mark={item.status.mark} data-open={open || undefined} data-acts={closed ? undefined : parked ? "park" : outside ? "reply" : "continue"}>
+  return <li className="panel-row" data-item={item.key} data-mark={item.status.mark} data-open={open || undefined} data-acts={closed ? undefined : parked ? "park" : outside ? "reply" : "continue"}>
     <button type="button" className="panel-row-main" aria-current={current ? "page" : undefined} aria-expanded={open} aria-controls={open ? detailsId : undefined} aria-label={`${spoken}. ${open ? "Hide" : "Show"} details`} onClick={() => setOpen(value => !value)}>
       <StatusMark mark={item.status.mark} /><Copy item={item} />
     </button>

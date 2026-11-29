@@ -56,14 +56,6 @@ const IDLE = { data: null, status: "loading" as const, cached: false };
 const idleState = () => IDLE;
 const idleSubscribe = () => () => {};
 
-export function useRosterState(enabled: boolean) {
-  rosterSdk = useSdk();
-  useBotsPush(enabled, needsChanged);
-  return useSyncExternalStore(enabled ? roster.subscribe : idleSubscribe, enabled ? roster.get : idleState);
-}
-
-export const refreshRoster = () => roster.refresh();
-
 /**
  * The registered coordinators, from bb-salem-bots. An absent or failing plugin
  * yields an empty roster on a fresh client; a validated cached roster survives
@@ -71,7 +63,9 @@ export const refreshRoster = () => roster.refresh();
  * reports itself absent.
  */
 export function useBotRoster(enabled: boolean, refreshKey = ""): RosterBot[] {
-  const shown = useRosterState(enabled);
+  rosterSdk = useSdk();
+  useBotsPush(enabled, needsChanged);
+  const shown = useSyncExternalStore(enabled ? roster.subscribe : idleSubscribe, enabled ? roster.get : idleState);
   const bots = shown.data ?? NO_BOTS;
   const legacy = bots.some(bot => bot.deskThreadIds === undefined);
   const desks = useBotTasks(enabled && legacy).data;

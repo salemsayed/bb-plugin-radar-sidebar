@@ -28,8 +28,8 @@ function foldLabel(moreToday: number, earlier: number): string {
   return moreToday ? `${moreToday} more today` : `${earlier} earlier this week`;
 }
 
-export function DoneSection({ fromItem, today, earlier, now, renderRows }: { fromItem?: string | null; today: readonly WorkItem[]; earlier: readonly WorkItem[]; now: number; renderRows: (items: readonly WorkItem[]) => ReactNode }) {
-  const [all, setAll] = useState(() => !!fromItem && [...today.slice(TODAY_SHOWN), ...earlier].some(item => item.key === fromItem));
+export function DoneSection({ today, earlier, now, renderRows }: { today: readonly WorkItem[]; earlier: readonly WorkItem[]; now: number; renderRows: (items: readonly WorkItem[]) => ReactNode }) {
+  const [all, setAll] = useState(false);
   if (!today.length && !earlier.length) return null;
   const moreToday = Math.max(0, today.length - TODAY_SHOWN);
   const folded = moreToday + earlier.length;

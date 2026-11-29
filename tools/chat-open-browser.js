@@ -6,8 +6,8 @@ await page.waitForSelector(button);
 await page.waitForSelector('[data-timeline-row-id^="' + route.split('/').pop() + ':"]');
 await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 250)));
 await page.evaluate(({ destination, button }) => {
-  const id = document.querySelector(button).dataset.threadId ?? JSON.parse(localStorage.getItem('radar.botSidebar.v1')).bots.find(bot => bot.key === destination).coordinatorThreadId;
-  const sidebarReads = performance.getEntriesByType('resource').filter(entry => new URL(entry.name).pathname.includes('/rpc/')).map(entry => ({ name: new URL(entry.name).pathname.split('/').pop(), bytes: entry.encodedBodySize }));
+  const roster = JSON.parse(localStorage.getItem('radar.botSidebar.v1'));
+  const id = roster.bots.find(bot => bot.key === destination).coordinatorThreadId;
   const base = '/api/v1/threads/' + id;
   performance.setResourceTimingBufferSize(4000);
   const saved = JSON.parse(localStorage.getItem('radar-scroll:' + id) || 'null');
@@ -73,7 +73,7 @@ await page.evaluate(({ destination, button }) => {
           const rpc = resources.filter(e => path(e).includes('/rpc/') && e.startTime < start + elapsed)
             .map(e => ({ name: path(e).split('/plugins/').pop(), ...timing(e) }));
           const readWrites = resources.filter(e => path(e) === base + '/read' && e.startTime >= start).length;
-          resolve({ ms, sidebarReads, timedOut: !visible, timeline: timing(timeline), meta: timing(meta), rpc, readWrites,
+          resolve({ ms, timedOut: !visible, timeline: timing(timeline), meta: timing(meta), rpc, readWrites,
             savedAtBottom: saved?.atBottom ?? null, scrollErrorAtText, scrollErrorSettled: scrollError() });
         }, 1200);
       }

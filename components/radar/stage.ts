@@ -1,5 +1,5 @@
 import { answerOptions, deskTitle, isClosed, isSameLocalDay, needsYou, sortDesks, type BotDesk, type BotTaskRow, type BotTasksBot } from "@/lib/botTasks";
-import { clockFormatter, clearsLine, clearsWeekdayFormatter } from "./taskTiming";
+import { clockFormatter, clearsLine, clearsWeekdayFormatter } from "./BotsView";
 import { capitalFirst, cutAtWord, plainNote, plainWorkerTitle, readableCut, readerWords, taskHeadline, waitingOn, youWords } from "./workText";
 import type { StagePose } from "./StageFace";
 import { wholeTitle } from "./displayText";

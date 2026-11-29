@@ -215,7 +215,7 @@ export function buildWorld(sketch: Sketch): World {
     now: NOW,
     tasks: { bots, questions: questionsOf(bots, sketch.needs ?? [], new Map((sketch.notNow ?? []).map(n => [n.key, n.at]))), notFiled: [], observedAt: NOW },
     needs: sketch.needs ?? [],
-    roster: { bots: BOTS.map(({ key, name }) => ({ key, name, current: coordinator(key), deskThreadIds: bots.find(bot => bot.key === key)?.desks?.flatMap(desk => desk.threadId ? [desk.threadId] : []) ?? [], projectId: `proj_${key}`, projects: [], hostId: "host_harness", providerId: "claude-code", model: "claude-opus-5-5", rollover: null })) },
+    roster: { bots: BOTS.map(({ key, name }) => ({ key, name, current: coordinator(key), projectId: `proj_${key}`, projects: [], hostId: "host_harness", providerId: "claude-code", model: "claude-opus-5-5", rollover: null })) },
     sidebarThreads,
     projects: BOTS.map(({ key, name }) => ({ id: `proj_${key}`, name })),
     taskDetails,

@@ -30,10 +30,9 @@ export function looseThreads(threads: readonly PluginSidebarThread[], bots: read
   return loose;
 }
 
-export function useThreadClaims(roster?: RosterBot[]) {
+export function useThreadClaims() {
   const { threads, projects, status } = experimental_useSidebarThreads();
-  const fetched = useBotRoster(!roster);
-  const bots = roster ?? fetched;
+  const bots = useBotRoster(true);
   const desksLoaded = bots.every(bot => bot.deskThreadIds !== undefined);
   return useMemo(() => {
     const loose = looseThreads(threads, bots);

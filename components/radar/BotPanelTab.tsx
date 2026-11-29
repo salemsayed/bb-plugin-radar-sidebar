@@ -1,5 +1,5 @@
 import { DeskHistory } from "./DeskHistory";
-import { useBotRoster, useRosterState } from "./useBotRoster";
+import { useBotRoster } from "./useBotRoster";
 import { DeskThreads } from "./DeskThreads";
 import { Icon } from "@/components/ui/icon";
 import { useThreadClaims } from "./useThreadClaims";
@@ -27,7 +27,7 @@ import { botStyle, shortBotName } from "./bots";
 export const BOT_TAB = { id: "bot", context: { kind: "thread" as const }, availability: "fixed" as const };
 
 export function useIsBotThread({ threadId }: { threadId: string }): boolean {
-  return !!useRosterState(true).data?.some(bot => bot.current === threadId);
+  return useBotRoster(true).some(bot => bot.current === threadId);
 }
 
 function useNow(): number {
