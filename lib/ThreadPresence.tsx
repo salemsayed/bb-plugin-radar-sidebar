@@ -46,7 +46,7 @@ export function ThreadPresence() {
     void rpc.call("presence_heartbeat", { clientId: client.current.id, sequence: ++client.current.sequence, threadId, visible: active }).catch(() => {});
   }, [rpc, threadId, active]);
   useEffect(() => {
-    if (active && threadId) void sdk.threads.markRead({ threadId }).catch(() => {});
+    if (active && threadId && thread?.isUnread !== false) void sdk.threads.markRead({ threadId }).catch(() => {});
   }, [sdk, active, threadId, thread?.latestAttentionAt, thread?.isUnread]);
   return null;
 }

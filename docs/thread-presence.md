@@ -2,7 +2,7 @@
 
 Radar mounts `ThreadPresence` as an SDK `experimental_appOverlay`, independently of the selected sidebar or phone drawer. `useBbContext().threadId` must identify the displayed thread route. When splits exist, the focused pane must show that same thread. A retained split after navigating to Skills, settings, a plugin page, or another thread does not establish presence or mark its hidden thread read.
 
-Only a visible document with `document.hasFocus()` counts. Opening or returning to the thread calls `sdk.threads.markRead({threadId})`. Changes to `latestAttentionAt` or `isUnread` call it again while focused. `updatedAt` is not used because reading can itself change it. Read errors are contained and retried by later attention/focus changes.
+Only a visible document with `document.hasFocus()` counts. Opening or returning to an unread thread calls `sdk.threads.markRead({threadId})`. A thread missing from the sidebar also gets the read call. A sidebar entry already marked read needs no write. Changes to `latestAttentionAt` or `isUnread` recheck the focused thread. `updatedAt` is not used because reading can itself change it. Read errors are contained and retried by later attention/focus changes.
 
 ## Leases
 
