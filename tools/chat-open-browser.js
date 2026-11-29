@@ -53,12 +53,11 @@ await page.evaluate(({ destination, button }) => {
       if (!event.isTrusted) return reject(Error('Expected trusted click'));
       const start = performance.now();
       function frame() {
-        if (!readable()) {
-          if (performance.now() - start > 12000) return reject(Error('Timed out waiting for readable destination ' + destination));
-          return requestAnimationFrame(frame);
-        }
-        const ms = Math.round(performance.now() - start);
-        const scrollErrorAtText = scrollError();
+        const visible = readable();
+        const elapsed = Math.round(performance.now() - start);
+        if (!visible && elapsed < 12000) return requestAnimationFrame(frame);
+        const ms = visible ? elapsed : null;
+        const scrollErrorAtText = visible ? scrollError() : null;
         setTimeout(() => {
           const resources = performance.getEntriesByType('resource').filter(entry => entry.responseEnd >= start);
           function timing(e) {
@@ -71,10 +70,10 @@ await page.evaluate(({ destination, button }) => {
           const path = entry => new URL(entry.name).pathname;
           const timeline = resources.find(e => path(e) === base + '/timeline' && e.startTime >= start);
           const meta = resources.find(e => path(e) === base && e.startTime >= start);
-          const rpc = resources.filter(e => path(e).includes('/rpc/') && e.startTime < start + ms)
+          const rpc = resources.filter(e => path(e).includes('/rpc/') && e.startTime < start + elapsed)
             .map(e => ({ name: path(e).split('/plugins/').pop(), ...timing(e) }));
           const readWrites = resources.filter(e => path(e) === base + '/read' && e.startTime >= start).length;
-          resolve({ ms, timeline: timing(timeline), meta: timing(meta), rpc, readWrites,
+          resolve({ ms, timedOut: !visible, timeline: timing(timeline), meta: timing(meta), rpc, readWrites,
             savedAtBottom: saved?.atBottom ?? null, scrollErrorAtText, scrollErrorSettled: scrollError() });
         }, 1200);
       }
