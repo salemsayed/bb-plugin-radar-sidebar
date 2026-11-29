@@ -12,6 +12,7 @@ export const rosterSchema = z.object({
       key: z.string(),
       name: z.string(),
       current: z.string(),
+      work: z.object({ open: z.number() }).optional(),
       deskThreadIds: z.array(z.string()).optional(),
       coordinatorIds: z.array(z.string()).optional(),
       projectId: z.string(),

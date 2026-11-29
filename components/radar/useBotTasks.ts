@@ -54,19 +54,15 @@ function tasksKey(data: BotTasksData): string {
 }
 const isMissingMethodError = (error: unknown) => /unknown.*method|has no rpc method|method.*not found|has no answer for/i.test(String(error));
 let latestSdk: ReturnType<typeof useSdk> | null = null;
-function tasksRead(bot?: string, sidebar = false) {
-  const cacheKey = sidebar ? "radar.botSidebar.v1" : bot ? `${CACHE_KEY}.${bot}` : CACHE_KEY;
+function tasksRead(bot?: string) {
+  const cacheKey = bot ? `${CACHE_KEY}.${bot}` : CACHE_KEY;
   return createSharedRead<BotTasksData>({
     load: async () => {
       try {
-        const input: Record<string, string | boolean> = sidebar ? { sidebar: true } : bot ? { bot } : {};
+        const input: Record<string, string | boolean> = bot ? { bot } : {};
         return await latestSdk!.plugins.callRpc({ pluginId: TASKS_PLUGIN, method: "bot_panel_snapshot", input, outputSchema: botTasksSchema });
       } catch (error) {
         if (!isMissingMethodError(error)) throw error;
-      }
-      if (sidebar) {
-        try { return await latestSdk!.plugins.callRpc({ pluginId: TASKS_PLUGIN, method: "bot_sidebar", input: {}, outputSchema: botTasksSchema }); }
-        catch (error) { if (!isMissingMethodError(error)) throw error; }
       }
       return latestSdk!.plugins.callRpc({ pluginId: TASKS_PLUGIN, method: "bot_tasks", input: bot ? { bot } : {}, outputSchema: botTasksSchema });
     },
@@ -84,7 +80,6 @@ function tasksRead(bot?: string, sidebar = false) {
   });
 }
 const fleet = tasksRead();
-const sidebar = tasksRead(undefined, true);
 const scoped = new Map<string, ReturnType<typeof tasksRead>>();
 function readFor(bot?: string) {
   if (!bot) return fleet;
@@ -106,17 +101,6 @@ export function useBotTasks(enabled: boolean, bot?: string): BotTasksState {
   useBotsPush(enabled, needsChanged);
   return useTasksRead(enabled, readFor(bot));
 }
-
-export function useBotSidebar(enabled: boolean): BotTasksState {
-  useBotsPush(enabled, needsChanged);
-  return useTasksRead(enabled, sidebar);
-}
-
-export function useSidebarPanelDetails(enabled: boolean, bot: string): BotTasksState {
-  return useTasksRead(enabled, readFor(bot));
-}
-
-export const refreshBotSidebar = () => sidebar.refresh();
 
 function useTasksRead(enabled: boolean, tasks: typeof fleet): BotTasksState {
   latestSdk = useSdk();

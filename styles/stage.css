@@ -205,6 +205,23 @@
   .stage-row .stage-line { -webkit-line-clamp: 3; line-clamp: 3; }
   .stage-chat { --stage-copy-top: 10px; --stage-face-h: 38px; --stage-text-mid: calc(var(--stage-copy-top) + 17.5px); }
 }
+.stage-bots .stage-chat {
+  height: 48px;
+  min-height: 48px;
+  padding-inline-end: 52px;
+}
+.stage-bots .stage-chat .stage-copy { align-self: center; padding: 0; }
+.stage-bots .stage-chat .stage-figure { align-self: center; width: 44px; }
+.stage-bots .stage-chat .stage-face { width: 40px; height: 40px; translate: none; }
+.stage-bots .stage-more {
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  font: inherit;
+  font-size: 12px;
+  opacity: 1;
+}
 .stage-row[data-tone="ask"] .stage-line::before {
   content: "";
   display: inline-block;

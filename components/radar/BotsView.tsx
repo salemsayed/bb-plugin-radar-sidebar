@@ -14,7 +14,7 @@ import { DispatchBoard } from "./DispatchBoard";
 import { StageFace } from "./StageFace";
 import { Icon } from "@/components/ui/icon";
 import { cachedRoster } from "./useBotRoster";
-import { refreshBotSidebar, type BotTasksState } from "./useBotTasks";
+import { refreshBotRail, type BotRailState } from "./useBotRail";
 
 // 24-hour, like the waiting rows' "tonight 20:30" (a finished row read "5:54 PM" next to them).
 const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -264,7 +264,7 @@ export function BotsView({
   deskMenu,
   unreadChats,
 }: {
-  state: BotTasksState;
+  state: BotRailState;
   activeThreadId: string | null;
   isCompactViewport: boolean;
   now: number;
@@ -274,11 +274,11 @@ export function BotsView({
   deskMenu?: DeskMenu;
   unreadChats?: ReadonlySet<string>;
 }) {
-  const { data, status } = state;
+  const { data, status } = state.roster;
   if (status === "missing") {
     return (
       <div className="radar-tasks-fallback" role="status">
-        <p>This bots core has no task list yet.</p>
+        <p>The bot roster is unavailable.</p>
         <button type="button" className="radar-tasks-fallback-action" onClick={onShowThreads}>Show threads</button>
       </div>
     );
@@ -286,13 +286,13 @@ export function BotsView({
   if (!data && status === "error") {
     return (
       <div className="radar-tasks-fallback" role="status">
-        <p>Bot tasks didn't load. Retrying automatically.</p>
-        <button type="button" className="radar-tasks-fallback-action" onClick={() => void refreshBotSidebar()}>Try now</button>
+        <p>The bot roster didn't load. Retrying automatically.</p>
+        <button type="button" className="radar-tasks-fallback-action" onClick={() => void refreshBotRail()}>Try now</button>
         <button type="button" className="radar-tasks-fallback-action" onClick={onShowThreads}>Show threads</button>
       </div>
     );
   }
   if (!data) return <BoardSkeleton />;
-  return <DispatchBoard data={data} state={state} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport} now={now}
+  return <DispatchBoard bots={data} state={state} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport} now={now}
     onOpen={onOpen} onShowThreads={onShowThreads} deskMenu={deskMenu} unreadChats={unreadChats} />;
 }

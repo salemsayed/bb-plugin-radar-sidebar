@@ -1,29 +1,26 @@
-import { useBotRoster } from "./useBotRoster";
+import { useRosterState } from "./useBotRoster";
 import type { PluginThreadActionRegistration } from "@get-bb/plugin-sdk/app";
 import { BOT_TAB } from "./BotPanelTab";
-import { isClosed } from "@/lib/botTasks";
-import { useBotSidebar } from "./useBotTasks";
+import type { RosterBot } from "./bots";
 
 export function botWorkLabel(open: number): string {
   return open ? `Bot work: ${open} open ${open === 1 ? "task" : "tasks"}` : "Bot work: nothing open";
 }
 
-export const botWorkAction: PluginThreadActionRegistration<ReturnType<typeof useBotSidebar>["data"]> = {
+export const botWorkAction: PluginThreadActionRegistration<RosterBot[]> = {
   id: "bot-work",
   title: "Bot work",
   icon: "Bot",
   group: "open",
   placement: "header",
   useData: ({ threadIds }) => {
-    const bots = useBotRoster(true).filter(bot => threadIds.includes(bot.current));
-    return useBotSidebar(bots.length > 0).data;
+    return (useRosterState(true).data ?? []).filter(bot => threadIds.includes(bot.current));
   },
   item: ({ thread, data, panel }) => {
-    const bot = data?.bots.find(bot => bot.coordinatorThreadId === thread.id);
+    const bot = data?.find(bot => bot.current === thread.id);
     if (!bot) return null;
-    const count = bot.tasks.filter(task => !isClosed(task.displayState)).length;
     return {
-      label: botWorkLabel(count),
+      label: bot.work ? botWorkLabel(bot.work.open) : "Bot work",
       icon: "Bot",
       run: () => {
         if (!panel.openTab({ tab: BOT_TAB })) {

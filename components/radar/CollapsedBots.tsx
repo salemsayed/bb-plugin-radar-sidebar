@@ -4,8 +4,6 @@ import { Icon } from "@/components/ui/icon";
 import { StageFace, type StagePose } from "./StageFace";
 import { botStyle } from "./bots";
 import { useRoving } from "./useRoving";
-import { OPEN_THREADS_EVENT, THREADS_OPEN_KEY } from "./ThreadsSection";
-import { writeStored } from "./useListSettings";
 import { Isolated } from "./Isolated";
 import { sentenceEnd } from "./displayText";
 
@@ -20,12 +18,6 @@ export interface CollapsedBot {
   current: boolean;
   here?: boolean;
   threadId: string;
-}
-
-export interface CollapsedThreads {
-  text: string;
-  tone: "needs" | "failed" | "unread" | null;
-  count: number | null;
 }
 
 const OWN_INERT = "data-radar-inert";
@@ -152,21 +144,10 @@ function useNamedToggle(label: string) {
 
 interface Tip { top: number; left: number; title: string; lines: string[] }
 
-function openThreads() {
-  writeStored(THREADS_OPEN_KEY, "open");
-  window.dispatchEvent(new Event(OPEN_THREADS_EVENT));
-  document.querySelector<HTMLElement>(TOGGLE)?.click();
-  setTimeout(() => {
-    const header = document.querySelector<HTMLElement>(".radar-threads-toggle");
-    header?.scrollIntoView({ block: "nearest" });
-    header?.focus({ preventScroll: true });
-  }, 400);
-}
-
-export function CollapsedBots({ root, bots, threads, scope, onOpen }: {
+export function CollapsedBots({ root, bots, scope, onOpen, onShowThreads }: {
   root: RefObject<HTMLElement | null>;
   bots: readonly CollapsedBot[];
-  threads?: CollapsedThreads;
+  onShowThreads: () => void;
   scope?: string;
   onOpen: (threadId: string) => void;
 }) {
@@ -199,7 +180,6 @@ export function CollapsedBots({ root, bots, threads, scope, onOpen }: {
     onFocus: (event: React.FocusEvent<HTMLElement>) => show(event.currentTarget, title, lines),
     onBlur: hide,
   });
-  const threadsTip = threads ? (threads.text || (threads.count !== null ? `${threads.count} ${threads.count === 1 ? "thread" : "threads"}` : "")) : "";
   return <>
     {createPortal(<nav ref={list} className="radar-rail-bots" data-bb-plugin={scope} aria-label="Bots"
       style={{ top: place.top, bottom: place.bottom, width: place.width } as CSSProperties} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
@@ -212,12 +192,10 @@ export function CollapsedBots({ root, bots, threads, scope, onOpen }: {
         {bot.unread ? <span className="radar-rail-unread" data-with-needs={bot.needs ? "" : undefined} aria-hidden="true" /> : null}
         {bot.working ? <span className="radar-rail-working" aria-hidden="true" /> : null}
       </button>)}
-      {threads ? <button type="button" className="radar-rail-threads" data-rove="radar-threads" data-tone={threads.tone ?? undefined}
-        aria-label={`Other threads${threadsTip ? `, ${threadsTip}` : ""}. Show in the sidebar`}
-        onClick={() => { hide(); openThreads(); }} {...tipProps("Other threads", ["Not run by a bot", threadsTip])}>
+      <button type="button" className="radar-rail-threads" data-rove="radar-threads" aria-label="All threads"
+        onClick={() => { hide(); document.querySelector<HTMLElement>(TOGGLE)?.click(); onShowThreads(); }} {...tipProps("All threads", [])}>
         <Icon name="MessageSquare" aria-hidden="true" />
-        {threads.tone ? <span className="radar-rail-unread" aria-hidden="true" /> : null}
-      </button> : null}
+      </button>
     </nav>, host ?? document.body)}
     {tip ? createPortal(<div className="radar-rail-tip" data-bb-plugin={scope} role="tooltip" style={{ top: tip.top, left: tip.left } as CSSProperties}>
       <b>{tip.title}</b>{tip.lines.map(line => <span key={line}><Isolated text={line} /></span>)}

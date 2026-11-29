@@ -162,9 +162,11 @@ function seeded(): WorkerSnapshot {
 function save(snapshot: WorkerSnapshot) {
   try { localStorage.setItem(SEED_KEY, JSON.stringify({ at: Date.now(), byTask: snapshot.byTask, byBot: snapshot.byBot, known: [...snapshot.known], chat: [...snapshot.chat] })); } catch {}
 }
-let shared: WorkerSnapshot = seeded();
+let sharedSnapshot: WorkerSnapshot | undefined;
+const readShared = () => sharedSnapshot ??= seeded();
 const sharedListeners = new Set<() => void>();
 function publish(snapshot: WorkerSnapshot, bots: BotTasksData["bots"]) {
+  const shared = readShared();
   const keys = new Set(bots.map(bot => bot.key));
   const taskIds = new Set(bots.flatMap(bot => bot.tasks.map(task => task.id)));
   const keep = <T,>(record: Record<string, T>, drop: (key: string) => boolean) => Object.fromEntries(Object.entries(record).filter(([key]) => !drop(key)));
@@ -179,13 +181,12 @@ function publish(snapshot: WorkerSnapshot, bots: BotTasksData["bots"]) {
   const unchanged = [...keys].every(key => sameRows(shared.byBot[key], next.byBot[key]) && shared.known.has(key) === next.known.has(key) && shared.chat.has(key) === next.chat.has(key))
     && same(shared.failedChecks, next.failedChecks) && Object.keys(next.byTask).length === Object.keys(shared.byTask).length && Object.entries(next.byTask).every(([id, rows]) => sameRows(shared.byTask[id], rows));
   if (unchanged) { save(shared); return; }
-  shared = next;
+  sharedSnapshot = next;
   save(next);
   for (const listener of sharedListeners) listener();
 }
 const subscribeShared = (listener: () => void) => { sharedListeners.add(listener); return () => { sharedListeners.delete(listener); }; };
-const readShared = () => shared;
-export function resetSharedWorkers() { shared = empty(); }
+export function resetSharedWorkers() { sharedSnapshot = empty(); }
 
 export function useBotWorkers(data: BotTasksData, enabled = true): WorkerSnapshot {
   const linked = useDispatchWorkers(data, enabled);

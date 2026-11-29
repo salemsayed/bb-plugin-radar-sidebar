@@ -116,8 +116,8 @@ export default async function plugin(bb: BbPluginApi) {
     botsSwitch: {
       type: "boolean",
       label: "Bots sidebar",
-      description: "One list: each bot's tasks from bb-salem-bots on top, and a Threads section at the bottom, collapsed by default, with only the threads no bot owns. Each device remembers whether Threads is open. All threads stays in a bot's ⋯ menu. Off restores the list as it was.",
-      default: false,
+      description: "Show bot chats, unread replies and questions. Open Work for a bot’s tasks and workers, or All threads to browse the thread list.",
+      default: true,
     },
     swipeActions: {
       type: "boolean",

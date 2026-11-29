@@ -2,21 +2,18 @@ import { DeskHistory } from "../DeskHistory";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
-import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
+import type { RosterBot } from "../bots";
 import { automationsHref } from "../automationsLink";
 import { useCoordinatorTarget } from "../BotDeskMenu";
 import { BotMenu } from "../BotMenu";
 import { BotTaskFace } from "../BotsView";
 import { botStyle } from "../bots";
 import { ago } from "../elapsed";
-import type { WorkerSnapshot } from "../useDispatchWorkers";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { useThreadClaims } from "../useThreadClaims";
 import { usePanelWork } from "./usePanelWork";
 import { PanelActionsReady } from "./PanelActionsReady";
 import { DeskAskCard, TaskAskCard, type Navigate, type Park } from "./AskCard";
 import { DoneSection } from "./DoneSection";
-import type { StaleNote } from "../NeedsSummary";
-import { StaleLine } from "../StaleLine";
 import { panelModel, panelTally, type WorkItem } from "./panelModel";
 import { GROUP_TITLE, type Group } from "./status";
 import { StatusMark } from "./StatusMark";
@@ -60,11 +57,12 @@ function Section({ group, title, aside, children }: { group: Group | "yours"; ti
   </section>;
 }
 
-export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focusNeeds = false, fromItem = null, keyboard = false, snapshot, activeThreadId, isCompactViewport, now, scope, stale = null, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
-  summary: BotTasksBot; fleet: BotTasksData; sidebarReady: boolean; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; stale?: StaleNote | null; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; snapshot: WorkerSnapshot; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
+export function BotWorkPanel({ identity, anchor, focusNeeds = false, fromItem = null, keyboard = false, activeThreadId, isCompactViewport, now, scope, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
+  identity: RosterBot; anchor?: PanelAnchor; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
   onNavigate: Navigate; onOpenDesk?: Navigate; onClose: () => void; onShowThreads?: () => void;
 }) {
-  const { bot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(summary, fleet, sidebarReady);
+  const yours = useThreadClaims().byBot[identity.key] ?? [];
+  const { bot, snapshot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(identity);
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const target = useCoordinatorTarget(bot.coordinatorThreadId);
@@ -154,8 +152,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         <button className="dispatch-close" aria-label={`Close ${bot.name}`} onClick={onClose}><Icon name="X" aria-hidden="true" /></button>
       </header>
       {tally.length ? <p className="panel-tally">{tally.map(part => <button key={part.group} type="button" className="panel-tally-part" data-group={part.group} title={`Jump to ${GROUP_TITLE[part.group]}`} onClick={() => jump(part.group)}><StatusMark mark={TALLY_MARK[part.group]} /><b>{part.count}</b> {part.label}</button>)}</p>
-        : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : "Nothing open"}</p>}
-      {stale ? <StaleLine stale={stale} className="panel-stale" /> : null}
+        : detailStatus ? null : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : "Nothing open"}</p>}
       <nav className="dispatch-panel-actions" aria-label={`${bot.name} actions`}>
         {activeThreadId === bot.coordinatorThreadId ? null : <button className="dispatch-chat-pill" onClick={() => onNavigate(bot.coordinatorThreadId)}><Icon name="MessageSquare" aria-hidden="true" />Chat</button>}
         <a className="dispatch-automations" href={automationsHref(bot.key)} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClose(); }}><Icon name="Clock" aria-hidden="true" />Automations</a>

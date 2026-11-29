@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useMemo, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../theme/bb.css";
 import "../../app.css";
@@ -6,7 +6,7 @@ import "./harness.css";
 import { BotDeskMenuProvider } from "@/components/radar/BotDeskMenu";
 import { BotPanelTab } from "@/components/radar/BotPanelTab";
 import { BotsView } from "@/components/radar/BotsView";
-import { botTasksSchema } from "@/lib/botTasks";
+import { useBotRail } from "@/components/radar/useBotRail";
 import { BOTS, buildWorld, coordinator } from "./build";
 import { Gallery } from "./Gallery";
 import { NOW, freezeClock } from "./clock";
@@ -61,8 +61,7 @@ function openPanel(botKey: string): boolean {
 const SETTLE_MS = 900;
 
 function Stage({ scenario, view, tab, panel }: { scenario: Scenario; view: View; tab: boolean; panel: boolean }) {
-  const data = useMemo(() => botTasksSchema.parse(currentWorld().tasks), []);
-  const state = useMemo(() => ({ data, status: "ready" as const, cached: false }), [data]);
+  const state = useBotRail(true);
   const [log, setLog] = useState<string[]>([]);
   useEffect(() => {
     const onAction = (event: Event) => setLog(lines => [...lines.slice(-4), String((event as CustomEvent<string>).detail)]);
@@ -76,12 +75,12 @@ function Stage({ scenario, view, tab, panel }: { scenario: Scenario; view: View;
       if (cancelled) return;
       const open = !panel || !!document.querySelector(".dispatch-panel") || openPanel(scenario.sketch.focus);
       const scanned = currentWorld().calls.some(call => call.method === "threads.list") && performance.now() - started > SETTLE_MS;
-      if (open && scanned) { void document.fonts.ready.then(() => requestAnimationFrame(() => { document.documentElement.dataset.harnessReady = "true"; })); return; }
+      if (open && (panel || tab ? scanned : !!document.querySelector(".stage-chat[data-thread-id]"))) { void document.fonts.ready.then(() => requestAnimationFrame(() => { document.documentElement.dataset.harnessReady = "true"; })); return; }
       setTimeout(settle, 60);
     };
     settle();
     return () => { cancelled = true; };
-  }, [scenario, panel]);
+  }, [scenario, panel, tab]);
   const act = (text: string) => window.dispatchEvent(new CustomEvent("harness:action", { detail: text }));
   const board = <div className="radar-list-shell" data-radar-mode="bots"><div className={`radar-list radar-bots-list${view === "phone" ? " radar-list-compact" : ""}`}><div className="radar-list-body">
     <BotDeskMenuProvider>

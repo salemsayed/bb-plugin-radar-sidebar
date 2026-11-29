@@ -70,6 +70,7 @@ export function askedAgo(age: string): string {
 
 export interface NeedItem {
   id: string;
+  panelKey?: string;
   botKey: string;
   botName: string;
   what: string;
@@ -367,10 +368,10 @@ function useHashSeq(): number | null {
 
 export interface StaleNote { asOf: string; retrying: boolean; onRetry: () => void }
 
-export function NeedsSummary({ data, extra, hold, watching = false, seen = false, now, activeThreadId, checking = false, cold = false, stale, toast = null, onOpen, onMenu, onNotNow, onAnswer, parked }: {
-  data: BotTasksData;
+export function NeedsSummary({ bots, asks, hold, watching = false, seen = false, now, activeThreadId, checking = false, cold = false, stale, toast = null, onOpen, onMenu, onNotNow, onAnswer, parked }: {
+  bots: readonly Pick<BotTasksData["bots"][number], "key" | "name" | "color" | "faceUrl">[];
   activeThreadId: string | null;
-  extra: readonly NeedItem[];
+  asks: readonly NeedItem[];
   hold: boolean;
   watching?: boolean;
   seen?: boolean;
@@ -399,13 +400,12 @@ export function NeedsSummary({ data, extra, hold, watching = false, seen = false
   const isParked = parked ?? (() => false);
   const frozen = (hold || watching) && !checking;
   if (!frozen && skip.size) setSkip(new Set());
-  const fresh = needItems(data);
-  const held = useHeld(oldestFirst([...fresh, ...extra]), frozen, rebase, parked, seen && !checking);
+  const held = useHeld(oldestFirst(asks), frozen, rebase, parked, seen && !checking);
   const arrivals = held.arrivals;
   const items = held.items.filter(item => !(skip.has(item.id) && item.notNowKey && isParked(item.notNowKey)))
     .map(item => !item.state && liveOutcome(item, outcomes, now)?.result === "sent" ? { ...item, state: "answered" as const } : item);
   const reveal = () => setRebase(value => value + 1);
-  const faces = new Map(data.bots.map(bot => [bot.key, bot]));
+  const faces = new Map(bots.map(bot => [bot.key, bot]));
   const waiting = checking && cold ? 0 : items.filter(item => !item.state).length + arrivals.length;
   const more = checking && cold ? 0 : items.length - 1 + arrivals.length;
   const open = all && items.length > 1;
@@ -652,7 +652,7 @@ function NeedRow({ item, bot, now, current, offline, outcome, lined = false, lin
   lines?: number;
   folded?: boolean;
   onUnfold?: () => void;
-  bot: BotTasksData["bots"][number] | undefined;
+  bot: Pick<BotTasksData["bots"][number], "key" | "name" | "color" | "faceUrl"> | undefined;
   now: number;
   current: boolean;
   offline: boolean;

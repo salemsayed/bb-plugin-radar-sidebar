@@ -39,6 +39,11 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
   const state = currentWorld();
   state.calls.push({ plugin, method, input });
   if (method === "bot_tasks") return state.tasks;
+  if (method === "bot_questions") return { questions: state.tasks.questions };
+  if (method === "bot_panel_snapshot") {
+    const { bot } = input as { bot: string };
+    return { ...state.tasks, bots: state.tasks.bots.filter(b => b.key === bot) };
+  }
   if (method === "bot_roster") return state.roster;
   if (method === "bots_version") return { version: 1 };
   if (method === "crew_needs_list") return { items: state.needs };
