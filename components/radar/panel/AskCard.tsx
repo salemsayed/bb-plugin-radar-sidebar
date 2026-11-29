@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PanelActionsReady } from "./PanelActionsReady";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSdk } from "@get-bb/plugin-sdk/app";
 import { Icon } from "@/components/ui/icon";
 import { armAskStrip } from "@/lib/askStrip";
@@ -35,7 +36,8 @@ function flat(text: string): string {
 }
 
 function Pill({ label, hint, name, onClick }: { label: string; hint: string; name: string; onClick: (from: HTMLElement) => void }) {
-  return <button type="button" className="dispatch-later-action radar-not-now" aria-label={name} title={hint} onClick={event => onClick(event.currentTarget)}><span className="radar-not-now-pill">{label}</span></button>;
+  const ready = useContext(PanelActionsReady);
+  return <button type="button" disabled={!ready} className="dispatch-later-action radar-not-now" aria-label={name} title={hint} onClick={event => onClick(event.currentTarget)}><span className="radar-not-now-pill">{label}</span></button>;
 }
 
 export function ParkPill({ parked, label, itemKey, hint, onPark }: { parked: boolean; label: string; itemKey: string; hint: string; onPark: Park }) {
@@ -45,7 +47,8 @@ export function ParkPill({ parked, label, itemKey, hint, onPark }: { parked: boo
 }
 
 export function ContinuePill({ label = "Continue", name, hint, primary = false, onClick }: { label?: string; name: string; hint: string; primary?: boolean; onClick: () => void }) {
-  return <button type="button" className="dispatch-task-continue" data-primary={primary || undefined} aria-label={name} title={hint} onClick={onClick}><span className="dispatch-continue-pill"><Icon name="MessageSquare" aria-hidden="true" />{label}</span></button>;
+  const ready = useContext(PanelActionsReady);
+  return <button type="button" disabled={!ready} className="dispatch-task-continue" data-primary={primary || undefined} aria-label={name} title={hint} onClick={onClick}><span className="dispatch-continue-pill"><Icon name="MessageSquare" aria-hidden="true" />{label}</span></button>;
 }
 
 function AskShell({ itemKey, current, from = false, question, onOpen, spoken, meta, children, foot }: { itemKey: string; current: boolean; from?: boolean; question: ReactNode; onOpen: () => void; spoken: string; meta: string[]; children?: ReactNode; foot: ReactNode }) {

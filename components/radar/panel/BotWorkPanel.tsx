@@ -2,7 +2,7 @@ import { DeskHistory } from "../DeskHistory";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
-import type { BotTasksBot, CanonicalDeskLink } from "@/lib/botTasks";
+import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
 import { automationsHref } from "../automationsLink";
 import { useCoordinatorTarget } from "../BotDeskMenu";
 import { BotMenu } from "../BotMenu";
@@ -10,8 +10,9 @@ import { BotTaskFace } from "../BotsView";
 import { botStyle } from "../bots";
 import { ago } from "../elapsed";
 import type { WorkerSnapshot } from "../useDispatchWorkers";
-import { useThreadClaims } from "../useThreadClaims";
-import type { OriginalOf } from "../workText";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { usePanelWork } from "./usePanelWork";
+import { PanelActionsReady } from "./PanelActionsReady";
 import { DeskAskCard, TaskAskCard, type Navigate, type Park } from "./AskCard";
 import { DoneSection } from "./DoneSection";
 import type { StaleNote } from "../NeedsSummary";
@@ -59,11 +60,11 @@ function Section({ group, title, aside, children }: { group: Group | "yours"; ti
   </section>;
 }
 
-export function BotWorkPanel({ bot, canonicalLinks, detailStatus, retryDetail, anchor, focusNeeds = false, fromItem = null, keyboard = false, snapshot, activeThreadId, isCompactViewport, now, scope, stale = null, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf, originalOf }: {
-  bot: BotTasksBot; canonicalLinks?: readonly CanonicalDeskLink[]; detailStatus?: "loading" | "error"; retryDetail?: () => void; anchor?: PanelAnchor; stale?: StaleNote | null; askerOf?: (threadId: string) => string | undefined; originalOf?: OriginalOf; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; snapshot: WorkerSnapshot; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
+export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focusNeeds = false, fromItem = null, keyboard = false, snapshot, activeThreadId, isCompactViewport, now, scope, stale = null, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
+  summary: BotTasksBot; fleet: BotTasksData; sidebarReady: boolean; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; stale?: StaleNote | null; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; snapshot: WorkerSnapshot; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
   onNavigate: Navigate; onOpenDesk?: Navigate; onClose: () => void; onShowThreads?: () => void;
 }) {
-  const claims = useThreadClaims();
+  const { bot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(summary, fleet, sidebarReady);
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const target = useCoordinatorTarget(bot.coordinatorThreadId);
@@ -74,10 +75,10 @@ export function BotWorkPanel({ bot, canonicalLinks, detailStatus, retryDetail, a
     if (document.activeElement !== panel.current && panel.current?.contains(document.activeElement)) return;
     const from = fromItem ? panel.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(fromItem)}"]`) : null;
     from?.scrollIntoView({ block: "nearest" });
-    const firstAsk = !detailStatus && focusNeeds && keyboard ? (from ?? panel.current)?.querySelector<HTMLElement>(".panel-ask-question") : null;
+    const firstAsk = focusNeeds && keyboard ? (from ?? panel.current)?.querySelector<HTMLElement>(".panel-ask-question") : null;
     if (firstAsk) (firstAsk as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
     else panel.current?.focus({ preventScroll: true });
-  }, [focusNeeds, fromItem, keyboard, detailStatus]);
+  }, [focusNeeds, fromItem, keyboard]);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -104,7 +105,7 @@ export function BotWorkPanel({ bot, canonicalLinks, detailStatus, retryDetail, a
     return () => elements.forEach((node, i) => { node.style.overflow = previous[i]!; });
   }, [isCompactViewport]);
 
-  const model = panelModel({ bot, snapshot, now, yours: claims.byBot[bot.key] ?? [], canonicalLinks });
+  const model = panelModel({ bot, snapshot, now, yours, canonicalLinks });
   const tally = panelTally(model);
   const context: DetailContext = { now, botName: bot.name, askerOf, originalOf };
   const openCount = model.asks.length + model.deskAsks.length + model.stuck.length + model.working.length + model.waiting.length + model.desks.length + model.later.length + model.yours.length;
@@ -152,7 +153,7 @@ export function BotWorkPanel({ bot, canonicalLinks, detailStatus, retryDetail, a
         <div><h2>{bot.name}</h2></div>
         <button className="dispatch-close" aria-label={`Close ${bot.name}`} onClick={onClose}><Icon name="X" aria-hidden="true" /></button>
       </header>
-      {detailStatus ? <p className="panel-tally" role="status">{detailStatus === "loading" ? "Loading work…" : <>Work is unavailable. <button onClick={retryDetail}>Try again</button></>}</p> : tally.length ? <p className="panel-tally">{tally.map(part => <button key={part.group} type="button" className="panel-tally-part" data-group={part.group} title={`Jump to ${GROUP_TITLE[part.group]}`} onClick={() => jump(part.group)}><StatusMark mark={TALLY_MARK[part.group]} /><b>{part.count}</b> {part.label}</button>)}</p>
+      {tally.length ? <p className="panel-tally">{tally.map(part => <button key={part.group} type="button" className="panel-tally-part" data-group={part.group} title={`Jump to ${GROUP_TITLE[part.group]}`} onClick={() => jump(part.group)}><StatusMark mark={TALLY_MARK[part.group]} /><b>{part.count}</b> {part.label}</button>)}</p>
         : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : "Nothing open"}</p>}
       {stale ? <StaleLine stale={stale} className="panel-stale" /> : null}
       <nav className="dispatch-panel-actions" aria-label={`${bot.name} actions`}>
@@ -160,8 +161,8 @@ export function BotWorkPanel({ bot, canonicalLinks, detailStatus, retryDetail, a
         <a className="dispatch-automations" href={automationsHref(bot.key)} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClose(); }}><Icon name="Clock" aria-hidden="true" />Automations</a>
         <BotMenu thread={target} botName={bot.name} sheet={isCompactViewport} onShowThreads={() => { window.dispatchEvent(new Event("radar:show-all-threads")); onShowThreads?.(); }} onClose={onClose} />
       </nav>
-      {detailStatus !== "error" && <div className="dispatch-panel-body" ref={body} inert={detailStatus === "loading"} aria-busy={detailStatus === "loading"}>
-        {!detailStatus && <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} />}
+      <PanelActionsReady.Provider value={actionsReady}><div className="dispatch-panel-body" ref={body}>
+        <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} />
         {model.asks.length || model.deskAsks.length ? <Section group="needs" title={GROUP_TITLE.needs} aside={model.asks.length + model.deskAsks.length}>
           <div className="panel-asks">
             {model.asks.map(item => <TaskAskCard key={item.key} item={item} bot={bot} context={context} current={isCurrent(item)} from={item.key === fromItem} onNavigate={onNavigate} onPark={park} />)}
@@ -175,8 +176,10 @@ export function BotWorkPanel({ bot, canonicalLinks, detailStatus, retryDetail, a
         {model.yours.length ? <Section group="yours" title="Started by you" aside={model.yours.length}>{rows(model.yours)}</Section> : null}
         {model.later.length ? <Section group="later" title={GROUP_TITLE.later} aside={model.later.length}>{rows(model.later)}</Section> : null}
         {openCount || detailStatus ? null : <p className="panel-quiet">{quietLine}</p>}
+        {detailStatus === "error" && <p role="status">Couldn’t load work details. <button type="button" onClick={retryDetail}>Try again</button></p>}
+        {detailStatus === "loading" && <p role="status">Loading work details…</p>}
         {!detailStatus && <DoneSection today={model.doneToday} earlier={model.doneEarlier} now={now} renderRows={rows} />}
-      </div>}
+      </div></PanelActionsReady.Provider>
     </div>
   </div>, document.body);
 }
