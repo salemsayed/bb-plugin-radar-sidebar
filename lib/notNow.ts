@@ -6,10 +6,11 @@ import type { BotTasksData } from "./botTasks";
 
 export const NOT_NOW_PLUGIN = "orchestrator-mode";
 const resultSchema = z.object({ id: z.string(), state: z.enum(["open", "later", "closed"]), at: z.number().nullable() });
+const activeSchema = z.object({ questions: z.array(z.object({ id: z.string() })) });
 const UNDO_MS = 8_000;
 const SETTLE_MS = 20_000;
 
-export type NotNowToast = { key: string; label: string; expiresAt: number; busy: boolean; error: string | null };
+export type NotNowToast = { key: string; label: string; expiresAt: number; busy: boolean; error: string | null; note: string | null };
 type Store = { local: ReadonlyMap<string, { on: boolean; at: number }>; toast: NotNowToast | null };
 
 let state: Store = { local: new Map(), toast: null };
@@ -35,6 +36,26 @@ async function call(id: string, on: boolean) {
   return sdk.plugins.callRpc({ pluginId: NOT_NOW_PLUGIN, method: "needs_not_now", input: { id, on }, outputSchema: resultSchema });
 }
 
+async function stillActive(id: string): Promise<boolean | null> {
+  if (!sdk) return null;
+  try {
+    const { questions } = await sdk.plugins.callRpc({ pluginId: NOT_NOW_PLUGIN, method: "bot_questions", input: {}, outputSchema: activeSchema });
+    return questions.some(q => q.id === id);
+  } catch {
+    return null;
+  }
+}
+
+async function settleFailure(id: string, label: string, error: string, parkedOnError: boolean) {
+  const gone = await stillActive(id) === false;
+  needsChanged();
+  const toast: NotNowToast = gone
+    ? { key: id, label, expiresAt: Date.now() + UNDO_MS, busy: false, error: null, note: "Already closed" }
+    : { key: id, label, expiresAt: Date.now() + UNDO_MS, busy: false, error, note: null };
+  set({ local: withLocal(id, gone || parkedOnError ? { on: true, at: Date.now() } : null), toast });
+  scheduleToastEnd(toast);
+}
+
 function withLocal(id: string, value: { on: boolean; at: number } | null) {
   const local = new Map(state.local);
   if (value) local.set(id, value); else local.delete(id);
@@ -43,31 +64,27 @@ function withLocal(id: string, value: { on: boolean; at: number } | null) {
 
 export async function notNow(id: string, label: string) {
   const at = Date.now();
-  const toast: NotNowToast = { key: id, label, expiresAt: at + UNDO_MS, busy: false, error: null };
+  const toast: NotNowToast = { key: id, label, expiresAt: at + UNDO_MS, busy: false, error: null, note: null };
   set({ local: withLocal(id, { on: true, at }), toast });
   scheduleToastEnd(toast);
   try {
     await call(id, true);
     needsChanged();
   } catch {
-    const failed = { ...toast, error: "Couldn't move it to Later. Try again in a moment.", expiresAt: Date.now() + UNDO_MS };
-    set({ local: withLocal(id, null), toast: failed });
-    scheduleToastEnd(failed);
+    await settleFailure(id, label, "Couldn't move it to Later. Try again in a moment.", false);
   }
 }
 
 export async function bringBack(id: string, label?: string) {
   const current = state.toast?.key === id ? state.toast : null;
-  if (current) set({ toast: { ...current, busy: true, error: null } });
+  if (current) set({ toast: { ...current, busy: true, error: null, note: null } });
   set({ local: withLocal(id, { on: false, at: Date.now() }) });
   try {
     await call(id, false);
     if (state.toast?.key === id) set({ toast: null });
     needsChanged();
   } catch {
-    const failed: NotNowToast = { key: id, label: label ?? current?.label ?? "this", expiresAt: Date.now() + UNDO_MS, busy: false, error: "Couldn't bring it back. Try Bring back in the bot's panel." };
-    set({ local: withLocal(id, { on: true, at: Date.now() }), toast: failed });
-    scheduleToastEnd(failed);
+    await settleFailure(id, label ?? current?.label ?? "this", "Couldn't bring it back. Try Bring back in the bot's panel.", true);
   }
 }
 

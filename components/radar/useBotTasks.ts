@@ -80,7 +80,8 @@ function tasksRead(bot?: string, sidebar = false) {
     isStale: (incoming, current) =>
       incoming.revision !== undefined &&
       current.revision !== undefined &&
-      incoming.revision < current.revision,
+      incoming.revision < current.revision &&
+      incoming.observedAt <= current.observedAt,
   });
 }
 const fleet = tasksRead();

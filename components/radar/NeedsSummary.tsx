@@ -565,9 +565,9 @@ function RetryButton({ stale, at }: { stale: StaleNote; at: "head" | "line" }) {
 
 function UndoLine({ undo }: { undo: NotNowToast }) {
   return <span className="stage-needs-undo-line" role="status" aria-live="polite">
-    <Icon name={undo.error ? "AlertCircle" : "Clock"} aria-hidden="true" className="stage-needs-line-icon" />
-    <span className="stage-needs-line-text" title={undo.error ?? `Moved to Later: ${undo.label}`}>{undo.error ?? "Moved to Later"}<span className="stage-needs-sr">{undo.error ? "" : `: ${undo.label}`}</span></span>
-    {undo.error ? null : <button type="button" className="stage-needs-undo-button" disabled={undo.busy} aria-label={`Undo: bring back ${undo.label}`} onClick={() => void bringBack(undo.key, undo.label)}>Undo</button>}
+    <Icon name={undo.error ? "AlertCircle" : undo.note ? "CircleCheck" : "Clock"} aria-hidden="true" className="stage-needs-line-icon" />
+    <span className="stage-needs-line-text" title={undo.error ?? `${undo.note ?? "Moved to Later"}: ${undo.label}`}>{undo.error ?? undo.note ?? "Moved to Later"}<span className="stage-needs-sr">{undo.error ? "" : `: ${undo.label}`}</span></span>
+    {undo.error || undo.note ? null : <button type="button" className="stage-needs-undo-button" disabled={undo.busy} aria-label={`Undo: bring back ${undo.label}`} onClick={() => void bringBack(undo.key, undo.label)}>Undo</button>}
   </span>;
 }
 
