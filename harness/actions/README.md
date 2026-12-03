@@ -40,5 +40,5 @@ A build is a plugin folder with its `dist/` built, such as a release under `~/.l
 - `lib/seed.mjs`: seeding verbs over core's commands (task create/change, workers, desks, needs, cards).
 - `lib/cases.mjs`: the cases. Each presses controls and returns checks; `owner` marks a case that records a known fault left to its owner (for example the Needs you pipeline) instead of a panel fault.
 - `lib/panel.mjs`: the browser driver (open a bot's panel, read the panel's state, press or tap, double tap, where the page went, the composer).
-- `lib/bb.mjs`: the test bb's CLI and read-only database access.
+- `lib/bb.mjs`: the test bb's CLI and read-only database access. A thread is idle when no turn runs and nothing is queued except messages a plugin holds on purpose (core holds its follow-through note while the bot waits on a question to Salem).
 - `lib/setup.mjs`: wipe, start, install builds and stand-ins, settings.

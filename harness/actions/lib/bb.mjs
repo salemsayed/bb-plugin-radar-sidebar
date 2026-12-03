@@ -138,7 +138,7 @@ export class Iso {
     const { ok, out } = this.run(["thread", "queue", "list", threadId, "--json"], { allowFail: true });
     if (!ok) return 0;
     const list = JSON.parse(out);
-    return (Array.isArray(list) ? list : list.queuedMessages ?? list.items ?? []).length;
+    return (Array.isArray(list) ? list : list.queuedMessages ?? list.items ?? []).filter(message => !message.waitingOn).length;
   }
 
   async idle(threadId, timeoutMs = 90_000) {
