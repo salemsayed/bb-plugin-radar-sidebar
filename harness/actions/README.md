@@ -42,3 +42,4 @@ A build is a plugin folder with its `dist/` built, such as a release under `~/.l
 - `lib/panel.mjs`: the browser driver (open a bot's panel, read the panel's state, press or tap, double tap, where the page went, the composer).
 - `lib/bb.mjs`: the test bb's CLI and read-only database access. A thread is idle when no turn runs and nothing is queued except messages a plugin holds on purpose (core holds its follow-through note while the bot waits on a question to Salem).
 - `lib/setup.mjs`: wipe, start, install builds and stand-ins, settings.
+- `lib/sqlite.mjs`: every database read, live bb.db included, opens `file:<db>?mode=ro&readonly_shm=1` while a `-shm` exists (plain `mode=ro` otherwise). A plain read-only open can truncate the `-shm` of a bb server that lost its lock on it, and that server then dies with SIGBUS; `lib/sqlite.test.mjs` reproduces both (`node --test lib/sqlite.test.mjs`).

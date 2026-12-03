@@ -1,8 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { here } from "./paths.mjs";
+import { openReadonly } from "./sqlite.mjs";
 
 const KEYS = ["S", "L", "NODE_BIN", "ISO_URL", "DAEMON_PORT", "SERVER_PORT", "LOCK_PORT", "BB_VERSION"];
 
@@ -56,11 +56,11 @@ export class Iso {
   }
 
   db() {
-    return new DatabaseSync(join(this.data, "bb.db"), { readOnly: true });
+    return openReadonly(join(this.data, "bb.db"));
   }
 
   coreDb() {
-    return new DatabaseSync(join(this.data, "plugins/orchestrator-mode/data.db"), { readOnly: true });
+    return openReadonly(join(this.data, "plugins/orchestrator-mode/data.db"));
   }
 
   query(sql, ...params) {
