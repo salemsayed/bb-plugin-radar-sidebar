@@ -121,7 +121,58 @@ async function answeredLeavesNeeds(context, { id, key }) {
   ];
 }
 
+async function stripReads({ driver, bot }, taskId, question, label) {
+  await driver.page.evaluate(() => document.querySelector(".radar-ask-strip-close")?.click());
+  await driver.openPanel(bot);
+  await driver.press(driver.item(`task:${taskId}`).locator(".panel-ask-question"));
+  const strip = driver.page.locator(".radar-ask-strip");
+  await strip.waitFor({ state: "visible", timeout: 15_000 });
+  await poll(async () => (await strip.innerText()).includes(question.slice(0, 20)) || (await strip.getAttribute("aria-label"))?.includes(question.slice(0, 20)), 10_000, 300);
+  await sleep(800);
+  const read = () => strip.evaluate(node => {
+    const q = node.querySelector(".radar-ask-strip-question");
+    const more = node.querySelector(".radar-ask-strip-more");
+    const answers = [...node.querySelectorAll(".radar-ask-strip-option")].map(b => { const r = b.getBoundingClientRect(); return { text: b.innerText.trim(), onScreen: r.top >= 0 && r.bottom <= innerHeight && r.height > 0 }; });
+    const box = q?.getBoundingClientRect();
+    return { text: q?.innerText.replace(/\s+/g, " ").trim() ?? "", overflow: q ? q.scrollHeight > q.clientHeight + 1 : null, lines: box ? Math.round(box.height / parseFloat(getComputedStyle(q).lineHeight)) : 0, more: more?.textContent ?? null, answers };
+  });
+  const first = await read();
+  const files = [await driver.shot(`longask-strip-${label}-first`)];
+  await strip.screenshot({ path: files[0].replace(/\.png$/, "-strip.png") });
+  let last = first;
+  if (first.more === "Show all") {
+    await driver.press(strip.locator(".radar-ask-strip-more"));
+    await sleep(400);
+    last = await read();
+    files.push(await driver.shot(`longask-strip-${label}-open`));
+    await strip.screenshot({ path: files[1].replace(/\.png$/, "-strip.png") });
+  }
+  const whole = question.replace(/\s+/g, " ").trim();
+  const checks = [
+    check("the strip shows the whole question", last.text === whole && !last.overflow, { first, last }),
+    check("its answer buttons are on screen", last.answers.length > 0 && last.answers.every(a => a.onScreen), last.answers),
+  ];
+  if (label === "longer") checks.push(check("a very long question fits whole, or starts at five lines with Show all that opens it", first.more === null ? first.lines <= 5 : first.lines === 5 && first.more === "Show all" && last.more === "Show less", { first: { lines: first.lines, more: first.more }, last: { more: last.more } }));
+  if (label === "short") checks.push(check("a short question stays one line with no Show all", first.lines === 1 && first.more === null, first));
+  return checks;
+}
+
 export const CASES = [
+  {
+    scenario: "longask", id: "strip-full", action: "Open a long question (two sentences, 145 characters) from the panel so the ask strip shows over the composer",
+    expect: "the strip shows the whole question, at once or after Show all, with its answer buttons on screen",
+    async run(context) { return stripReads(context, context.world.ups, context.world.upsQuestion, "long"); },
+  },
+  {
+    scenario: "longask", id: "strip-longer", action: "Open a very long question (four sentences, about 400 characters) so the ask strip shows",
+    expect: "where it needs more than five lines (phone) the strip shows five and Show all, which opens the whole question with the answer buttons still on screen",
+    async run(context) { return stripReads(context, context.world.backup, context.world.backupQuestion, "longer"); },
+  },
+  {
+    scenario: "longask", id: "strip-short", action: "Open a short question from the panel so the ask strip shows",
+    expect: "the strip shows the question on one line with no Show all",
+    async run(context) { return stripReads(context, context.world.router, context.world.routerQuestion, "short"); },
+  },
   {
     scenario: "buttons", id: "first-tap", views: ["phone"], action: "Tap Details immediately after opening the work panel", expect: "the opening click cannot activate Details, and the first touch inside the sheet opens it",
     async run({ driver, bot, world }) {

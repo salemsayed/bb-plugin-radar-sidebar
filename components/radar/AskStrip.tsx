@@ -10,15 +10,13 @@ import { answerDraft, requestFill } from "@/lib/composerFill";
 import { plainNote } from "./workText";
 import { clockNow, since } from "./stage";
 import { answerHint, coarsePointer } from "./answerHint";
-import { FitLines } from "./FitLines";
-import { compactForms, oneForms } from "./NeedsSummary";
+import { StripQuestion } from "./StripQuestion";
 import { AnswerLabel, AskImpact, answerName } from "./AnswerLabel";
 import { ComposerFill } from "./ComposerFill";
 
 const POLL_MS = 400;
 const SETTLE_MS = 1000;
 const SHOW_BY_MS = 4000;
-const QUESTION_FORMS = [220, 180, 150, 120];
 
 function flat(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -183,7 +181,7 @@ export function AskStrip() {
       <span className="radar-ask-strip-who" ref={whoLine}><b>{asked}</b><span className="radar-ask-strip-sep" aria-hidden="true"> · </span><span className="radar-ask-strip-hint">{hint}</span></span>
       <button type="button" className="radar-ask-strip-close" aria-label="Hide this question" title="Hide (Esc)" onClick={() => close(true)}><Icon name="X" aria-hidden="true" /></button>
     </header>
-    {entry.question.includes("\n") ? <details className="radar-ask-strip-question" open><summary>{entry.title || "Your questions"}</summary><div style={{ whiteSpace: "pre-wrap", maxHeight: "35vh", overflowY: "auto" }}>{entry.question}</div></details> : <FitLines className="radar-ask-strip-question" forms={[...new Set([...oneForms(entry.question, QUESTION_FORMS, entry.title, entry.options.length), ...compactForms(entry.question, entry.title, entry.options.length)])]} />}
+    {entry.question.includes("\n") ? <details className="radar-ask-strip-question" open><summary>{entry.title || "Your questions"}</summary><div style={{ whiteSpace: "pre-wrap", maxHeight: "35vh", overflowY: "auto" }}>{entry.question}</div></details> : <StripQuestion text={entry.question} />}
     <AskImpact className="radar-ask-strip-impact" text={entry.consequence} growWithin={{ root: ".radar-ask-strip", share: 0.2 }} />
     {shown.length ? <div className="radar-ask-strip-options radar-answers" role="group" aria-label={`Answers to: ${entry.question}`} data-count={shown.length} ref={answerRow}>
       {shown.map(label => <button key={label} type="button" className="radar-ask-strip-option radar-answer" aria-pressed={picked === label} disabled={picked !== null && note === "Sending…"}

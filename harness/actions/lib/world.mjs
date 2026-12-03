@@ -268,6 +268,20 @@ export const SCENARIOS = [
     },
   },
   {
+    key: "longask", name: "Long Ask Bot",
+    async now(bot, w) {
+      w.ups = await bot.task({ ask: "Look into the power cut at Mum's", title: "Network power at Mum's" });
+      w.upsQuestion = "Mum's meter ran out on 3 Dec and the home network (server, router, cameras) was off 03:43\u201307:47. Get a small UPS for the network corner?";
+      await bot.askThenWait(w.ups, w.upsQuestion);
+      w.backup = await bot.task({ ask: "Homeserver backups", title: "Homeserver backups" });
+      w.backupQuestion = "The homeserver backup has failed four nights running because the external drive in the network corner is 97% full; the oldest snapshots go back to March and the camera archive alone takes 1.4 TB. I can delete snapshots older than 90 days, which frees about 900 GB, keeps every camera clip from the last month and leaves the weekly offsite copy untouched. Delete the old snapshots tonight?";
+      await bot.askThenWait(w.backup, w.backupQuestion);
+      w.router = await bot.task({ ask: "Router firmware", title: "Router firmware" });
+      w.routerQuestion = "Restart the router tonight?";
+      await bot.askThenWait(w.router, w.routerQuestion);
+    },
+  },
+  {
     key: "ended", name: "Ending Bot",
     async now(bot, w) {
       w.resumed = await bot.task({ ask: "Fix the invoice footer", title: "Invoice footer" });
