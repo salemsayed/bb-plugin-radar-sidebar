@@ -35,7 +35,7 @@
 .radar-ask-strip-question[data-clamped] { cursor: pointer; }
 .radar-ask-strip-question[data-open] { display: block; -webkit-line-clamp: unset; line-clamp: none; max-height: 35vh; overflow-y: auto; }
 .radar-ask-strip-more { padding: 2px 0; border: 0; border-radius: 4px; background: transparent; color: var(--strip-ask); font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; cursor: pointer; }
-.radar-ask-strip-more:hover { text-decoration: underline; }
+@media (hover: hover) { .radar-ask-strip-more:hover { text-decoration: underline; } }
 .radar-ask-strip-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .radar-ask-strip-option { display: inline-flex; align-items: center; min-height: 30px; max-width: 100%; padding: 4px 12px; border: 1px solid color-mix(in oklab, var(--strip-ask) 35%, var(--border)); border-radius: 15px; background: color-mix(in oklab, var(--strip-fill) 14%, var(--background)); color: var(--foreground); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.3; text-align: start; cursor: pointer; }
 .radar-ask-strip-option:disabled { cursor: progress; opacity: .7; }
