@@ -105,17 +105,15 @@ export const SCENARIOS = [
       bot.deskWake(w.lateDesk.threadId, bot.at(HOUR), "Check whether Mona sent the photos");
     },
     async now(bot, w) {
-      w.draftDesk = await bot.desk({ key: "chat:ahmed-1", title: "Chat · Ahmed Samir · Delivery date for order 5521" });
-      bot.deskStatus(w.draftDesk.threadId, "draft");
-      w.sendDesk = await bot.desk({ key: "chat:laila-9", title: "Chat · Laila Hassan · Late delivery of order 6102" });
-      w.sendDraftSeq = await bot.deskSays(w.sendDesk.threadId, "Order 6102 left the warehouse this morning.\n\n**Draft reply:**\n> Laila, your order is on the van and arrives tomorrow before noon.\n\nSay go and I'll send it.");
-      bot.deskStatus(w.sendDesk.threadId, "draft");
-      w.staleDesk = await bot.desk({ key: "chat:karim-8", title: "Chat · Karim Adel · Price for 12 floodlights" });
-      w.staleDraftSeq = await bot.deskSays(w.staleDesk.threadId, "**Draft reply:**\n> Karim, 12 floodlights are EGP 4,800 in total.");
-      bot.deskStatus(w.staleDesk.threadId, "draft");
+      w.draftDesk = await bot.desk({ desk: "bricks", key: "ticket-5521", title: "Bricks · Ahmed Samir · Delivery date for order 5521" });
+      bot.deskPropose(w.draftDesk.threadId, { title: "Reply to Ahmed Samir", body: "Ahmed, order 5521 leaves the warehouse on Sunday and reaches you Monday.", recipient: "Ahmed Samir" });
+      w.sendDesk = await bot.desk({ desk: "bricks", key: "ticket-6102", title: "Bricks · Laila Hassan · Late delivery of order 6102" });
+      w.sendDraft = "Laila, your order is on the van and arrives tomorrow before noon.";
+      bot.deskPropose(w.sendDesk.threadId, { title: "Reply to Laila Hassan", body: w.sendDraft, recipient: "Laila Hassan" });
       w.blockedDesk = await bot.desk({ key: "chat:hany-2", title: "Chat · Hany Fawzy · Wholesale price for 40 drums" });
-      await bot.deskSays(w.blockedDesk.threadId, "Hany asked for a 12% wholesale discount on 40 drums.\n\nShould we allow 12% on this order? I recommend yes for a 40-drum commitment. If you agree, I'll stage the reply.");
-      bot.deskStatus(w.blockedDesk.threadId, "blocked");
+      await bot.deskSays(w.blockedDesk.threadId, "Hany asked for a 12% wholesale discount on 40 drums.");
+      w.blockedAsk = { question: "Allow Hany 12% off the 40 drums?", choices: ["Yes, allow 12%", "No, keep the list price"], recommend: "Yes, allow 12%" };
+      bot.deskAsk(w.blockedDesk.threadId, w.blockedAsk);
       w.workingDesk = await bot.desk({ key: "chat:sara-3", title: "Chat · Sara Nabil · Invoice copy for October" });
       bot.deskStatus(w.workingDesk.threadId, "working");
       w.waitingDesk = await bot.desk({ key: "chat:omar-4", title: "Chat · Omar Said · Warranty claim 2290" });
@@ -153,7 +151,7 @@ export const SCENARIOS = [
       for (const title of ["Catalog sync", "Courier labels", "Price audit"]) { const id = await bot.task({ ask: `Do the ${title.toLowerCase()}`, title }); await bot.worker(id, { title: `${title} worker` }); w.working.push(id); }
       for (const title of ["Supplier reply", "Bank transfer", "Customs papers"]) { const id = await bot.task({ ask: `Chase the ${title.toLowerCase()}`, title }); bot.waitOutside(id, `Waiting for the ${title.toLowerCase()}`, bot.at(5 * HOUR)); }
       w.deskAsk = await bot.desk({ key: "chat:yara-9", title: "Chat · Yara Fathy · Discount for 12 drums" });
-      bot.deskStatus(w.deskAsk.threadId, "draft");
+      bot.deskAsk(w.deskAsk.threadId, { question: "Give Yara 5% off 12 drums?", choices: ["Yes, 5% off", "No discount"], recommend: "Yes, 5% off" });
       for (const title of ["Shelf photos", "Stock alert", "Invoice batch", "Promo email", "Courier pickup", "Price tags"]) { const id = await bot.task({ ask: `Handle the ${title.toLowerCase()}`, title }); await bot.finish(id, `${title} done.`); }
       for (const [i, [, reason]] of asks.entries()) await bot.askThenWait(w.asks[i], reason);
     },
@@ -165,7 +163,7 @@ export const SCENARIOS = [
       w.marginAsk = await bot.say(`${chip(w.margin)}\nالأسعار جاهزة. أي هامش ربح أستخدم؟\n\n${radio("هامش ربح البكرات؟", "أي هامش؟", ["١٢٪", "١٥٪"], { recommended: "١٢٪" })}`);
       bot.waitOnSalem(w.margin, "أي هامش ربح لبكرات الكابلات؟");
       w.arabicDesk = await bot.desk({ key: "chat:mahmoud-10", title: "محادثة · محمود جمال · موعد تسليم الطلب ٥٥٢١" });
-      bot.deskStatus(w.arabicDesk.threadId, "draft");
+      bot.deskAsk(w.arabicDesk.threadId, { question: "نوعد محمود بالتسليم يوم الأحد؟", choices: ["أيوه، الأحد", "لا، الثلاثاء"], recommend: "أيوه، الأحد" });
     },
   },
   {
@@ -291,7 +289,7 @@ export const SCENARIOS = [
       await bot.askThenWait(w.finished, "Send the stock report to Sherif?");
       w.need = bot.need("Approve the January rent transfer?").item.id;
       w.desk = await bot.desk({ key: "chat:samir-11", title: "Chat · Samir Adel · Quote for 10 drums" });
-      bot.deskStatus(w.desk.threadId, "draft");
+      bot.deskAsk(w.desk.threadId, { question: "Quote Samir the list price for 10 drums?", choices: ["Yes, list price", "No, offer 5% off"], recommend: "Yes, list price" });
       w.formWorker = await bot.worker(w.form, { title: "Bank statement worker", prompt: "ask_user which statement" });
     },
   },

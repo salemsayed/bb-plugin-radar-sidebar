@@ -29,6 +29,14 @@ async function navigatedTo(driver, threadId, msg) {
   return [check(`opens ${threadId}${msg ? ` at message ${msg}` : ""}`, here.thread === threadId && (msg === undefined || here.msg === msg), here.path)];
 }
 
+async function openedDesk(driver, threadId, name) {
+  const at = await poll(() => driver.location().desk === threadId ? driver.location() : null, 15_000);
+  const here = at ?? driver.location();
+  const workspace = driver.page.locator(".desk-workspace").first();
+  const shown = at ? await poll(async () => name.test(await workspace.innerText().catch(() => "")), 15_000, 400) : false;
+  return [check(`opens ${threadId} in Desks`, here.desk === threadId, here.path), check(`Desks shows that desk (${name.source})`, shown, at ? short(await workspace.innerText().catch(() => "")) : "not on that desk")];
+}
+
 async function sentAnswer({ iso, bot }, after, text, itemId) {
   const found = await poll(() => salemSince(iso, bot.coordinator, after).find(message => message.text.includes(text)), 25_000);
   return [
@@ -519,7 +527,7 @@ export const CASES = [
     },
   },
   {
-    scenario: "desks", id: "groups", action: "Look at desks in every status", expect: "draft and blocked in Needs you, working, waiting on a person with its wake, a wake that came due while bb was off is delivered, deferred queued, info and done in Done",
+    scenario: "desks", id: "groups", action: "Look at desks in every status", expect: "the desk with an open question in Needs you; draft desks (a staged card) in Active desks, not Needs you; working, waiting on a person with its wake, a wake that came due while bb was off is delivered, deferred queued, info and done in Done",
     async run({ bot, world, driver }) {
       const wakes = () => driver.iso.messages(world.lateDesk.threadId).filter(m => m.from !== "bot" && /wake|Mona|photos/i.test(m.text));
       const woken = await poll(() => { const found = wakes(); return found.length ? found : null; }, 150_000, 3_000) ?? [];
@@ -528,74 +536,69 @@ export const CASES = [
       const deskIds = Object.fromEntries((driver.iso.bot(bot.key)?.desks ?? []).map(desk => [desk.threadId ?? desk.key, desk]));
       const at = threadId => { const desk = deskIds[threadId]; return desk ? state.items.find(item => item.key === `desk:${desk.id}`) : undefined; };
       const deferred = (driver.iso.bot(bot.key)?.desks ?? []).find(desk => /Nour/.test(desk.title));
-      const want = [[world.draftDesk, "needs"], [world.blockedDesk, "needs"], [world.workingDesk, "desks"], [world.waitingDesk, "desks"], [world.lateDesk, "desks"], [world.infoDesk, "done"], [world.doneDesk, "done"]];
+      const want = [[world.draftDesk, "desks"], [world.sendDesk, "desks"], [world.blockedDesk, "needs"], [world.workingDesk, "desks"], [world.waitingDesk, "desks"], [world.lateDesk, "desks"], [world.infoDesk, "done"], [world.doneDesk, "done"]];
       const deferredItem = deferred ? state.items.find(item => item.key === `desk:${deferred.id}`) : undefined;
-      return [...want.map(([desk, group]) => check(`${desk.threadId} in ${group}`, at(desk.threadId)?.group === group, at(desk.threadId) ? `${at(desk.threadId).group}: ${at(desk.threadId).text}` : `missing (core status ${deskIds[desk.threadId]?.status})`)),
+      const status = desk => deskIds[desk.threadId]?.status;
+      return [check("core: the staged desks are 🟢 and the asking desk 🟠", status(world.draftDesk) === "draft" && status(world.sendDesk) === "draft" && status(world.blockedDesk) === "blocked", [world.draftDesk, world.sendDesk, world.blockedDesk].map(status)),
+        ...want.map(([desk, group]) => check(`${desk.threadId} in ${group}`, at(desk.threadId)?.group === group, at(desk.threadId) ? `${at(desk.threadId).group}: ${at(desk.threadId).text}` : `missing (core status ${status(desk)})`)),
         check("desk whose wake came due while bb was off got its wake when bb started", woken.length > 0, woken.map(m => `#${m.seq} ${short(m.text)}`)),
         check("deferred desk queued in Active desks", deferredItem?.group === "desks" && /Queued/.test(deferredItem.text), deferredItem ?? `core: ${deferred?.status ?? "no deferred desk"}`)];
     },
   },
   {
-    scenario: "desks", id: "desk-continue", action: "Continue on the draft desk", expect: "opens the desk's chat",
+    scenario: "desks", id: "desk-continue", action: "Continue on the asking desk's card", expect: "opens that desk in Desks",
     async run({ iso, bot, world, driver }) {
       await driver.openPanel(bot);
-      await press(driver, driver.item(deskKey(iso, bot, world.draftDesk.threadId)).locator(".dispatch-task-continue"));
-      return navigatedTo(driver, world.draftDesk.threadId);
+      await press(driver, driver.item(deskKey(iso, bot, world.blockedDesk.threadId)).locator(".dispatch-task-continue"));
+      return openedDesk(driver, world.blockedDesk.threadId, /Hany Fawzy/);
     },
   },
   {
-    scenario: "desks", id: "desk-send", action: "Go, send it. on a desk's draft", expect: "the card shows the draft and its two answers; the tap opens the desk's chat and Go, send it. lands there as Salem's",
+    scenario: "desks", id: "desk-draft", action: "Tap a draft desk's row in Active desks", expect: "opens that desk in Desks with its staged reply and Approve & send on screen",
     async run({ iso, bot, world, driver }) {
       await driver.openPanel(bot);
-      const item = driver.item(deskKey(iso, bot, world.sendDesk.threadId));
-      await item.locator(".panel-ask-draft").waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
-      const draft = short(await item.locator(".panel-ask-draft").innerText().catch(() => ""));
-      const answers = (await item.locator(".radar-answer").allInnerTexts()).map(short);
-      const after = iso.lastSeq(world.sendDesk.threadId);
-      await press(driver, item.locator(".radar-answer", { hasText: "Go, send it." }).first());
-      const landed = await poll(() => salemSince(iso, world.sendDesk.threadId, after).find(message => message.text.includes("Go, send it.")), 25_000);
-      return [check("card shows the quoted draft only", draft === "Laila, your order is on the van and arrives tomorrow before noon.", draft),
-        check("two answers", answers.length === 2 && /^Go, send it\./.test(answers[0]) && /^Don't send it/.test(answers[1]), answers),
-        ...await navigatedTo(driver, world.sendDesk.threadId),
-        check("Go, send it. lands in the desk's chat as Salem's", !!landed, landed ? `#${landed.seq} ${landed.from}: ${short(landed.text)}` : `none after #${after}`)];
+      await press(driver, driver.item(deskKey(iso, bot, world.sendDesk.threadId)).locator(".panel-row-main"));
+      const opened = await openedDesk(driver, world.sendDesk.threadId, /Laila Hassan/);
+      const workspace = driver.page.locator(".desk-workspace").first();
+      const draft = await poll(async () => (await workspace.innerText().catch(() => "")).includes(world.sendDraft), 10_000, 400);
+      const approve = workspace.getByRole("button", { name: /^Approve & send/ }).first();
+      const onScreen = await approve.isVisible().catch(() => false) && await approve.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }).catch(() => false);
+      return [...opened, check("the staged reply shows word for word", !!draft, short(await workspace.innerText().catch(() => ""))), check("Approve & send is on screen without scrolling", onScreen, onScreen ? "visible" : "not in view")];
     },
   },
   {
-    scenario: "desks", id: "desk-stale", action: "Go, send it. on a card whose draft was replaced after it was drawn", expect: "nothing is sent; the card says the draft changed",
+    scenario: "desks", id: "desk-replaced", action: "The asking desk asks a newer question while the panel is open", expect: "core closes the older question as replaced; the desk stays one card in Needs you, now on the newer question",
     async run({ iso, bot, world, driver }) {
+      const key = deskKey(iso, bot, world.blockedDesk.threadId);
+      const deskId = key.slice(5);
       await driver.openPanel(bot);
-      const item = driver.item(deskKey(iso, bot, world.staleDesk.threadId));
-      await item.locator(".panel-ask-draft").waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
-      const refresh = url => /bot_tasks|bot_sidebar|bot_panel_snapshot|bots_version/.test(url.href);
-      await driver.page.route(refresh, route => route.abort());
-      const newSeq = await bot.deskSays(world.staleDesk.threadId, "**Draft reply:**\n> Karim, 12 floodlights are EGP 5,400 in total with delivery.");
-      const shown = short(await item.locator(".panel-ask-draft").innerText().catch(() => ""));
-      const after = iso.lastSeq(world.staleDesk.threadId);
-      const button = item.locator(".radar-answer", { hasText: "Go, send it." }).first();
-      const offered = await button.isVisible().catch(() => false);
-      if (offered) await driver.press(button);
-      const note = await poll(() => item.locator(".panel-ask-changed").isVisible().catch(() => false), 10_000);
-      await sleep(4_000);
-      const sent = salemSince(iso, world.staleDesk.threadId, after);
-      await driver.page.unroute(refresh);
-      return [check("the card still showed the old draft when it was pressed", offered && /4,800/.test(shown), `${shown} (old #${world.staleDraftSeq}, new #${newSeq})`),
-        check("the card says the draft changed", !!note, note ? short(await item.locator(".panel-ask-changed").innerText()) : "no note"),
-        check("nothing was sent to the desk", sent.length === 0, sent.map(message => `#${message.seq} ${short(message.text)}`)),
-        check("the page stayed on the panel", driver.location().thread !== world.staleDesk.threadId, driver.location().path)];
+      const before = await driver.where(key);
+      const first = recordOf(iso, q => q.desk_id === deskId && q.state === "open");
+      world.blockedAsk = { ...world.blockedAsk, question: "Allow Hany 12% off the 40 drums if he pays upfront?" };
+      bot.deskAsk(world.blockedDesk.threadId, world.blockedAsk);
+      const newer = await poll(() => recordOf(iso, q => q.desk_id === deskId && q.state === "open" && q.id !== first?.id), 15_000);
+      const older = first ? recordOf(iso, q => q.id === first.id) : null;
+      const open = (iso.records() ?? []).filter(q => q.desk_id === deskId && q.state === "open");
+      const cards = async () => (await driver.state())?.items.filter(item => item.key === key) ?? [];
+      const shown = await poll(async () => { const found = await cards(); return found.length === 1 && found[0].group === "needs" ? found : null; }, 12_000, 1_000) ?? await cards();
+      return [check("it was in Needs you", before?.group === "needs", before ?? "missing"),
+        check("core: the older question closed as replaced", older?.state === "closed" && older.closed_by === "newer", older ? `${older.state} by ${older.closed_by}` : "no older record"),
+        check("core: only the newer question is open", open.length === 1 && open[0].id === newer?.id && /pays upfront/.test(open[0].body?.question ?? ""), open.map(q => `${q.id} ${short(q.body?.question)}`)),
+        check("panel: the desk is one card in Needs you", shown.length === 1 && shown[0].group === "needs", shown), await groupIs(driver, bot, key, "needs", "after reload", true)];
     },
   },
   {
-    scenario: "desks", id: "desk-question", action: "Tap the blocked desk's question", expect: "opens the desk's chat",
+    scenario: "desks", id: "desk-question", action: "Tap the asking desk's question", expect: "opens that desk in Desks",
     async run({ iso, bot, world, driver }) {
       await driver.openPanel(bot);
       await press(driver, driver.item(deskKey(iso, bot, world.blockedDesk.threadId)).locator(".panel-ask-question"));
-      return navigatedTo(driver, world.blockedDesk.threadId);
+      return openedDesk(driver, world.blockedDesk.threadId, /Hany Fawzy/);
     },
   },
   {
-    scenario: "desks", id: "desk-not-now", action: "Not now on the draft desk, then Bring back", expect: "core saves desk:<id>; it moves to Later; Bring back returns it to Needs you",
+    scenario: "desks", id: "desk-not-now", action: "Not now on the asking desk, then Bring back", expect: "core saves its question as Later; it moves to Later; Bring back returns it to Needs you",
     async run({ iso, bot, world, driver }) {
-      const key = deskKey(iso, bot, world.draftDesk.threadId);
+      const key = deskKey(iso, bot, world.blockedDesk.threadId);
       await driver.openPanel(bot);
       await press(driver, driver.item(key).locator(".radar-not-now"));
       const saved = await poll(() => notNowKeys(iso).includes(key), 15_000);
@@ -607,15 +610,15 @@ export const CASES = [
     },
   },
   {
-    scenario: "desks", id: "desk-row", action: "Tap the working desk's row", expect: "opens the desk's chat",
+    scenario: "desks", id: "desk-row", action: "Tap the working desk's row", expect: "opens that desk in Desks",
     async run({ iso, bot, world, driver }) {
       await driver.openPanel(bot);
       await press(driver, driver.item(deskKey(iso, bot, world.workingDesk.threadId)).locator(".panel-row-main"));
-      return navigatedTo(driver, world.workingDesk.threadId);
+      return openedDesk(driver, world.workingDesk.threadId, /Sara Nabil/);
     },
   },
   {
-    scenario: "desks", id: "bot-tab", action: "In the bot's chat, open the Bot side tab and press a desk", expect: "the tab lists the desks; pressing one opens its chat",
+    scenario: "desks", id: "bot-tab", action: "In the bot's chat, open the Bot side tab and press a desk", expect: "the tab lists the desks; pressing one opens it in Desks",
     async run({ bot, world, driver }) {
       await driver.closePanel();
       await driver.page.goto(`${driver.iso.url}/projects/${bot.project}/threads/${bot.coordinator}`, { waitUntil: "domcontentloaded" });
@@ -633,13 +636,12 @@ export const CASES = [
       const text = short(await pane.innerText().catch(() => ""));
       if (!listed) { await driver.rightPanelClosed(); return [check("tab lists the working desk", false, text)]; }
       await driver.press(desk);
-      const nav = await navigatedTo(driver, world.workingDesk.threadId);
-      await driver.rightPanelClosed();
+      const nav = await openedDesk(driver, world.workingDesk.threadId, /Sara Nabil/);
       return [check("tab lists the working desk", true, text), ...nav];
     },
   },
   {
-    scenario: "desks", id: "desks-cockpit", action: "Open the Desks cockpit, inspect blocked + draft desks, check layout/focus invariants, and send a note via Enter", expect: "Desks queue loads cleanly with no overflow or clipped focus ring, blocked questions render unclamped with 1-tap buttons, draft desk renders, and Enter delivers with zero page errors",
+    scenario: "desks", id: "desks-cockpit", action: "Open the Desks cockpit, inspect the asking and draft desks, check layout/focus invariants, and send a note via Enter", expect: "Desks queue loads cleanly with no overflow or clipped focus ring, the desk question renders unclamped with its own choices as 1-tap buttons, the draft desk shows its staged reply, and Enter delivers with zero page errors",
     async run({ iso, world, driver }) {
       const errorsBefore = driver.errors.length;
       await driver.closePanel();
@@ -656,10 +658,12 @@ export const CASES = [
         await driver.press(hanyRow);
         const workspace = driver.page.locator(".desk-workspace").first();
         await workspace.waitFor({ state: "visible", timeout: 15_000 });
-        const yesVisible = await poll(async () => workspace.locator(".desk-choices button", { hasText: "Yes, go ahead" }).isVisible().catch(() => false), 10_000, 300);
+        const choices = workspace.locator(".desk-question-choices button");
+        const shown = await poll(async () => { const labels = (await choices.allInnerTexts().catch(() => [])).map(short); return world.blockedAsk.choices.every(choice => labels.some(label => label.includes(choice))) ? labels : null; }, 10_000, 300);
+        const asked = (await workspace.innerText().catch(() => "")).includes(world.blockedAsk.question);
         const showAll = await workspace.locator(".desk-botmsg button", { hasText: /Show all/i }).count();
-        blockedOk = !!yesVisible && showAll === 0;
-        blockedDetail = `yesBtn=${!!yesVisible} showAll=${showAll}`;
+        blockedOk = !!shown && asked && showAll === 0;
+        blockedDetail = `choices=${JSON.stringify(shown ?? await choices.allInnerTexts().catch(() => []))} question=${asked} showAll=${showAll}`;
         if (!driver.phone) {
           await hanyRow.focus();
           const st = await hanyRow.evaluate((el) => { const cs = getComputedStyle(el); return { outline: cs.outlineStyle, radius: cs.borderRadius }; });
@@ -679,7 +683,7 @@ export const CASES = [
       await driver.press(lailaRow);
       const workspace = driver.page.locator(".desk-workspace").first();
       await workspace.waitFor({ state: "visible", timeout: 15_000 });
-      const draftVisible = await poll(async () => /on the van/i.test(await workspace.innerText().catch(() => "")), 15_000, 400);
+      const draftVisible = await poll(async () => (await workspace.innerText().catch(() => "")).includes(world.sendDraft), 15_000, 400);
       const overflow = await driver.page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth));
       const after = iso.lastSeq(world.sendDesk.threadId);
       const composer = workspace.locator("textarea").first();
@@ -690,11 +694,11 @@ export const CASES = [
       const newErrors = driver.errors.slice(errorsBefore);
       await driver.home();
       return [
-        check("Desks blocked desk renders unclamped with 1-tap Yes/No buttons", blockedOk, blockedDetail),
+        check("Desks asking desk shows its question unclamped with its own choices as 1-tap buttons", blockedOk, blockedDetail),
         check("Desks queue row has clean inset focus without clipped outline", focusOk, focusDetail),
         check("Desks cockpit has zero horizontal overflow", overflow <= 2, `overflow=${overflow}px`),
         check("Desks queue lists Laila Hassan draft desk", hasRow, "visible"),
-        check("DeskWorkspace renders header and bot draft text", !!draftVisible, short(await workspace.innerText().catch(() => ""))),
+        check("DeskWorkspace renders the draft desk's staged reply", !!draftVisible, short(await workspace.innerText().catch(() => ""))),
         check("Composer Enter delivers message to desk thread", !!landed, landed ? `#${landed.seq} (${landed.from}): ${short(landed.text)}` : `none after #${after}`),
         check("zero page errors in Desks cockpit", newErrors.length === 0, newErrors),
       ];
@@ -850,12 +854,12 @@ export const CASES = [
     },
   },
   {
-    scenario: "arabic", id: "desk", action: "Arabic desk ask: Continue", expect: "opens the desk's chat",
+    scenario: "arabic", id: "desk", action: "Arabic desk question: Continue", expect: "opens that desk in Desks",
     async run({ iso, bot, world, driver }) {
       const desk = iso.bot(bot.key).desks.find(d => d.threadId === world.arabicDesk.threadId);
       await driver.openPanel(bot);
       await press(driver, driver.item(`desk:${desk.id}`).locator(".dispatch-task-continue"));
-      return navigatedTo(driver, world.arabicDesk.threadId);
+      return openedDesk(driver, world.arabicDesk.threadId, /نوعد محمود بالتسليم/);
     },
   },
   {
@@ -1020,24 +1024,23 @@ export const CASES = [
     },
   },
   {
-    scenario: "twins", id: "one-press", action: "Two release cards both offer \"Release it\": the chat video fix (asked before his last message in the chat) and the installer sign-in fix (asked after it). Salem types \"Release it\" (ERBareeq #13888, 12 Nov)", expect: "only the installer card closes; the chat video card stays in Needs you and the bot's note lists it",
+    scenario: "twins", id: "one-press", action: "Two release cards both offer \"Release it\": the chat video fix and the installer sign-in fix. Salem types \"Release it\" (ERBareeq #13888, 12 Nov)", expect: "his words fit both cards, so core closes neither; both stay in Needs you and the bot's note lists both for the bot to settle",
     async run({ iso, bot, world, driver }) {
       const shown = [];
       for (const id of [world.video, world.installer]) shown.push(await groupIs(driver, bot, `task:${id}`, "needs", "before"));
-      const video = recordOf(iso, q => q.task_id === world.video && q.state === "open");
+      const open = id => recordOf(iso, q => q.task_id === id && q.state === "open");
+      const [video, installer] = [open(world.video), open(world.installer)];
       const after = iso.lastSeq(bot.coordinator);
       await driver.typeInChat(bot.project, bot.coordinator, "Release it");
       const sent = await poll(() => salemSince(iso, bot.coordinator, after).find(m => m.text.trim() === "Release it"), 20_000);
-      const installer = await coreRow(bot, world.installer, r => r.displayState !== "needs");
-      await sleep(3000);
-      const still = bot.row(world.video);
-      const note = await poll(() => iso.query("SELECT sequence AS seq, data FROM events WHERE thread_id=? AND sequence>? AND data LIKE '%[needs-you]%'", bot.coordinator, after)[0], 20_000);
+      const lists = note => !!video && !!installer && note.data.includes(video.id) && note.data.includes(installer.id);
+      const note = await poll(() => iso.query("SELECT sequence AS seq, data FROM events WHERE thread_id=? AND sequence>? AND data LIKE '%[needs-you]%'", bot.coordinator, after).find(lists), 30_000);
+      const still = [world.video, world.installer].map(id => recordOf(iso, q => q.task_id === id && q.state === "open")?.id ?? null);
       await driver.home();
       return [...shown, check("his message landed as Salem's", sent?.from === "salem", sent ? `#${sent.seq} ${short(sent.text)}` : "none"),
-        check("core: the installer card is answered", installer?.displayState === "waiting" && installer.later?.reason === "answered", installer ? `${installer.displayState} · ${short(installer.line)}` : "gone"),
-        check("core: the chat video card is still a question", still?.displayState === "needs", still ? `${still.displayState} · ${short(still.line)}` : "gone"),
-        check("the bot's note lists the chat video question", note && video && note.data.includes(video.id), note ? `#${note.seq} ${video ? (note.data.includes(video.id) ? `lists ${video.id}` : `does not list ${video.id}`) : "no record"}` : "no note"),
-        await groupIs(driver, bot, `task:${world.video}`, "needs", "panel after"), await groupIs(driver, bot, `task:${world.installer}`, "waiting", "panel after")];
+        check("core: both questions are still open", still[0] === video?.id && still[1] === installer?.id, still),
+        check("the bot's note lists both questions", !!note, note ? `#${note.seq}` : `no note listing ${video?.id} and ${installer?.id}`),
+        await groupIs(driver, bot, `task:${world.video}`, "needs", "panel after"), await groupIs(driver, bot, `task:${world.installer}`, "needs", "panel after")];
     },
   },
   {
@@ -1225,15 +1228,15 @@ export const CASES = [
     },
   },
   {
-    scenario: "ended", id: "desk-working", action: "The desk \"Samir Adel · Quote for 10 drums\" moves from draft to working", expect: "its question ends and it leaves Needs you for Working",
+    scenario: "ended", id: "desk-cleared", action: "The desk \"Samir Adel · Quote for 10 drums\" withdraws its open question", expect: "its question ends and it leaves Needs you for Active desks",
     async run({ iso, bot, world, driver }) {
       const key = deskKey(iso, bot, world.desk.threadId);
       await driver.openPanel(bot);
       const before = await driver.where(key);
-      bot.deskStatus(world.desk.threadId, "working");
-      const after = await groupIs(driver, bot, key, "working", "panel after");
+      bot.deskClearAsk(world.desk.threadId);
+      const after = await groupIs(driver, bot, key, "desks", "panel after");
       const record = recordOf(iso, q => q.desk_id === key.slice(5));
-      return [check("it was in Needs you", before?.group === "needs", before ?? "missing"), after, check("core record ended", !record || record.closed_by === "ended", record ? `${record.state} by ${record.closed_by}` : "old core")];
+      return [check("it was in Needs you", before?.group === "needs", before ?? "missing"), after, check("core: its question ended", record?.state === "closed" && record.closed_by === "ended", record ? `${record.state} by ${record.closed_by}` : "no record")];
     },
   },
   {

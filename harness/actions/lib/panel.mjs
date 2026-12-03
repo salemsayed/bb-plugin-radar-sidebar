@@ -8,6 +8,8 @@ const VIEWS = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" },
 };
 
+const DESKS = /^\/plugins\/orchestrator-mode\/desks(?:\/(thr_[a-z0-9]+))?/;
+
 export class Driver {
   static async open(iso, view, dir, log) {
     mkdirSync(dir, { recursive: true });
@@ -72,6 +74,7 @@ export class Driver {
   }
 
   async sidebar(key) {
+    if (this.location().desks) await this.home();
     const row = key ? this.page.locator(`.stage-chat[data-rove="${key}"]`) : this.page.locator(".stage-chat").first();
     await row.waitFor({ state: "attached", timeout: 30_000 });
     if (!this.phone) return;
@@ -148,7 +151,7 @@ export class Driver {
 
   location() {
     const url = new URL(this.page.url());
-    return { thread: /\/threads\/(thr_[a-z0-9]+)/.exec(url.pathname)?.[1] ?? null, msg: /msg=(\d+)/.exec(url.hash)?.[1] ? Number(/msg=(\d+)/.exec(url.hash)[1]) : null, path: url.pathname + url.hash };
+    return { thread: /\/threads\/(thr_[a-z0-9]+)/.exec(url.pathname)?.[1] ?? null, desks: DESKS.test(url.pathname), desk: DESKS.exec(url.pathname)?.[1] ?? null, msg: /msg=(\d+)/.exec(url.hash)?.[1] ? Number(/msg=(\d+)/.exec(url.hash)[1]) : null, path: url.pathname + url.hash };
   }
 
   async composer() {

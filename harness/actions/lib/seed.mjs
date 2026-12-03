@@ -172,6 +172,18 @@ export class Bot {
     return this.as(["desk", "status", status, "--thread", threadId, ...extra]);
   }
 
+  deskAsk(threadId, { question, choices, recommend }) {
+    return JSON.parse(this.as(["desk", "ask", "--thread", threadId, "--question", question, "--choices", JSON.stringify(choices), "--recommend", recommend, "--json"]).out);
+  }
+
+  deskClearAsk(threadId) {
+    return JSON.parse(this.as(["desk", "ask", "--thread", threadId, "--clear", "--json"]).out);
+  }
+
+  deskPropose(threadId, { title, body, kind = "reply", recipient }) {
+    return JSON.parse(this.as(["desk", "propose", "--thread", threadId, "--title", title, "--body", body, "--kind", kind, ...(recipient ? ["--recipient", recipient] : []), "--json"]).out);
+  }
+
   deskWake(threadId, at, reason) {
     return this.as(["desk", "wake", "--thread", threadId, "--at", new Date(at).toISOString(), "--reason", reason]);
   }
