@@ -86,6 +86,14 @@ export class Iso {
         : { seq: row.seq, at: row.at, from: "bot", text: row.data.item.text ?? "", mentions: [] });
   }
 
+  requested(threadId, afterSeq, text) {
+    return this.messages(threadId, afterSeq).find(row => row.from !== "bot" && row.text.includes(text))?.seq ?? 0;
+  }
+
+  said(threadId, markdown) {
+    return this.query("SELECT MAX(sequence) AS seq FROM events WHERE thread_id=? AND type='item/completed' AND json_extract(data,'$.item.type')='agentMessage' AND json_extract(data,'$.item.text')=?", threadId, markdown)[0].seq ?? 0;
+  }
+
   async relay() {
     if (this.relayThread) return this.relayThread;
     const root = join(this.config.S, "workspaces", "harness-relay");

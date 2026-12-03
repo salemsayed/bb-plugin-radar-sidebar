@@ -73,7 +73,7 @@ export class Bot {
   async salem(text, from) {
     const before = this.iso.lastSeq(this.coordinator, "client/turn/requested");
     this.iso.run(["thread", "tell", this.coordinator, "--mode", "auto", text], from ? { thread: from } : {});
-    const seq = await this.iso.until(`Salem's message in ${this.name}`, () => { const now = this.iso.lastSeq(this.coordinator, "client/turn/requested"); return now > before ? now : 0; });
+    const seq = await this.iso.until(`Salem's message in ${this.name}`, () => this.iso.requested(this.coordinator, before, text));
     await this.iso.idle(this.coordinator);
     return seq;
   }
@@ -83,8 +83,8 @@ export class Bot {
     writeFileSync(file, markdown);
     if (about) await this.salem(`${chip(about)} say_file:${file}`);
     else await this.salem(`say_file:${file}`, await this.iso.relay());
-    const seq = this.iso.query("SELECT MAX(sequence) AS seq FROM events WHERE thread_id=? AND type='item/completed' AND json_extract(data,'$.item.type')='agentMessage' AND json_extract(data,'$.item.text')=?", this.coordinator, markdown)[0].seq;
-    if (!seq) throw new Error(`${this.name} did not say the prepared reply`);
+    const seq = await this.iso.until(`${this.name} to say the prepared reply`, () => this.iso.said(this.coordinator, markdown));
+    await this.iso.idle(this.coordinator);
     return seq;
   }
 
@@ -163,7 +163,7 @@ export class Bot {
     const file = join(this.files, `${this.key}-desk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.md`);
     writeFileSync(file, markdown);
     this.iso.run(["thread", "tell", threadId, "--mode", "auto", `say_file:${file}`], { thread: await this.iso.relay() });
-    const seq = await this.iso.until(`the desk's reply in ${threadId}`, () => this.iso.query("SELECT MAX(sequence) AS seq FROM events WHERE thread_id=? AND type='item/completed' AND json_extract(data,'$.item.type')='agentMessage' AND json_extract(data,'$.item.text')=?", threadId, markdown)[0].seq ?? 0);
+    const seq = await this.iso.until(`the desk's reply in ${threadId}`, () => this.iso.said(threadId, markdown));
     await this.iso.idle(threadId, 20_000);
     return seq;
   }
