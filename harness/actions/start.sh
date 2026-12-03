@@ -2,6 +2,9 @@
 source "$(dirname "$0")/env.sh"
 mkdir -p "$S/data" "$S/tmp" "$S/logs"
 if ss -ltnH "sport = :$SERVER_PORT" | grep -q .; then echo "isolated bb already listening on $SERVER_PORT"; exit 0; fi
+# bb gives each child its own oom_score_adj + 500, capped at 1000. Started from an agent (700), this bb's agents would
+# sit at 1000 and be the first the kernel kills; starting at the live bb daemon's 200 gives them the live agents' 700.
+read -r adj < /proc/self/oom_score_adj && [ "$adj" -gt 200 ] && echo 200 > /proc/self/oom_score_adj
 clock=()
 [ "${PANEL_CLOCK_OFFSET_MS:-0}" != 0 ] && clock=(PANEL_CLOCK_OFFSET_MS=$PANEL_CLOCK_OFFSET_MS "NODE_OPTIONS=--import=file://$H/stand-ins/clock.mjs")
 env -i HOME=$HOME PATH=$NODE_BIN:/usr/bin:/bin TMPDIR=$S/tmp BB_DATA_DIR=$S/data 'SCRIPTED_ECHO_OPTIONS={"uniqueProviderThreadIds":true}' "${clock[@]}" \
