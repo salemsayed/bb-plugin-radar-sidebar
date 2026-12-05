@@ -3,19 +3,13 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { sleep } from "./bb.mjs";
 import { here } from "./paths.mjs";
-import { openReadonly } from "./sqlite.mjs";
 
-const LIVE = join(process.env.HOME, ".bb-machines/salem.getbb.app");
 const STAND_INS = ["echo-provider", "judge", "automations"];
 
-function liveRoot(pluginId) {
-  const db = openReadonly(join(LIVE, "bb.db"));
-  try { return db.prepare("SELECT root_dir AS root FROM plugins WHERE id=? AND removed_at IS NULL").get(pluginId)?.root ?? null; } finally { db.close(); }
-}
-
 export function resolveBuilds({ radar, core }) {
+  const { plugins } = JSON.parse(execFileSync("bb", ["plugin", "list", "--json"], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
   const pick = (given, id) => {
-    const dir = given ?? liveRoot(id);
+    const dir = given ?? plugins.find(plugin => plugin.id === id)?.rootDir;
     if (!dir || !existsSync(join(dir, "package.json"))) throw new Error(`no ${id} build at ${dir}`);
     const release = existsSync(join(dir, "RELEASE.json")) ? JSON.parse(readFileSync(join(dir, "RELEASE.json"), "utf8")) : null;
     return { dir, commit: release?.commit?.slice(0, 7) ?? null, label: release ? `${basename(join(dir, ".."))}` : dir };
