@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { measureLoop, type LoopClock, type LoopTrigger } from "../lib/measureLoop";
-import { dismissRefocuses } from "../components/radar/stripDismiss";
+import { dismissIntent } from "../components/radar/stripDismiss";
 
 function fakeClock() {
   const pending = new Map<number, () => void>();
@@ -70,17 +70,40 @@ test("stopping from inside a measurement schedules nothing more", () => {
   assert.equal(listeners.size, 0);
 });
 
-test("hiding the strip by touch leaves focus alone so the iOS keyboard stays closed", () => {
-  assert.equal(dismissRefocuses({ pointerType: "touch", detail: 1 }, true), false);
-  assert.equal(dismissRefocuses({ pointerType: "pen", detail: 1 }, true), false);
-  assert.equal(dismissRefocuses({ detail: 1 }, true), false);
-  assert.equal(dismissRefocuses({ pointerType: "", detail: 1 }, true), false);
+test("a WebKit tap (touch pointerdown, then a mouse click) leaves focus alone so the iOS keyboard stays closed", () => {
+  const intent = dismissIntent();
+  intent.press("touch");
+  assert.equal(intent.refocuses({ pointerType: "mouse", detail: 1 }, true), false);
+  intent.press("pen");
+  assert.equal(intent.refocuses({ pointerType: "mouse", detail: 1 }, true), false);
 });
 
-test("hiding the strip by mouse or keyboard returns focus to the composer", () => {
-  assert.equal(dismissRefocuses({ pointerType: "mouse", detail: 1 }, false), true);
-  assert.equal(dismissRefocuses({ pointerType: "mouse", detail: 1 }, true), true);
-  assert.equal(dismissRefocuses({ pointerType: "", detail: 0 }, true), true);
-  assert.equal(dismissRefocuses({ detail: 0 }, false), true);
-  assert.equal(dismissRefocuses({ detail: 1 }, false), true);
+test("a click that reports touch itself leaves focus alone without a recorded press", () => {
+  const intent = dismissIntent();
+  assert.equal(intent.refocuses({ pointerType: "touch", detail: 1 }, true), false);
+  assert.equal(intent.refocuses({ detail: 1 }, true), false);
+});
+
+test("mouse clicks and keyboard presses on Hide return focus to the composer", () => {
+  const intent = dismissIntent();
+  intent.press("mouse");
+  assert.equal(intent.refocuses({ pointerType: "mouse", detail: 1 }, true), true);
+  assert.equal(intent.refocuses({ pointerType: "", detail: 0 }, true), true);
+  assert.equal(intent.refocuses({ detail: 1 }, false), true);
+});
+
+test("a recorded touch is consumed by its click, so a later keyboard press still refocuses", () => {
+  const intent = dismissIntent();
+  intent.press("touch");
+  assert.equal(intent.refocuses({ pointerType: "mouse", detail: 1 }, true), false);
+  assert.equal(intent.refocuses({ pointerType: "mouse", detail: 1 }, false), true);
+  intent.press("touch");
+  assert.equal(intent.refocuses({ pointerType: "", detail: 0 }, true), true);
+});
+
+test("a cancelled touch press does not mark the next mouse click as touch", () => {
+  const intent = dismissIntent();
+  intent.press("touch");
+  intent.cancel();
+  assert.equal(intent.refocuses({ pointerType: "mouse", detail: 1 }, false), true);
 });

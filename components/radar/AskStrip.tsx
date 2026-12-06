@@ -15,7 +15,7 @@ import { AnswerLabel, AskImpact, answerName } from "./AnswerLabel";
 import { ComposerFill } from "./ComposerFill";
 import { focusPinned, pinnedHolds } from "@/lib/pinnedBanner";
 import { measureLoop } from "@/lib/measureLoop";
-import { dismissRefocuses } from "./stripDismiss";
+import { dismissIntent } from "./stripDismiss";
 
 const POLL_MS = 400;
 const SETTLE_MS = 1000;
@@ -62,6 +62,7 @@ export function AskStrip() {
   const [note, setNote] = useState<string | null>(null);
   const seen = useRef<string | null>(null);
   const marker = useRef<HTMLSpanElement>(null);
+  const [hideIntent] = useState(dismissIntent);
   const whoWatch = useRef<{ node: HTMLElement; observer: ResizeObserver } | null>(null);
   useEffect(() => () => whoWatch.current?.observer.disconnect(), []);
   useEffect(() => {
@@ -185,7 +186,8 @@ export function AskStrip() {
     <header className="radar-ask-strip-head">
       <span className="radar-ask-strip-dot" aria-hidden="true" />
       <span className="radar-ask-strip-who" ref={whoLine}><b>{asked}</b><span className="radar-ask-strip-sep" aria-hidden="true"> · </span><span className="radar-ask-strip-hint">{hint}</span></span>
-      <button type="button" className="radar-ask-strip-close" aria-label="Hide this question" title="Hide (Esc)" onClick={event => close(dismissRefocuses(event.nativeEvent, coarsePointer()))}><Icon name="X" aria-hidden="true" /></button>
+      <button type="button" className="radar-ask-strip-close" aria-label="Hide this question" title="Hide (Esc)" onPointerDown={event => hideIntent.press(event.pointerType)} onPointerCancel={hideIntent.cancel}
+        onClick={event => close(hideIntent.refocuses(event.nativeEvent, coarsePointer()))}><Icon name="X" aria-hidden="true" /></button>
     </header>
     {entry.question.includes("\n") ? <details className="radar-ask-strip-question" open><summary>{entry.title || "Your questions"}</summary><div className="radar-ask-strip-question-body" dir="auto">{entry.question}</div></details> : <StripQuestion text={entry.question} />}
     <AskImpact className="radar-ask-strip-impact" text={entry.consequence} growWithin={{ root: ".radar-ask-strip", share: 0.2 }} />
