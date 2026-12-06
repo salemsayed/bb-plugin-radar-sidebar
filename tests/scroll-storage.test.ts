@@ -176,6 +176,46 @@ test("a failing cleanup logs a warning and retries instead of stopping for good"
   }
 });
 
+test("a failing schedule query keeps the pending cleanup retry, or starts one when none is pending", () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 * HOUR });
+  try {
+    const warnings: string[] = [];
+    let tidyFails = 1, queryFails = 0, tidied = 0, pending = true;
+    const store = {
+      nextTidy: () => {
+        if (queryFails > 0) { queryFails--; throw new Error("disk I/O error"); }
+        return pending ? 1_000 * HOUR + HOUR : null;
+      },
+      tidy: () => {
+        if (tidyFails-- > 0) throw new Error("database is locked");
+        tidied++;
+        pending = false;
+      },
+    };
+    const expiry = traceExpiry(store, { warn: message => { warnings.push(message); } });
+    expiry.arm();
+    mock.timers.tick(HOUR + 1);
+    assert.equal(warnings.length, 1);
+    queryFails = 1;
+    assert.doesNotThrow(() => expiry.arm());
+    assert.equal(warnings.length, 1);
+    mock.timers.tick(60_000);
+    assert.equal(tidied, 1);
+
+    pending = true;
+    queryFails = 1;
+    assert.doesNotThrow(() => expiry.arm());
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[1], /disk I\/O error/);
+    mock.timers.tick(59_999);
+    assert.equal(tidied, 1);
+    mock.timers.tick(1);
+    assert.equal(tidied, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test("startup tidy purges expired traces, drops retired tables and shrinks the file", () => {
   const dir = mkdtempSync(join(tmpdir(), "radar-tidy-"));
   try {

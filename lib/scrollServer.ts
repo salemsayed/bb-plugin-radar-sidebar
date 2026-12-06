@@ -66,19 +66,30 @@ export function traceExpiry(store: Pick<ScrollTraceStore, "nextTidy" | "tidy">, 
     timer = setTimeout(fire, delay);
     timer.unref?.();
   };
+  const retry = (error: unknown) => {
+    warn(`scroll trace cleanup failed, retrying in ${EXPIRY_RETRY_MS / 1000}s: ${String(error)}`);
+    cancel();
+    schedule(EXPIRY_RETRY_MS);
+  };
   const fire = () => {
     timer = null;
     try {
       store.tidy();
-      arm();
     } catch (error) {
-      warn(`scroll trace cleanup failed, retrying in ${EXPIRY_RETRY_MS / 1000}s: ${String(error)}`);
-      schedule(EXPIRY_RETRY_MS);
+      retry(error);
+      return;
     }
+    arm();
   };
   const arm = () => {
+    let at: number | null;
+    try {
+      at = store.nextTidy();
+    } catch (error) {
+      if (timer === null) retry(error);
+      return;
+    }
     cancel();
-    const at = store.nextTidy();
     if (at !== null) schedule(Math.max(0, at - now()) + 1);
   };
   return { arm, cancel };

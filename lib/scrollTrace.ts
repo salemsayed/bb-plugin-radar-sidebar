@@ -162,6 +162,7 @@ export function flushScrollTrace(rpc: TraceRpc, deviceId: string) {
   };
   const turnOn = () => {
     try { localStorage.setItem(FLAG_KEY, "1"); } catch {}
+    generation++;
     resume();
     if (timer !== null) return;
     timer = setInterval(() => {

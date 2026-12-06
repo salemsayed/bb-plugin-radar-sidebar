@@ -121,6 +121,36 @@ test("a late upload reply from an earlier tracing session does not turn off the 
   frames.length = 0;
 });
 
+test("a late off reply from an unmounted page does not turn off tracing after a direct remount", async () => {
+  let reply: (answer: { on: boolean }) => void = () => {};
+  const stale = {
+    call(method: "scroll_debug" | "scroll_trace") {
+      return method === "scroll_debug" ? Promise.resolve({ on: true }) : new Promise<{ on: boolean }>(resolve => { reply = resolve; });
+    },
+  } as Parameters<typeof flushScrollTrace>[0];
+  const stopFirst = flushScrollTrace(stale, "device");
+  await settle();
+  mock.timers.tick(1000);
+  await settle();
+  stopFirst();
+
+  const current = fakeRpc([{ on: true }], [{ on: false }]);
+  const stopCurrent = flushScrollTrace(current.rpc, "device");
+  await settle();
+  assert.equal(tracing(), true);
+  reply({ on: false });
+  await settle();
+  assert.equal(tracing(), true);
+  assert.equal(store.get("radar-scroll-debug"), "1");
+
+  document.dispatchEvent(new Event("pagehide"));
+  mock.timers.tick(1000);
+  await settle();
+  assert.equal(tracing(), false);
+  stopCurrent();
+  frames.length = 0;
+});
+
 test("a failed status check pauses sampling, keeps the buffer and retries with backoff until confirmed", async () => {
   store.set("radar-scroll-debug", "1");
   const retire = startScrollTrace();
