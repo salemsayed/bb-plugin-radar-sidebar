@@ -14,6 +14,8 @@ import { StripQuestion } from "./StripQuestion";
 import { AnswerLabel, AskImpact, answerName } from "./AnswerLabel";
 import { ComposerFill } from "./ComposerFill";
 import { focusPinned, pinnedHolds } from "@/lib/pinnedBanner";
+import { measureLoop } from "@/lib/measureLoop";
+import { dismissRefocuses } from "./stripDismiss";
 
 const POLL_MS = 400;
 const SETTLE_MS = 1000;
@@ -70,7 +72,6 @@ export function AskStrip() {
   useEffect(() => { setPicked(null); setNote(null); }, [entry?.key]);
   useLayoutEffect(() => {
     if (!entry || !here) { setPlace(null); setReady(false); return; }
-    let timer = 0;
     const armed = Date.now();
     let lastOffer: boolean | null = null;
     let offerSince = armed;
@@ -83,7 +84,7 @@ export function AskStrip() {
       if (pinnedHolds(entry.threadId, entry.questionId)) {
         focusPinned(entry.threadId, entry.questionId!);
         clearAskStrip(entry.key);
-        return;
+        return false;
       }
       const anchor = stripAnchor();
       const column = chatFooter();
@@ -99,11 +100,10 @@ export function AskStrip() {
       if (!shown && (Date.now() - armed > SHOW_BY_MS || landed && Date.now() - offerSince >= SETTLE_MS)) shown = true;
       setReady(shown);
       setNow(clockNow());
-      timer = window.setTimeout(measure, POLL_MS);
+      return true;
     };
-    measure();
-    addEventListener("resize", measure);
-    return () => { clearTimeout(timer); removeEventListener("resize", measure); slot.remove(); setHost(null); };
+    const stop = measureLoop(measure, POLL_MS);
+    return () => { stop(); slot.remove(); setHost(null); };
   }, [entry, here]);
   const composer = entry && here ? composers.find(c => c.scope.kind === "thread" && c.scope.threadId === entry.threadId) ?? null : null;
   useEffect(() => {
@@ -185,7 +185,7 @@ export function AskStrip() {
     <header className="radar-ask-strip-head">
       <span className="radar-ask-strip-dot" aria-hidden="true" />
       <span className="radar-ask-strip-who" ref={whoLine}><b>{asked}</b><span className="radar-ask-strip-sep" aria-hidden="true"> · </span><span className="radar-ask-strip-hint">{hint}</span></span>
-      <button type="button" className="radar-ask-strip-close" aria-label="Hide this question" title="Hide (Esc)" onClick={() => close(true)}><Icon name="X" aria-hidden="true" /></button>
+      <button type="button" className="radar-ask-strip-close" aria-label="Hide this question" title="Hide (Esc)" onClick={event => close(dismissRefocuses(event.nativeEvent, coarsePointer()))}><Icon name="X" aria-hidden="true" /></button>
     </header>
     {entry.question.includes("\n") ? <details className="radar-ask-strip-question" open><summary>{entry.title || "Your questions"}</summary><div style={{ whiteSpace: "pre-wrap", maxHeight: "35vh", overflowY: "auto" }}>{entry.question}</div></details> : <StripQuestion text={entry.question} />}
     <AskImpact className="radar-ask-strip-impact" text={entry.consequence} growWithin={{ root: ".radar-ask-strip", share: 0.2 }} />
