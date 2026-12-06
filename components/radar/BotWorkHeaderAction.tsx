@@ -1,6 +1,6 @@
 import { useBotRoster } from "./useBotRoster";
 import type { PluginThreadActionRegistration } from "@get-bb/plugin-sdk/app";
-import { BOT_TAB } from "./BotPanelTab";
+import { BOT_TAB } from "./botTab";
 import { isClosed } from "@/lib/botTasks";
 import { useBotSidebar } from "./useBotTasks";
 

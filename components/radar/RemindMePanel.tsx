@@ -1,22 +1,11 @@
 import { useEffect, useState } from "react";
-import { useRpc, type PluginMessageActionRegistration } from "@get-bb/plugin-sdk/app";
+import { useRpc } from "@get-bb/plugin-sdk/app";
 import { z } from "zod";
-import { needsRpcContract, reminderText } from "@/lib/needs";
+import { needsRpcContract } from "@/lib/needs";
 import { ReminderTimePicker } from "./ReminderTimePicker";
 import { needsChanged } from "@/lib/needsClient";
 
 const paramsSchema = z.object({ messageId: z.string(), text: z.string() });
-export const remindMeAction: PluginMessageActionRegistration = {
-  id: "remind-me", title: "Remind me", icon: "Bell",
-  run: context => {
-    const { threadId, message, selectedText } = context;
-    const text = selectedText?.trim() ? selectedText.trim().replace(/\s+/g, " ").slice(0, 120) : reminderText(message.text);
-    if (!context.panel.openTab({ tab: { id: "remind-when", context: { kind: "thread" }, availability: "action" }, title: "Remind me", params: { threadId, messageId: message.id, text } })) {
-      throw new Error("Open the message in its thread to set a reminder.");
-    }
-  },
-};
-
 export function RemindMePanel({ threadId, params }: { threadId: string; params: unknown }) {
   const rpc = useRpc<typeof needsRpcContract>();
   const parsed = paramsSchema.safeParse(params);

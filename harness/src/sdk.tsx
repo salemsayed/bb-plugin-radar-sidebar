@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { answerRpc, currentWorld } from "./world";
 
 interface Schema<T> { parse(value: unknown): T }
@@ -62,3 +62,7 @@ export function experimental_ThreadActionsMenu() { return null; }
 export function experimental_ThreadActionsContextMenu({ children }: { children?: ReactNode }) { return <>{children}</>; }
 export const experimental_THREAD_ACTION_GROUPS = { navigation: "navigation", organize: "organize", lifecycle: "lifecycle" };
 export function definePluginApp<T>(setup: T): T { return setup; }
+export function experimental_lazy<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  const Lazy = lazy(load);
+  return (props: ComponentProps<T>) => <Suspense fallback={null}><Lazy {...props} /></Suspense>;
+}

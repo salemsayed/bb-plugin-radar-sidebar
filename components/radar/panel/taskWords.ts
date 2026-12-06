@@ -1,5 +1,5 @@
 import { isClosed, STATE_LABEL, type Attempt, type BotTaskRow } from "@/lib/botTasks";
-import { clearsLine, clockFormatter, clearsWeekdayFormatter, rowDetail } from "../BotsView";
+import { clearsLine, clockFormatter, clearsWeekdayFormatter, rowDetail } from "../taskLines";
 import { elapsed } from "../elapsed";
 import { laterLine, runBeforeCheck, scheduledWait, taskAsk } from "../stage";
 import { plainQueue, waitingOn } from "../workText";

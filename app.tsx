@@ -7,13 +7,20 @@ import "./lib/scrollBoot";
 // separate Attention panel or Crew page.
 import { ThreadPresence } from "./lib/ThreadPresence";
 import { AskStrip } from "./components/radar/AskStrip";
-import { definePluginApp } from "@get-bb/plugin-sdk/app";
+import { definePluginApp, experimental_lazy } from "@get-bb/plugin-sdk/app";
 import { migrateLegacyPreferences } from "./components/storage";
 import { RadarThreadList } from "./components/radar/RadarThreadList";
-import { RemindMePanel, remindMeAction } from "./components/radar/RemindMePanel";
+import { REMIND_TAB, remindMeAction } from "./components/radar/remindMe";
 import { botWorkAction } from "./components/radar/BotWorkHeaderAction";
-import { BotPanelTab, BOT_TAB, useIsBotThread } from "./components/radar/BotPanelTab";
+import { BOT_TAB, useIsBotThread } from "./components/radar/botTab";
 import "./app.css";
+
+const RemindMePanel = experimental_lazy(() =>
+  import("./components/radar/RemindMePanel").then((module) => ({ default: module.RemindMePanel })),
+);
+const BotPanelTab = experimental_lazy(() =>
+  import("./components/radar/BotPanelTab").then((module) => ({ default: module.BotPanelTab })),
+);
 
 // Runs before any slot renders, so preferences read below the rename are
 // already carried forward from the `codex-sidebar:` era.
@@ -22,7 +29,7 @@ migrateLegacyPreferences();
 export default definePluginApp((app) => {
   app.slots.experimental_appOverlay({ id: "thread-presence", component: ThreadPresence });
   app.slots.experimental_appOverlay({ id: "ask-strip", component: AskStrip });
-  app.slots.experimental_tab({ context: { kind: "thread" }, availability: "action", id: "remind-when", title: "Remind me", icon: "Bell", component: RemindMePanel });
+  app.slots.experimental_tab({ ...REMIND_TAB, title: "Remind me", icon: "Bell", component: RemindMePanel });
   app.slots.messageAction(remindMeAction);
   app.slots.experimental_threadAction(botWorkAction);
   app.slots.experimental_tab({ ...BOT_TAB, title: "Bot", icon: "Bot", layout: "flush", useVisible: useIsBotThread, component: BotPanelTab });

@@ -1,5 +1,5 @@
 import { deskLater, deskTitle, deskWakeAt, isClosed, needsYou, type Attempt, type BotDesk, type BotTaskRow, type TaskUpdateKind } from "@/lib/botTasks";
-import { clearsLine } from "../BotsView";
+import { clearsLine } from "../taskLines";
 import { ago, elapsed } from "../elapsed";
 import { deskNeedLine, laterNoteHead } from "../stage";
 import { capitalFirst, plainNote } from "../workText";

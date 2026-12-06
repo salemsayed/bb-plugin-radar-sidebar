@@ -10,7 +10,7 @@ import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink, type TaskUpdate } from "@/lib/botTasks";
 import { refreshBotTasks, useBotTasks } from "./useBotTasks";
 import { StaleLine } from "./StaleLine";
-import { asOf } from "./BotsView";
+import { asOf } from "./taskLines";
 import { applyNotNow, useNotNow } from "@/lib/notNow";
 import { applyUpdatesSeen, markAllUpdatesSeen, markUpdateSeen, useUpdatesSeen } from "@/lib/updatesSeen";
 import { UPDATE_KIND } from "./panel/status";
@@ -26,12 +26,6 @@ import { answerRow } from "./answerRow";
 import { requestFill } from "@/lib/composerFill";
 import { armAskStrip } from "@/lib/askStrip";
 import { botStyle, shortBotName } from "./bots";
-
-export const BOT_TAB = { id: "bot", context: { kind: "thread" as const }, availability: "fixed" as const };
-
-export function useIsBotThread({ threadId }: { threadId: string }): boolean {
-  return useBotRoster(true).some(bot => bot.current === threadId);
-}
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());

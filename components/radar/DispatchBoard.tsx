@@ -1,14 +1,15 @@
-import { BotWorkPanel, type PanelAnchor } from "./panel/BotWorkPanel";
+import type { PanelAnchor } from "./panel/BotWorkPanel";
 import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/PanelSelection";
 import { panelItemKey } from "./panel/fromItem";
 import { useThreadClaims } from "./useThreadClaims";
 import { ThreadsSection, threadsSummary } from "./ThreadsSection";
 import { useVisibleSurface } from "@/lib/useVisibleSurface";
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
-import { experimental_useSidebarThreads, useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { experimental_lazy, experimental_useSidebarThreads, useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { flushSync } from "react-dom";
 import { needsYou, orderedBots, shortModel, type BotTasksData, type BotTasksBot } from "@/lib/botTasks";
-import { asOf, useDeskPress, type DeskMenu } from "./BotsView";
+import { useDeskPress, type DeskMenu } from "./BotsView";
+import { asOf } from "./taskLines";
 import { botStyle } from "./bots";
 import { keepHyphens, sentenceEnd } from "./displayText";
 import { Icon } from "@/components/ui/icon";
@@ -29,6 +30,10 @@ import { refreshBotSidebar, type BotTasksState } from "./useBotTasks";
 import { applyNotNow, notNow, useNotNow } from "@/lib/notNow";
 import { applyUpdatesSeen, useUpdatesSeen } from "@/lib/updatesSeen";
 import { NotNowToastView } from "./NotNowToast";
+
+const BotWorkPanel = experimental_lazy(() =>
+  import("./panel/BotWorkPanel").then((module) => ({ default: module.BotWorkPanel })),
+);
 
 export function dispatchModel(model: string) {
   const family = /(?:^|[-/])(sol|astra|terra|opus|fable|sonnet|haiku)(?:[-/]|$)/i.exec(model)?.[1];
