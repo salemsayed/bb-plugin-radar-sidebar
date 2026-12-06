@@ -13,6 +13,7 @@ import { answerHint, coarsePointer } from "./answerHint";
 import { StripQuestion } from "./StripQuestion";
 import { AnswerLabel, AskImpact, answerName } from "./AnswerLabel";
 import { ComposerFill } from "./ComposerFill";
+import { focusPinned, pinnedHolds } from "@/lib/pinnedBanner";
 
 const POLL_MS = 400;
 const SETTLE_MS = 1000;
@@ -79,6 +80,11 @@ export function AskStrip() {
     const scope = marker.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin");
     if (scope) slot.setAttribute("data-bb-plugin", scope);
     const measure = () => {
+      if (pinnedHolds(entry.threadId, entry.questionId)) {
+        focusPinned(entry.threadId, entry.questionId!);
+        clearAskStrip(entry.key);
+        return;
+      }
       const anchor = stripAnchor();
       const column = chatFooter();
       if (anchor && (slot.parentElement !== anchor.parent || slot.nextElementSibling !== anchor.before)) anchor.parent.insertBefore(slot, anchor.before);
