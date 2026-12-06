@@ -187,7 +187,7 @@ export function AskStrip() {
       <span className="radar-ask-strip-who" ref={whoLine}><b>{asked}</b><span className="radar-ask-strip-sep" aria-hidden="true"> · </span><span className="radar-ask-strip-hint">{hint}</span></span>
       <button type="button" className="radar-ask-strip-close" aria-label="Hide this question" title="Hide (Esc)" onClick={event => close(dismissRefocuses(event.nativeEvent, coarsePointer()))}><Icon name="X" aria-hidden="true" /></button>
     </header>
-    {entry.question.includes("\n") ? <details className="radar-ask-strip-question" open><summary>{entry.title || "Your questions"}</summary><div style={{ whiteSpace: "pre-wrap", maxHeight: "35vh", overflowY: "auto" }}>{entry.question}</div></details> : <StripQuestion text={entry.question} />}
+    {entry.question.includes("\n") ? <details className="radar-ask-strip-question" open><summary>{entry.title || "Your questions"}</summary><div className="radar-ask-strip-question-body" dir="auto">{entry.question}</div></details> : <StripQuestion text={entry.question} />}
     <AskImpact className="radar-ask-strip-impact" text={entry.consequence} growWithin={{ root: ".radar-ask-strip", share: 0.2 }} />
     {shown.length ? <div className="radar-ask-strip-options radar-answers" role="group" aria-label={`Answers to: ${entry.question}`} data-count={shown.length} ref={answerRow}>
       {shown.map(label => <button key={label} type="button" className="radar-ask-strip-option radar-answer" aria-pressed={picked === label} disabled={picked !== null && note === "Sending…"}
