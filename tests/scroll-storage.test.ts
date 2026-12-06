@@ -119,6 +119,63 @@ test("the expiry timer deletes traces when the switch runs out with no further u
   }
 });
 
+test("while a long session sits idle, the cleanup timer still drops rows older than the retention window", () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 * HOUR });
+  try {
+    const db = new Database(":memory:");
+    const store = scrollTraceStore(db as unknown as Db);
+    const expiry = traceExpiry(store);
+    store.start(48);
+    expiry.arm();
+    store.record("d", "p", null, [{ i: 1 }]);
+    expiry.arm();
+    mock.timers.tick(12 * HOUR);
+    store.record("d", "p", null, [{ i: 2 }]);
+    expiry.arm();
+    mock.timers.tick(12 * HOUR + 1);
+    assert.equal(count(db), 1);
+    assert.equal(store.on(), true);
+    mock.timers.tick(12 * HOUR);
+    assert.equal(count(db), 0);
+    assert.equal(store.on(), true);
+    mock.timers.tick(24 * HOUR + 1);
+    assert.equal(store.on(), false);
+    assert.equal(switches(db), 0);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a failing cleanup logs a warning and retries instead of stopping for good", () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 * HOUR });
+  try {
+    const warnings: string[] = [];
+    let failures = 2, tidied = 0, pending = true;
+    const store = {
+      nextTidy: () => pending ? 1_000 * HOUR + HOUR : null,
+      tidy: () => {
+        if (failures-- > 0) throw new Error("database is locked");
+        tidied++;
+        pending = false;
+      },
+    };
+    const expiry = traceExpiry(store, { warn: message => { warnings.push(message); } });
+    expiry.arm();
+    mock.timers.tick(HOUR + 1);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /database is locked/);
+    mock.timers.tick(59_999);
+    assert.equal(warnings.length, 1);
+    mock.timers.tick(1);
+    assert.equal(warnings.length, 2);
+    mock.timers.tick(60_000);
+    assert.equal(tidied, 1);
+    assert.equal(warnings.length, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test("startup tidy purges expired traces, drops retired tables and shrinks the file", () => {
   const dir = mkdtempSync(join(tmpdir(), "radar-tidy-"));
   try {

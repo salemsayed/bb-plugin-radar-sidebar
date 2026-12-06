@@ -12,7 +12,7 @@ const RETRY_MAX_MS = 60000;
 type DebugWindow = Window & { __radarScrollDebug?: boolean };
 const buffer: TraceEvent[] = [];
 const page = `${Math.round(performance.timeOrigin)}-${Math.random().toString(36).slice(2, 8)}`;
-let installed = false, retired = false, session = 0;
+let installed = false, retired = false, session = 0, generation = 0;
 let hooked = new WeakSet<Element>();
 const unhooks: (() => void)[] = [];
 const removers: (() => void)[] = [];
@@ -113,6 +113,7 @@ function pause() {
 
 function teardown() {
   pause();
+  generation++;
   installed = false;
   for (const remove of removers.splice(0)) remove();
   for (const unhook of unhooks.splice(0)) unhook();
@@ -147,13 +148,14 @@ export function flushScrollTrace(rpc: TraceRpc, deviceId: string) {
   };
   const send = async () => {
     sending = true;
+    const sentIn = generation;
     const events = buffer.splice(0, BATCH_MAX);
     try {
       const result = await rpc.call("scroll_trace", sentAgent ? { deviceId, page, events } : { deviceId, page, agent: navigator.userAgent.slice(0, 400), events });
       sentAgent = true;
-      if (!result.on) turnOff();
+      if (!result.on && sentIn === generation) turnOff();
     } catch {
-      if (buffer.length < BUFFER_MAX) buffer.unshift(...events);
+      if (sentIn === generation && buffer.length < BUFFER_MAX) buffer.unshift(...events);
     } finally {
       sending = false;
     }

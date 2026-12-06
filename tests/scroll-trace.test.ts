@@ -82,6 +82,45 @@ test("turning tracing off and back on in the same page restarts listeners and sa
   frames.length = 0;
 });
 
+test("a late upload reply from an earlier tracing session does not turn off the current one", async () => {
+  let reply: (answer: { on: boolean }) => void = () => {};
+  const calls: Call[] = [];
+  const stale = {
+    call(method: "scroll_debug" | "scroll_trace", input: { events?: TraceEvent[] }) {
+      calls.push({ method, events: input.events });
+      return method === "scroll_debug" ? Promise.resolve({ on: true }) : new Promise<{ on: boolean }>(resolve => { reply = resolve; });
+    },
+  } as Parameters<typeof flushScrollTrace>[0];
+  const stopFirst = flushScrollTrace(stale, "device");
+  await settle();
+  mock.timers.tick(1000);
+  await settle();
+  assert.equal(calls.filter(call => call.method === "scroll_trace").length, 1);
+  stopFirst();
+
+  const off = fakeRpc([{ on: false }]);
+  const stopOff = flushScrollTrace(off.rpc, "device");
+  await settle();
+  assert.equal(tracing(), false);
+  stopOff();
+
+  const current = fakeRpc([{ on: true }], [{ on: false }]);
+  const stopCurrent = flushScrollTrace(current.rpc, "device");
+  await settle();
+  assert.equal(tracing(), true);
+  reply({ on: false });
+  await settle();
+  assert.equal(tracing(), true);
+  assert.equal(store.get("radar-scroll-debug"), "1");
+
+  mock.timers.tick(1000);
+  await settle();
+  assert.ok(uploaded(current.calls).includes("page"));
+  assert.equal(tracing(), false);
+  stopCurrent();
+  frames.length = 0;
+});
+
 test("a failed status check pauses sampling, keeps the buffer and retries with backoff until confirmed", async () => {
   store.set("radar-scroll-debug", "1");
   const retire = startScrollTrace();

@@ -3,6 +3,7 @@ import { cliCommand, defineCli } from "@get-bb/plugin-sdk";
 import { scrollContract, positionSchema, type ScrollPosition } from "./scrollPosition";
 
 const DEBUG_HOURS = 6;
+const EXPIRY_RETRY_MS = 60000;
 export const TRACE_KEEP_MS = 24 * 3600000;
 export const TRACE_KEEP_ROWS = 500;
 
@@ -18,6 +19,7 @@ export function scrollTraceStore(db: Database, now = () => Date.now()) {
   const trimTraces = db.prepare("DELETE FROM radar_scroll_traces WHERE received<? OR id<=(SELECT id FROM radar_scroll_traces ORDER BY id DESC LIMIT 1 OFFSET ?)");
   const clearTraces = db.prepare("DELETE FROM radar_scroll_traces");
   const traceCount = db.prepare("SELECT COUNT(*) AS n, MAX(received) AS last FROM radar_scroll_traces WHERE received>?");
+  const oldestTrace = db.prepare("SELECT MIN(received) AS oldest FROM radar_scroll_traces");
   const until = () => (debugUntil.get() as { until: number } | undefined)?.until ?? 0;
   const end = () => db.transaction(() => { clearDebug.run(); clearTraces.run(); })();
   const on = () => {
@@ -41,28 +43,43 @@ export function scrollTraceStore(db: Database, now = () => Date.now()) {
       trimTraces.run(now() - TRACE_KEEP_MS, TRACE_KEEP_ROWS);
       return true;
     },
+    nextTidy() {
+      if (!on()) return null;
+      const oldest = (oldestTrace.get() as { oldest: number | null }).oldest;
+      return oldest === null ? until() : Math.min(until(), oldest + TRACE_KEEP_MS);
+    },
     recent(sinceMs: number) { return traceCount.get(now() - sinceMs) as { n: number; last: number | null }; },
   };
 }
 
 export type ScrollTraceStore = ReturnType<typeof scrollTraceStore>;
 
-export function traceExpiry(store: Pick<ScrollTraceStore, "until" | "tidy">, now = () => Date.now()) {
+type ExpiryOptions = { now?: () => number; warn?: (message: string) => void };
+
+export function traceExpiry(store: Pick<ScrollTraceStore, "nextTidy" | "tidy">, { now = () => Date.now(), warn = () => {} }: ExpiryOptions = {}) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const cancel = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
   };
-  const arm = () => {
-    cancel();
-    const left = store.until() - now();
-    if (left <= 0) return;
-    timer = setTimeout(() => {
-      timer = null;
+  const schedule = (delay: number) => {
+    timer = setTimeout(fire, delay);
+    timer.unref?.();
+  };
+  const fire = () => {
+    timer = null;
+    try {
       store.tidy();
       arm();
-    }, left + 1);
-    timer.unref?.();
+    } catch (error) {
+      warn(`scroll trace cleanup failed, retrying in ${EXPIRY_RETRY_MS / 1000}s: ${String(error)}`);
+      schedule(EXPIRY_RETRY_MS);
+    }
+  };
+  const arm = () => {
+    cancel();
+    const at = store.nextTidy();
+    if (at !== null) schedule(Math.max(0, at - now()) + 1);
   };
   return { arm, cancel };
 }
@@ -73,7 +90,7 @@ export function registerScroll(bb: BbPluginApi) {
   const get = db.prepare("SELECT position FROM radar_scroll_positions WHERE thread_id=? AND device_id=?");
   const set = db.prepare("INSERT INTO radar_scroll_positions VALUES(?,?,?) ON CONFLICT(thread_id,device_id) DO UPDATE SET position=excluded.position");
   const traces = scrollTraceStore(db);
-  const expiry = traceExpiry(traces);
+  const expiry = traceExpiry(traces, { warn: message => bb.log.warn(message) });
   expiry.arm();
   bb.onDispose(expiry.cancel);
   bb.rpc.register(scrollContract, {
@@ -86,7 +103,11 @@ export function registerScroll(bb: BbPluginApi) {
       return { ok: true as const };
     },
     scroll_debug: async () => ({ on: traces.on() }),
-    scroll_trace: async ({ deviceId, page, agent, events }) => ({ on: traces.record(deviceId, page, agent ?? null, events) }),
+    scroll_trace: async ({ deviceId, page, agent, events }) => {
+      const on = traces.record(deviceId, page, agent ?? null, events);
+      expiry.arm();
+      return { on };
+    },
   });
   bb.cli.register(defineCli({
     name: "radar-scroll",
