@@ -26,11 +26,6 @@ export function isHeldThread(thread: PluginSidebarThread): boolean {
   );
 }
 
-/** A queued message that will run on its own (not held). */
-export function isQueuedThread(thread: PluginSidebarThread): boolean {
-  return thread.queuedWork === "waiting" && !isHeldThread(thread);
-}
-
 /**
  * The indicator to act on. bb keeps "unread-error" until a thread is read, even while a retry runs it again (Keep Going
  * resumed Home's outage-test worker on 2026-10-15 and the bot still showed "!"); a thread that is running again is
@@ -102,16 +97,6 @@ function saveWentLive(times: Map<string, number>): void {
     globalThis.sessionStorage?.setItem(WENT_LIVE_KEY, JSON.stringify([...times]));
   } catch {
     // Storage full or blocked: the in-memory times still apply.
-  }
-}
-
-/** Forget every went-live time, stored ones included (tests). */
-export function resetWentLive(): void {
-  wentLiveAt = null;
-  try {
-    globalThis.sessionStorage?.removeItem(WENT_LIVE_KEY);
-  } catch {
-    // Nothing stored to forget.
   }
 }
 

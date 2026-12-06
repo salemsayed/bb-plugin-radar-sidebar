@@ -24,8 +24,6 @@ import { BotDeskMenu } from "./BotDeskMenu";
 import { useBotSidebar } from "./useBotTasks";
 import { CLOCK_STEP_MS, clockNow } from "./stage";
 
-export type { StatusFilter } from "./useListSettings";
-export type { RowDragHandle } from "./RadarGroupList";
 
 void preloadExtendedIcons().catch(() => undefined);
 

@@ -70,7 +70,7 @@ export function taskStatus({ task, running, now, waitsOn, botName }: TaskStatusI
   return { group: "waiting", mark: "waiting", ...said };
 }
 
-export { deskParts, type DeskParts } from "./deskPresentation";
+export { deskParts } from "./deskPresentation";
 
 export function deskStatus(desk: BotDesk, now: number): Status {
   const { channel } = deskParts(desk);

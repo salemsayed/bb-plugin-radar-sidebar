@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Database from "better-sqlite3";
+import { scrollTraceStore, TRACE_KEEP_MS, TRACE_KEEP_ROWS } from "../lib/scrollServer";
+import { RETIRED_TABLES, tidyStorage } from "../lib/storageTidy";
+
+type Db = Parameters<typeof scrollTraceStore>[0];
+const HOUR = 3600000;
+const count = (db: Database.Database) => (db.prepare("SELECT COUNT(*) AS n FROM radar_scroll_traces").get() as { n: number }).n;
+const tables = (db: Database.Database) => (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map(row => row.name);
+
+test("traces are refused and nothing is stored until tracing is turned on", () => {
+  const db = new Database(":memory:");
+  const store = scrollTraceStore(db as unknown as Db);
+  assert.equal(store.on(), false);
+  assert.equal(store.record("d", "p", null, []), false);
+  assert.equal(count(db), 0);
+});
+
+test("while on, only the newest rows within the retention window are kept", () => {
+  const db = new Database(":memory:");
+  let now = 1_000 * HOUR;
+  const store = scrollTraceStore(db as unknown as Db, () => now);
+  store.start(48);
+  for (let i = 0; i < TRACE_KEEP_ROWS + 40; i++) assert.equal(store.record("d", "p", null, [{ i }]), true);
+  assert.equal(count(db), TRACE_KEEP_ROWS);
+  const oldest = db.prepare("SELECT events FROM radar_scroll_traces ORDER BY id LIMIT 1").get() as { events: string };
+  assert.deepEqual(JSON.parse(oldest.events), [{ i: 40 }]);
+  now += TRACE_KEEP_MS + 1;
+  store.record("d", "p", null, [{ i: "late" }]);
+  assert.equal(count(db), 1);
+});
+
+test("turning tracing off, or letting it expire, deletes stored traces and the stale switch", () => {
+  const db = new Database(":memory:");
+  let now = 1_000 * HOUR;
+  const store = scrollTraceStore(db as unknown as Db, () => now);
+  store.start(1);
+  store.record("d", "p", null, []);
+  store.stop();
+  assert.equal(count(db), 0);
+  store.start(1);
+  store.record("d", "p", null, []);
+  now += 2 * HOUR;
+  store.tidy();
+  assert.equal(count(db), 0);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM radar_scroll_debug").get() as { n: number }).n, 0);
+  assert.equal(store.on(), false);
+});
+
+test("startup tidy purges expired traces, drops retired tables and shrinks the file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "radar-tidy-"));
+  try {
+    const path = join(dir, "data.db");
+    const db = new Database(path);
+    db.pragma("journal_mode = WAL");
+    for (const table of RETIRED_TABLES) db.exec(`CREATE TABLE "${table}"(id INTEGER PRIMARY KEY)`);
+    db.exec("CREATE TABLE radar_scroll_positions(thread_id TEXT, device_id TEXT, position TEXT)");
+    db.prepare("INSERT INTO radar_scroll_positions VALUES('t','d','{}')").run();
+    db.exec("CREATE TABLE radar_scroll_debug(id INTEGER PRIMARY KEY CHECK(id=1),until INTEGER NOT NULL)");
+    db.prepare("INSERT INTO radar_scroll_debug VALUES(1, ?)").run(Date.now() - HOUR);
+    const store = scrollTraceStore(db as unknown as Db);
+    const insert = db.prepare("INSERT INTO radar_scroll_traces(received,device_id,page,agent,events) VALUES(?,?,?,?,?)");
+    const blob = "x".repeat(8000);
+    db.transaction(() => { for (let i = 0; i < 2000; i++) insert.run(Date.now() - 2 * HOUR, "d", "p", null, blob); })();
+    db.pragma("wal_checkpoint(TRUNCATE)");
+    const before = statSync(path).size;
+    const { reclaimed } = tidyStorage(db as unknown as Db, [store.tidy]);
+    assert.ok(reclaimed > 0);
+    assert.equal(count(db), 0);
+    assert.deepEqual(tables(db).filter(name => (RETIRED_TABLES as readonly string[]).includes(name)), []);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM radar_scroll_positions").get() as { n: number }).n, 1);
+    assert.ok(statSync(path).size < before / 10);
+    assert.deepEqual(tidyStorage(db as unknown as Db, [store.tidy]), { reclaimed: 0 });
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

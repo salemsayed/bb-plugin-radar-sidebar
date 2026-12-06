@@ -75,14 +75,7 @@ import {
   RowSwipeUnderlay,
 } from "./RowParts";
 
-export {
-  CHIP_HUE_MAX,
-  CHIP_HUE_MIN,
-  projectHue,
-  stripLeadingEmoji,
-  type RowCollapse,
-  type RowProviderIcon,
-} from "./rowViewModel";
+export type { RowProviderIcon } from "./rowViewModel";
 
 let hoverCapable: boolean | null = null;
 

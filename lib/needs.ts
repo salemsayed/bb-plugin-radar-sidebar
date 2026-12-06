@@ -17,10 +17,6 @@ export const needsItemSchema = z.object({
 export type NeedsItem = z.infer<typeof needsItemSchema>;
 export const needsListSchema = z.object({ items: z.array(needsItemSchema) });
 export const needsResultSchema = z.object({ item: needsItemSchema });
-export const needsAddSchema = z.object({
-  bot: z.string().min(1), kind: needsItemSchema.shape.kind, text: z.string().min(1).max(500),
-  due: z.string().optional(), thread: z.string().optional(), message: z.string().optional(), automation: z.string().optional(), key: z.string().optional(),
-}).strict();
 export const needsUpdateSchema = z.object({
   id: z.string().min(1), action: z.enum(["done", "drop", "snooze", "reopen"]), until: z.string().optional(),
 }).strict();
@@ -49,12 +45,6 @@ export function openNeeds(items: readonly NeedsItem[]): NeedsItem[] {
   };
   return items.filter(item => !isDeskNeed(item) && (item.state === "open" || item.state === "snoozed" || item.state === "reminded")).sort((a, b) =>
     (dueAt(a) - dueAt(b)) || a.createdAt.localeCompare(b.createdAt));
-}
-
-export function normalizedNeedsText(text: string): string {
-  // Keep this equivalent to orchestrator-mode's normalizeNeedsText.
-  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "")
-    .replace(/\s+/g, " ").trim();
 }
 
 // The relay wrapper bb-plugin-saelmbot puts around automation reports/notices (rollover.ts REPORT_RELAY):

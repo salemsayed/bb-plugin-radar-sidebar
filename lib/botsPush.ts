@@ -23,5 +23,3 @@ export function useBotsPush(enabled: boolean, onChange: () => void) {
   }, [version, onChange]);
 }
 
-/** Test seam: forget the last version seen. */
-export function resetBotsPush() { lastVersion = null; }

@@ -123,8 +123,6 @@ export function askFirst(text: string, title = ""): string {
   return rest ? `${lead} · ${rest}` : lead;
 }
 
-
-
 export function askOptions(task: Pick<BotTaskRow, "needs">): string[] {
   return answerOptions(task.needs?.options);
 }
@@ -201,10 +199,6 @@ export function nextCheck(at: number, now: number): string {
   if (days === 1) return `Next check tomorrow\u00a0${time}`;
   if (days < 7) return `Next check ${clearsWeekdayFormatter.format(new Date(at))}\u00a0${time}`;
   return `Next check ${when.replace(/\s+/g, "\u00a0")}`;
-}
-
-export function answeredHere(later: { reason: string; messageSeq?: number }): boolean {
-  return later.reason === "answered" && later.messageSeq !== undefined;
 }
 
 export function laterLine(later: { reason: string; messageSeq?: number }, botName = ""): string {

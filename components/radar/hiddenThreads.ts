@@ -171,12 +171,6 @@ export function useThreadCensus(enabled: boolean, projectIds: readonly string[],
   }, [enabled, projectKey, state, tick, nudge]);
 }
 
-/** Compatibility wrapper for row-only consumers. */
-export function useHiddenThreads(enabled: boolean, projectIds: readonly string[], tick: unknown): readonly ListedThread[] {
-  const census = useThreadCensus(enabled, projectIds, tick);
-  return enabled ? [...census.rows, ...census.staleRows].filter(row => row.visibility === "hidden") : [];
-}
-
 /** Activity uses raw runtime and question facts, independently of quiet hidden-row styling.
  * The subscribed sidebar takes precedence over polled rows with the same ID. */
 export function mergeActivityThreads(feed: readonly PluginSidebarThread[], listed: readonly ListedThread[]): readonly PluginSidebarThread[] {

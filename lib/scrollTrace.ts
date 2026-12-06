@@ -22,7 +22,7 @@ function hookWrites(scroller: HTMLElement, threadId: string) {
   }));
 }
 
-export function traceOn() {
+function traceOn() {
   return Boolean((window as DebugWindow).__radarScrollDebug);
 }
 export function emitTrace(event: string, threadId: string | null, data: unknown = null) {
@@ -115,27 +115,35 @@ type TraceRpc = {
 };
 export function flushScrollTrace(rpc: TraceRpc, deviceId: string) {
   let stopped = false, sending = false, sentAgent = false;
-  const setFlag = (on: boolean) => {
-    try { if (on) localStorage.setItem(FLAG_KEY, "1"); else localStorage.removeItem(FLAG_KEY); } catch {}
-    if (on) install();
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const turnOff = () => {
+    try { localStorage.removeItem(FLAG_KEY); } catch {}
+    (window as DebugWindow).__radarScrollDebug = false;
+    buffer.length = 0;
+    if (timer !== null) { clearInterval(timer); timer = null; }
   };
-  void rpc.call("scroll_debug", {}).then(result => { if (!stopped) setFlag(result.on); }, () => {});
   const send = async () => {
     sending = true;
     const events = buffer.splice(0, BATCH_MAX);
     try {
       const result = await rpc.call("scroll_trace", sentAgent ? { deviceId, page, events } : { deviceId, page, agent: navigator.userAgent.slice(0, 400), events });
       sentAgent = true;
-      if (!result.on) { setFlag(false); (window as DebugWindow).__radarScrollDebug = false; buffer.length = 0; }
+      if (!result.on) turnOff();
     } catch {
       if (buffer.length < BUFFER_MAX) buffer.unshift(...events);
     } finally {
       sending = false;
     }
   };
-  const timer = setInterval(() => {
-    if (stopped || retired || sending || !installed || !buffer.length) return;
-    void send();
-  }, 1000);
-  return () => { stopped = true; clearInterval(timer); };
+  void rpc.call("scroll_debug", {}).then(result => {
+    if (stopped) return;
+    if (!result.on) { turnOff(); return; }
+    try { localStorage.setItem(FLAG_KEY, "1"); } catch {}
+    install();
+    timer = setInterval(() => {
+      if (stopped || retired || sending || !buffer.length) return;
+      void send();
+    }, 1000);
+  }, () => {});
+  return () => { stopped = true; if (timer !== null) clearInterval(timer); };
 }

@@ -71,4 +71,3 @@ export function useNeedsYou(enabled = true) {
   return { items, status, update };
 }
 
-export type NeedsYouData = ReturnType<typeof useNeedsYou>;

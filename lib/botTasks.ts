@@ -57,7 +57,6 @@ export const deskPresentationSchema = z.object({
   heading: z.string(), channel: z.string(), person: z.string(), subject: z.string(), status: z.string(),
   tone: z.enum(DESK_TONES).catch("neutral"), later: z.boolean().catch(false),
 });
-export type DeskPresentation = z.infer<typeof deskPresentationSchema>;
 
 export const deskSchema = z.object({
   id: z.string(), desk: z.enum(["chat", "bricks", "whatsapp", "campaign", "redemption", "feedback", "support"]).catch("chat"),
@@ -104,14 +103,6 @@ export function deskShown(desk: Pick<BotDesk, "status" | "quietSince" | "questio
 export function sortDesks(desks: readonly BotDesk[]): BotDesk[] {
   return [...desks].sort((a, b) => DESK_RANK[a.status] - DESK_RANK[b.status]
     || (needsYou(a) ? a.updatedAt - b.updatedAt : b.updatedAt - a.updatedAt));
-}
-
-export interface DeskBadge { count: number; tone: "blocked" | "draft" }
-
-export function deskBadge(desks: readonly BotDesk[]): DeskBadge | null {
-  const waiting = desks.filter(needsYou);
-  if (!waiting.length) return null;
-  return { count: waiting.length, tone: waiting.some(desk => desk.status === "blocked") ? "blocked" : "draft" };
 }
 
 function cleanDeskText(text: string): string {
@@ -208,7 +199,6 @@ export const panelSnapshotTalliesSchema = z.object({
     total: z.number().int().nonnegative(),
   }),
 });
-export type PanelSnapshotTallies = z.infer<typeof panelSnapshotTalliesSchema>;
 
 export const botTasksSchema = z.object({
   bots: z.array(botSchema),
@@ -245,11 +235,7 @@ export const STATE_LABEL: Record<DisplayState, string> = {
   cancelled: "Cancelled",
 };
 
-/** Open work that is always shown, most urgent first. */
-const ACTIVE_ORDER: readonly DisplayState[] = ["overdue", "offline", "retrying", "working", "checking", "queued", "ready"];
 const CLOSED: readonly DisplayState[] = ["done", "stopped", "cancelled"];
-/** Waiting rows shown before the rest fold behind "n more waiting". */
-export const WAITING_SHOWN = 3;
 
 export function isClosed(state: DisplayState): boolean {
   return CLOSED.includes(state);
@@ -262,105 +248,6 @@ export function isSameLocalDay(a: number, b: number): boolean {
   return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
 }
 
-/** The one state a bot wears on its card: its most urgent open work, else quiet. */
-export type BotMood = "needs" | "overdue" | "offline" | "working" | "checking" | "queued" | "ready" | "waiting" | "quiet";
-const MOOD_ORDER: readonly Exclude<BotMood, "quiet">[] = ["needs", "overdue", "offline", "working", "checking", "queued", "ready", "waiting"];
-
-/** Most urgent open state first, in the summary's own order; work without a task counts as working. */
-export function botMood(tasks: readonly BotTaskRow[], withoutTask = 0): BotMood {
-  const has = (state: DisplayState) => tasks.some(task => task.displayState === state);
-  for (const mood of MOOD_ORDER) {
-    if (has(mood) || (mood === "working" && (has("retrying") || withoutTask > 0))) return mood;
-  }
-  return "quiet";
-}
-
-export interface BotLayout {
-  bot: BotTasksBot;
-  mood: BotMood;
-  needs: BotTaskRow[];
-  active: BotTaskRow[];
-  waitingShown: BotTaskRow[];
-  waitingFolded: BotTaskRow[];
-  /** Finished, stopped or cancelled today (local), newest first. */
-  closedToday: BotTaskRow[];
-  /**
-   * Closed before today, newest first: the rest of the week the core sends, so
-   * nothing finished vanishes from under its bot (Salem, thr_g9gsfjxfyx). A
-   * closed row the core dated nowhere lands here too rather than nowhere.
-   */
-  closedEarlier: BotTaskRow[];
-  /** Nothing needs Salem, nothing is moving and nothing waits. */
-  quiet: boolean;
-  /** Most urgent first; the header drops whole trailing parts when it runs out of room. */
-  summaryParts: string[];
-  summary: string;
-}
-
-export function layoutBot(bot: BotTasksBot, now: number): BotLayout {
-  const needs = bot.tasks.filter(task => task.displayState === "needs");
-  const active = ACTIVE_ORDER.flatMap(state => bot.tasks.filter(task => task.displayState === state));
-  const waiting = bot.tasks.filter(task => task.displayState === "waiting");
-  const closed = bot.tasks.filter(task => isClosed(task.displayState)).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-  const closedToday = closed.filter(task => task.completedAt !== undefined && isSameLocalDay(task.completedAt, now));
-  const closedEarlier = closed.filter(task => !closedToday.includes(task));
-  // Workers the bot runs without a task (a job relayed from another thread) count too (Salem, 2026-10-29).
-  const quiet = needs.length + active.length + waiting.length + bot.unlinked.length === 0;
-  const summaryParts = summaryLine(bot.tasks, closedToday.length, bot.unlinked.length);
-  return {
-    bot,
-    mood: botMood(bot.tasks, bot.unlinked.length),
-    needs,
-    active,
-    waitingShown: waiting.slice(0, WAITING_SHOWN),
-    waitingFolded: waiting.slice(WAITING_SHOWN),
-    closedToday,
-    closedEarlier,
-    quiet,
-    summaryParts,
-    summary: summaryParts.join(" · "),
-  };
-}
-
-function summaryLine(tasks: readonly BotTaskRow[], doneToday: number, withoutTask = 0): string[] {
-  const n = (states: readonly DisplayState[]) => tasks.filter(task => states.includes(task.displayState)).length;
-  const parts: string[] = [];
-  const add = (value: number, label: string) => { if (value > 0) parts.push(`${value} ${label}`); };
-  add(n(["needs"]), "for you");
-  add(n(["overdue"]), "overdue");
-  add(n(["offline"]), "offline");
-  add(n(["working", "retrying"]) + withoutTask, "working");
-  // A result waiting for the bot's check is not work in progress (Salem's status pass, 2026-10-29).
-  add(n(["checking"]), "to check");
-  add(n(["queued"]), "queued");
-  // A legacy "ready" task is filed but nothing holds it in a queue.
-  add(n(["ready"]), "not started");
-  add(n(["waiting"]), "waiting");
-  if (parts.length > 0) return parts;
-  return doneToday > 0 ? ["quiet", `${doneToday} done today`] : ["quiet"];
-}
-
-export interface NeedRow {
-  key: string;
-  bot: BotTasksBot | null;
-  botKey: string;
-  taskId: string;
-  /** The exact thread holding the pending interaction (worker or coordinator), else the task's conversation. */
-  threadId: string | null;
-  question: string;
-  taskTitle: string;
-  /** The bot's suggested answers for this ask, when the task carries them; each one opens the thread with it typed in. */
-  options: string[];
-}
-
-export function needRows(data: BotTasksData): NeedRow[] {
-  return [...data.bots].sort((a, b) => a.order - b.order).flatMap(bot => bot.tasks.filter(task => task.displayState === "needs").map(task => ({
-    key: `${task.id}:${task.needs?.questionId ?? "task"}`, bot, botKey: bot.key, taskId: task.id,
-    threadId: task.needs?.threadId ?? task.conversationThreadId ?? bot.coordinatorThreadId,
-    question: task.needs?.question || task.line || task.title, taskTitle: task.title, options: answerOptions(task.needs?.options),
-  })));
-}
-
 /** Answers as buttons: trimmed, blanks and repeats dropped, at most three, the same on every path an ask arrives by. */
 export function answerOptions(options: readonly string[] | undefined): string[] {
   return [...new Set((options ?? []).map(option => option.trim()).filter(Boolean))].slice(0, 3);
@@ -370,11 +257,6 @@ export function orderedBots(data: BotTasksData): BotTasksBot[] {
   return data.bots.map((bot, index) => ({ bot, index }))
     .sort((a, b) => a.bot.order - b.bot.order || a.index - b.index)
     .map(({ bot }) => bot);
-}
-
-/** When the row was true: the task's own observation, else the response's. */
-export function rowStartedAt(task: BotTaskRow, observedAt: number): number {
-  return (task.observedAt ?? observedAt) - task.ageMs;
 }
 
 const doneDateFormatter = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
@@ -474,9 +356,3 @@ export function taskAttempts(task: Pick<BotTaskRow, "conversationThreadId">, det
     || b.index - a.index).map(row => row.attempt);
 }
 
-/** "codex/gpt-6.1-sol" reads as "gpt-6.1-sol": the provider is noise in a 12px line. */
-export function shortModel(model: string | null): string {
-  if (!model) return "";
-  const slash = model.lastIndexOf("/");
-  return slash >= 0 ? model.slice(slash + 1) : model;
-}

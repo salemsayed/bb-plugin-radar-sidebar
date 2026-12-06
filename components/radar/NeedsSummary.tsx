@@ -1,6 +1,6 @@
 import { SelectedPanel } from "./panel/PanelSelection";
 import { answerRow } from "./answerRow";
-import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
+import { memo, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { experimental_ThreadActionsMenu as ThreadActionsMenu, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { needsYou, orderedBots, sortDesks, type BotTasksData } from "@/lib/botTasks";
 import { Icon } from "@/components/ui/icon";
@@ -24,7 +24,6 @@ const MAX_LINES = 4;
 const MIN_CONTEXT = 18;
 const OPEN_FORMS = [OPEN_WHAT, 84, 72, 60, 48, 40];
 const BOX_ANSWERS = 3;
-const PAIR_CHARS = 32;
 const SENT_SHOWN_MS = 5 * 60_000;
 
 export function boxAnswers(item: Pick<NeedItem, "kind" | "state" | "inPanel" | "options">): string[] {
@@ -137,7 +136,6 @@ export function outsideItems(data: Pick<BotTasksData, "questions">, threads: Rea
 export function oldestFirst<T extends { at?: number }>(items: readonly T[]): T[] {
   return items.map((item, index) => ({ item, index })).sort((a, b) => (a.item.at ?? Infinity) - (b.item.at ?? Infinity) || a.index - b.index).map(({ item }) => item);
 }
-
 
 export function askPlace(task: Pick<BotTasksData["bots"][number]["tasks"][number], "needs" | "conversationThreadId">, coordinatorThreadId: string): { threadId: string; messageSeq?: number } {
   const needs = task.needs;
@@ -605,10 +603,6 @@ function textWidth(text: string, font: string): number {
 
 export function isRecommended(item: Pick<NeedItem, "recommended">, label: string): boolean {
   return !!item.recommended && plainNote(item.recommended) === label;
-}
-
-export function ageLabel(age: string, _since?: "asked" | "open"): string {
-  return askedAgo(age);
 }
 
 function AgeFit({ forms, className }: { forms: readonly string[]; className: string }) {

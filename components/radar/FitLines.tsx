@@ -41,11 +41,6 @@ export function FitLines({ forms, className, dir = "auto", lead, aside, trail, r
   return <span ref={ref} className={className} dir={dir} data-short={short ? "" : undefined} data-whole={forms[0]?.length ?? 0}>{aside}{lead}<Isolated text={keepHyphens(shown)} />{trail}</span>;
 }
 
-export function cutForms(whole: string, fit: (text: string, max: number) => string, sizes: readonly number[]): string[] {
-  const forms = [whole, ...sizes.map(size => fit(whole, size))];
-  return forms.filter((form, i) => form && forms.indexOf(form) === i);
-}
-
 export function fitWords(text: string, fits: (form: string) => boolean): string {
   if (fits(text)) return text;
   const words = text.split(/\s+/).filter(Boolean);

@@ -2,10 +2,6 @@ const MARK = /\s*\((?:my recommendation|recommended|suggested|preferred|default|
 const MARKS = new RegExp(MARK.source, "gi");
 const STOP = new Set(["the", "a", "an", "it", "its", "to", "and", "or", "of", "for", "on", "in", "at", "my", "your", "i", "you", "we", "be", "is", "this", "that", "with", "when", "then", "so", "do", "don't", "yes", "no", "not", "now", "only"]);
 
-export function hasMark(text: string): boolean {
-  return MARK.test(text);
-}
-
 export function withoutMarks(text: string): string {
   return text.replace(MARKS, "").replace(/\s+([,?.])/g, "$1").replace(/\s{2,}/g, " ").trim();
 }

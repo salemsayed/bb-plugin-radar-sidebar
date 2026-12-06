@@ -1,7 +1,7 @@
-import type { BotMood, BotTasksBot } from "@/lib/botTasks";
+import type { BotTasksBot } from "@/lib/botTasks";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BotFace } from "./BotFace";
-import { botStyle, shortBotName, type BotState } from "./bots";
+import type { BotState } from "./bots";
 import { DispatchBoard } from "./DispatchBoard";
 import { StageFace } from "./StageFace";
 import { Icon } from "@/components/ui/icon";
@@ -14,15 +14,6 @@ export function BotTaskFace({ bot, size = 20, state }: { bot: Pick<BotTasksBot, 
     return <img className="radar-tasks-face" src={bot.faceUrl} alt="" width={size} height={size} loading="lazy" onError={() => setBroken(true)} />;
   }
   return <span className="radar-tasks-face radar-tasks-face-mascot" style={{ width: size, height: size }}><BotFace botKey={bot.key} name={bot.name} state={state} size={size} /></span>;
-}
-
-/** The expression a bot's hero face wears for its mood: the crew's own face language, not a new one. */
-export function moodFace(mood: BotMood): BotState | undefined {
-  if (mood === "needs") return "needs-you";
-  if (mood === "overdue") return "failed";
-  if (mood === "offline") return "unavailable";
-  if (mood === "working" || mood === "checking") return "working";
-  return undefined;
 }
 
 export const LONG_PRESS_MS = 700;

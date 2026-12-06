@@ -7,7 +7,7 @@ import { useVisibleSurface } from "@/lib/useVisibleSurface";
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { experimental_lazy, experimental_useSidebarThreads, useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { flushSync } from "react-dom";
-import { needsYou, orderedBots, shortModel, type BotTasksData, type BotTasksBot } from "@/lib/botTasks";
+import { needsYou, orderedBots, type BotTasksData, type BotTasksBot } from "@/lib/botTasks";
 import { useDeskPress, type DeskMenu } from "./BotsView";
 import { asOf } from "./taskLines";
 import { botStyle } from "./bots";
@@ -35,10 +35,6 @@ const BotWorkPanel = experimental_lazy(() =>
   import("./panel/BotWorkPanel").then((module) => ({ default: module.BotWorkPanel })),
 );
 
-export function dispatchModel(model: string) {
-  const family = /(?:^|[-/])(sol|astra|terra|opus|fable|sonnet|haiku)(?:[-/]|$)/i.exec(model)?.[1];
-  return family ? family[0].toUpperCase() + family.slice(1).toLowerCase() : shortModel(model);
-}
 const BOT_PAGE = /\/plugins\/orchestrator-mode\/bots\/([a-z0-9-]+)\//;
 function useBotPage(watch: boolean): string | null {
   const read = () => BOT_PAGE.exec(location.pathname)?.[1] ?? null;
@@ -50,14 +46,6 @@ function useBotPage(watch: boolean): string | null {
     return () => clearInterval(timer);
   }, [watch]);
   return watch ? key : null;
-}
-
-
-const BLOCKED = ["offline", "overdue", "retrying"];
-export const IN_CHAT = "Working in chat";
-export function dispatchSection(bot: BotTasksBot, running = 0, chatting = false): string {
-  if (bot.tasks.some(t => BLOCKED.includes(t.displayState))) return "In motion";
-  return running || chatting || bot.unlinked.length || bot.tasks.some(t => ["working", "queued"].includes(t.displayState)) ? "In motion" : "On call";
 }
 
 function panelAnchor(row: HTMLElement): PanelAnchor {
@@ -232,7 +220,6 @@ function ownerOf(threadId: string, data: BotTasksData, snapshot: WorkerSnapshot,
   }
   return null;
 }
-
 
 export function DispatchBoard(props: ComponentProps<typeof Board>) {
   return <PanelSelectionProvider><Board {...props} /></PanelSelectionProvider>;

@@ -176,7 +176,6 @@ export type BotMascot = CrewShape;
 const EMOJI: Record<Exclude<CrewShape, "generic">, string> = {
   personal: "🧭", home: "🏠", bricks: "🧱", work: "💼", erbareeq: "⚡", store: "🛒", security: "🛡️", lab: "🧪", chief: "📋", redflag: "🚩",
 };
-export const derivedHue = crewHue;
 export interface BotStyle { emoji: string; hue: number; mascot: BotMascot }
 export function botStyle(key: string, _name?: string): BotStyle {
   const mascot = crewShape(key);

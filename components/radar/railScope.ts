@@ -55,13 +55,3 @@ export function useValidatedRailScope(bots: readonly RosterBot[], enabled: boole
   return bots.some(bot => bot.key === chosen) ? chosen : null;
 }
 
-/** Test hook: clear the scope and every subscriber. */
-export function resetRailScope(): void {
-  scope = null;
-  listeners.clear();
-  try {
-    localStorage.removeItem(SCOPE_KEY);
-  } catch {
-    // Ignore.
-  }
-}

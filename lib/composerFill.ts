@@ -41,14 +41,6 @@ export function reportFill(request: FillRequest, result: FillOutcome["result"]):
   changed();
 }
 
-export function forgetFill(key: string): void {
-  if (!outcomes.has(key)) return;
-  const next = new Map(outcomes);
-  next.delete(key);
-  outcomes = next;
-  changed();
-}
-
 export function fillOutcomes(): ReadonlyMap<string, FillOutcome> {
   return outcomes;
 }

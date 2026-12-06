@@ -13,7 +13,6 @@ const MODEL_NOUN = new RegExp(`\\b${MODEL_WORD}\\s+(?=(?:UI|note|notes|fixes|pas
 const MODEL_NAMED = new RegExp(`\\bthe (?:latest |newest )?${MODEL_WORD}(?: [\\w.-]+)? model\\b`, "gi");
 const MODEL_CLAUSE = new RegExp(`^(?:never |not |no |only |and |or )?${MODEL_WORD}\\b`, "i");
 
-const PICTOGRAPH = /\p{Extended_Pictographic}/u;
 const PICTO_ASIDE = /\s*\([^()]*\p{Extended_Pictographic}[^()]*\)/gu;
 const PICTO_RUN = /(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}][️‍\u{1F3FB}-\u{1F3FF}]*(?:\s*\/\s*)?)+\s*/gu;
 const RELAY_GLYPH = /^\s*[↳⤷→]\s*/;
@@ -141,10 +140,6 @@ function markPaste(text: string): string {
 export function userWordsShown(text: string): Shown {
   const { text: kept, cut } = machine(text);
   return { text: markPaste(kept), cut };
-}
-
-export function hasPictograph(text: string): boolean {
-  return PICTOGRAPH.test(text);
 }
 
 const KEEP_CASE = /^(?:bb|iOS|iPhone|iPad|iPadOS|macOS|npm|eSIM|ffmpeg|git|gh|t\.[\w.-]+)\b/;

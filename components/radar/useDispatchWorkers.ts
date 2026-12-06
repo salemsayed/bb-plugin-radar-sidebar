@@ -18,7 +18,6 @@ async function chatting(sdk: Sdk, bots: BotTasksData["bots"]): Promise<Set<strin
 }
 const empty = (): WorkerSnapshot => ({ byTask: {}, byBot: {}, known: new Set(), failedChecks: new Set(), chat: new Set() });
 let lastSnapshot: WorkerSnapshot | null = null;
-export function resetWorkerSnapshotCache() { lastSnapshot = null; }
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(key => b.has(key));
 const MIN_TITLE = 8;
 const LIVE_STATUS = new Set(["running", "active", "starting"]);
@@ -185,7 +184,6 @@ function publish(snapshot: WorkerSnapshot, bots: BotTasksData["bots"]) {
 }
 const subscribeShared = (listener: () => void) => { sharedListeners.add(listener); return () => { sharedListeners.delete(listener); }; };
 const readShared = () => shared;
-export function resetSharedWorkers() { shared = empty(); }
 
 export function useBotWorkers(data: BotTasksData, enabled = true): WorkerSnapshot {
   const linked = useDispatchWorkers(data, enabled);

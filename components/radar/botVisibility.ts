@@ -148,13 +148,3 @@ export function useVisibleBots(roster: readonly RosterBot[], threads: readonly P
   return { bots: split.bots, hiddenBots: split.hiddenBots, isHidden, isProtected, hide: hideBot, unhide: unhideBot };
 }
 
-/** Test hook: forget every hidden bot and subscriber. */
-export function resetHiddenBots(): void {
-  hidden = new Set();
-  listeners.clear();
-  try {
-    localStorage.removeItem(HIDDEN_KEY);
-  } catch {
-    // Ignore.
-  }
-}

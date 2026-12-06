@@ -424,15 +424,6 @@ export function taskHeadline(title: string): string {
   return (head ?? base).trim();
 }
 
-const SHORT_PART = 28;
-
-export function splitStatus(status: string): { state: string; meta: string; note: string } {
-  const [state = "", ...rest] = status.split(" · ");
-  const meta: string[] = [], note: string[] = [];
-  for (const part of rest) (part.length <= SHORT_PART && !note.length ? meta : note).push(part);
-  return { state, meta: meta.join(" · "), note: note.join(" · ") };
-}
-
 const YOU_VERBS: Record<string, string> = { is: "are", was: "were", has: "have", does: "do", says: "say", goes: "go" };
 const NOT_VERBS = new Set(["always", "sometimes", "perhaps", "thus", "plus", "unless", "across", "towards", "besides", "this", "its", "his", "as", "us", "yes", "less"]);
 
@@ -725,73 +716,15 @@ export function readableCut(text: string, max: number): string {
   return clauseCut(bare, max) || cutAtWord(flat, max);
 }
 
-export const ASK_PREVIEW = 84;
-const PREVIEW_LINES = 150;
-const PREVIEW_MIN = 24;
-const CLAUSE_STOP = /[,;:](?=\s)|\s[\u2013\u2014-](?=\s)/g;
-const BRACKET_STOP = /\s(?=\()/g;
-const PHRASE_BREAK = /\s(?=(?:through|before|after|under|without|while|when|because|until|unless|so|which|and|but|or|with|for|to|on|in|at|by|from|that|whether|if|via|into|about|since|as)\s)/g;
-
-function balanced(text: string): boolean {
-  return (text.match(/\(/g)?.length ?? 0) === (text.match(/\)/g)?.length ?? 0) && (text.match(/["\u201c\u201d]/g)?.length ?? 0) % 2 === 0;
-}
-
-export function previewUnit(text: string, max: number): { text: string; partial: boolean } {
-  const flat = text.replace(/\s+/g, " ").trim();
-  const clipped = /(?:\u2026|\.\.\.)$/.test(flat);
-  const bare = flat.replace(/(?:\u2026|\.\.\.)$/, "").trimEnd();
-  if (!clipped && bare.length <= max) return { text: bare, partial: false };
-  let end = -1;
-  for (const match of bare.matchAll(SENTENCE_END)) { const at = match.index! + 1; if (at > max) break; if (balanced(bare.slice(0, at))) end = at; }
-  if (end >= PREVIEW_MIN && end < bare.length) return { text: bare.slice(0, end), partial: true };
-  if (end >= PREVIEW_MIN) return { text: bare.slice(0, end), partial: clipped };
-  for (const stop of [CLAUSE_STOP, BRACKET_STOP, PHRASE_BREAK]) {
-    let best = "";
-    for (const match of bare.slice(0, max + 1).matchAll(stop)) {
-      const raw = bare.slice(0, match.index!).replace(/[\s,;:\u2013\u2014-]+$/, "");
-      const head = /["\u201d)]$/.test(raw) ? raw : dropFunctionTail(raw);
-      if (head.length >= PREVIEW_MIN && balanced(head)) best = head;
-    }
-    if (best) return { text: best, partial: true };
-  }
-  return { text: cutAtWord(bare, max), partial: true };
-}
-
-export function askPreview(ask: { excerpt: string; full?: string; label: string; at?: number }, now: number, askerOf?: (threadId: string) => string | undefined, own?: string, originalOf?: OriginalOf): { line: string; shown: string; partial: boolean } {
-  const parts = askParts(ask, now, askerOf, own, originalOf);
-  if (!parts.quote) return { line: parts.head, shown: "", partial: false };
-  const room = Math.max(48, PREVIEW_LINES - parts.head.length);
-  const source = parts.full && parts.full.length > parts.quote.length && parts.full.startsWith(parts.quote.replace(/(?:\u2026|\.\.\.)$/, "").slice(0, 24)) ? parts.full : parts.quote;
-  const unit = previewUnit(source, room - 9);
-  const partial = unit.partial || parts.excerpt;
-  const text = partial && !/[.!?]$/.test(unit.text) ? `${unit.text}\u2026` : unit.text;
-  return { line: `${datedHead(parts.head)}: \u201c${text}\u201d`, shown: unit.text, partial };
-}
-
 const HEAD_WHEN = /\s((?:today|yesterday)(?: \d{1,2}:\d{2})?|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]* \d{1,2}:\d{2}|[A-Z][a-z]{2} \d{1,2}(?:, \d{4})?)(?=(?: via .+)?$)/;
 
 export function datedHead(head: string): string {
   return head.replace(HEAD_WHEN, " ($1)");
 }
 
-export function askLine(ask: { excerpt: string; full?: string; label: string; at?: number }, now: number, askerOf?: (threadId: string) => string | undefined, _max = ASK_PREVIEW, own?: string, originalOf?: OriginalOf): string {
-  return askPreview(ask, now, askerOf, own, originalOf).line;
-}
-
 const CARD_RANK: Record<string, number> = { needs: 0, overdue: 1, offline: 1, retrying: 1, working: 2, queued: 3, checking: 3 };
 export function cardOrder<T extends { displayState: string }>(tasks: T[]): T[] {
   return tasks.map((task, i) => ({ task, i })).sort((a, b) => (CARD_RANK[a.task.displayState] ?? 4) - (CARD_RANK[b.task.displayState] ?? 4) || a.i - b.i).map(x => x.task);
-}
-
-export type StateTone = "needs" | "blocked" | "busy" | "quiet" | "done" | "ended";
-
-export function stateTone(state: string): StateTone {
-  if (state === "needs") return "needs";
-  if (state === "overdue" || state === "offline" || state === "retrying") return "blocked";
-  if (state === "working" || state === "queued" || state === "checking") return "busy";
-  if (state === "done") return "done";
-  if (state === "cancelled" || state === "stopped") return "ended";
-  return "quiet";
 }
 
 const TITLE_CUT = /\s+(?=(?:with|after|and|for|to|via|before|until|so|by|from|on|in|at|plus)\s)|,\s+|\s+[\u2013\u2014]\s+|\s+(?=\()/gi;

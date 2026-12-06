@@ -9,6 +9,7 @@
 import { registerAnswerAdmission } from "./lib/answerAdmission";
 import { registerScroll } from "./lib/scrollServer";
 import { registerPresence } from "./lib/presenceServer";
+import { scheduleStorageTidy } from "./lib/storageTidy";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { crewRpcContract } from "./lib/crewAsk";
 import { createNeedsServer } from "./lib/needsServer";
@@ -143,7 +144,8 @@ export default async function plugin(bb: BbPluginApi) {
   });
 
   await registerPresence(bb);
-  registerScroll(bb);
+  const scroll = registerScroll(bb);
+  scheduleStorageTidy(bb, [scroll.tidy]);
   registerAnswerAdmission(bb);
   const needs = createNeedsServer(bb);
   bb.rpc.register(needsRpcContract, needs.handlers);

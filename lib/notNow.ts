@@ -107,10 +107,6 @@ export function useNotNow(): NotNowView {
   };
 }
 
-export function questionIdOf(task: { needs?: { questionId?: string }; later?: unknown; id: string }, data: Pick<BotTasksData, "questions">): string | null {
-  return task.needs?.questionId ?? data.questions.find(q => q.taskId === task.id)?.id ?? null;
-}
-
 export function applyNotNow(data: BotTasksData, view: NotNowView): BotTasksData {
   if (!data.questions.some(q => view.pending(q.id))) return data;
   const parked = (id: string | undefined) => { const local = id ? view.pending(id) : null; return local?.on ? local.at : null; };
