@@ -4,7 +4,6 @@
 .radar-tasks-face-mascot { border-radius: 0; overflow: visible; }
 .radar-tasks-face .bot-mascot { display: block; }
 .radar-tasks-face svg { display: block; }
-.radar-tasks-face-letter { color: #fff; font-size: 10px; font-weight: 700; line-height: 1; }
 .radar-tasks-fallback { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 10px 10px; color: var(--muted-foreground); font-size: 13px; }
 .radar-tasks-fallback p { margin: 0; }
 .radar-tasks-fallback-action { min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card, transparent); color: var(--foreground); font: inherit; font-weight: 600; cursor: pointer; }

@@ -1104,12 +1104,6 @@ a.radar-row-main:hover {
   white-space: nowrap;
 }
 
-.radar-kbd-on-primary {
-  border-color: transparent;
-  background: rgb(255 255 255 / 0.18);
-  color: inherit;
-}
-
 /* On hover, a single ⋯ overlays the badges; keyboard users get the context
    menu. */
 

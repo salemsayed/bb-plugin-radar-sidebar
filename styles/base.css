@@ -34,15 +34,6 @@
   background: inherit;
   transform: translateY(-50%) rotate(45deg);
 }
-.radar-rail-tip-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-.radar-rail-tip-label { font-weight: 600; }
-.radar-rail-tip-accessory { display: inline-flex; align-items: center; }
-.radar-rail-tip-hint { color: var(--muted-foreground); font-size: 11px; }
 @keyframes radar-rail-tip-in {
   from { opacity: 0; transform: translateY(-50%) translateX(-4px); }
   to { opacity: 1; transform: translateY(-50%); }
