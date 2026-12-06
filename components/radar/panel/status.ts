@@ -1,21 +1,22 @@
-import { deskLater, deskTitle, deskWakeAt, isClosed, needsYou, type Attempt, type BotDesk, type BotTaskRow, type TaskUpdateKind } from "@/lib/botTasks";
+import { deskLater, deskWakeAt, isClosed, needsYou, type Attempt, type BotDesk, type BotTaskRow, type DeskTone, type TaskUpdateKind } from "@/lib/botTasks";
 import { clearsLine } from "../BotsView";
 import { ago, elapsed } from "../elapsed";
 import { deskNeedLine, laterNoteHead } from "../stage";
-import { capitalFirst, plainNote } from "../workText";
+import { deskLabel, deskParts } from "./deskPresentation";
 import { cardStatus, checksLine, dayAndTime, type IdleWait } from "./taskWords";
 
 export type Group = "needs" | "updates" | "stuck" | "working" | "waiting" | "desks" | "later" | "done";
-export type Mark = "ask" | "update" | "stuck" | "working" | "waiting" | "queued" | "later" | "info" | "done" | "ended";
+export type Mark = "ask" | "ready" | "update" | "stuck" | "working" | "waiting" | "queued" | "later" | "info" | "done" | "ended";
 
 export interface Status {
   group: Group;
   mark: Mark;
   words: string;
   note: string;
+  tone?: DeskTone;
 }
 
-export const GROUP_TITLE: Record<Group, string> = { needs: "Needs you", updates: "Unseen updates", stuck: "Stuck", working: "Working", waiting: "Waiting", desks: "Active desks", later: "Later", done: "Done" };
+export const GROUP_TITLE: Record<Group, string> = { needs: "Needs you", updates: "Unseen updates", stuck: "Stuck", working: "Working", waiting: "Waiting", desks: "Open desks", later: "Later", done: "Done" };
 
 export const UPDATE_KIND: Record<TaskUpdateKind, { mark: Mark; words: string }> = {
   done: { mark: "done", words: "Done" },
@@ -69,46 +70,24 @@ export function taskStatus({ task, running, now, waitsOn, botName }: TaskStatusI
   return { group: "waiting", mark: "waiting", ...said };
 }
 
-const CHANNEL = /^(?:chat|whatsapp|dm|desk|email|ticket chat)$/i;
-const TICKET_DESK = /^(Feedback|Bricks|Redemption|Support)\s*(#\d+)\s*(?:[·:]|-)\s*(.+)$/i;
-
-export interface DeskParts { channel: string; person: string; subject: string }
-
-export function deskParts(desk: Pick<BotDesk, "label" | "title">): DeskParts {
-  const clean = plainNote(deskTitle(desk)).trim();
-  const ticket = TICKET_DESK.exec(clean);
-  if (ticket) {
-    const kind = capitalFirst(ticket[1]!.toLowerCase());
-    return {
-      channel: `${kind} ${ticket[2]!}`,
-      person: "",
-      subject: capitalFirst(ticket[3]!.trim()),
-    };
-  }
-  const parts = clean.split(/\s+·\s+/).map(part => part.trim()).filter(Boolean);
-  const label = desk.label.trim();
-  const named = parts.length > 1 && (CHANNEL.test(parts[0]!) || parts[0]!.toLowerCase() === label.toLowerCase());
-  const channel = named ? parts.shift()! : label;
-  const person = parts.length > 1 ? parts.shift()! : "";
-  return { channel: /^whatsapp$/i.test(channel) ? "WhatsApp" : capitalFirst(channel), person, subject: capitalFirst(parts.join(" · ") || channel) };
-}
+export { deskParts, type DeskParts } from "./deskPresentation";
 
 export function deskStatus(desk: BotDesk, now: number): Status {
   const { channel } = deskParts(desk);
+  const { words, tone } = deskLabel(desk);
   const moved = `${channel} · ${ago(desk.updatedAt, now)}`;
-  if (needsYou(desk)) return { group: "needs", mark: "ask", words: desk.status === "draft" ? "Go-ahead needed" : "Answer needed", note: moved };
-  if (deskLater(desk)) return { group: "later", mark: "later", words: "Not now", note: "back when the desk changes" };
-  if (desk.status === "done") return { group: "done", mark: "done", words: "Done", note: dayAndTime(desk.updatedAt, now) };
-  if (desk.status === "info") return { group: "done", mark: "info", words: "For your info", note: dayAndTime(desk.updatedAt, now) };
+  if (needsYou(desk)) return { group: "needs", mark: "ask", words: "Answer needed", note: moved, tone: "ask" };
+  if (deskLater(desk)) return { group: "later", mark: "later", words: "Later", note: "back when the desk changes", tone: "neutral" };
+  if (desk.status === "done") return { group: "done", mark: "done", words, note: dayAndTime(desk.updatedAt, now), tone };
+  if (desk.status === "info") return { group: "done", mark: "info", words, note: dayAndTime(desk.updatedAt, now), tone };
   if (desk.status === "working") {
-    if (desk.active === false) return { group: "waiting", mark: "info", words: "Open", note: moved };
-    return { group: "working", mark: "working", words: "Working", note: moved };
+    if (desk.active === false) return { group: "waiting", mark: "info", words: "Open", note: moved, tone: "neutral" };
+    return { group: "working", mark: "working", words, note: moved, tone };
   }
-  if (desk.status === "deferred") return { group: "waiting", mark: "queued", words: QUEUED, note: desk.deadline !== null ? `due ${clearsLine(desk.deadline, now).replace(/^overdue since/, "since")}` : channel };
+  if (desk.status === "deferred") return { group: "waiting", mark: "queued", words, note: desk.deadline !== null ? `due ${clearsLine(desk.deadline, now).replace(/^overdue since/, "since")}` : channel, tone };
   const wakeAt = deskWakeAt(desk);
-  if (wakeAt !== null && wakeAt < now) return { group: "stuck", mark: "stuck", words: "Check overdue", note: clearsLine(wakeAt, now).replace(/^overdue /, "") };
-  const words = desk.waitingOn ? `Waiting on ${desk.waitingOn}` : "Waiting";
-  return { group: "waiting", mark: "waiting", words, note: wakeAt !== null ? checksLine(wakeAt, now) : moved };
+  if (wakeAt !== null && wakeAt < now) return { group: "stuck", mark: "stuck", words: "Check overdue", note: clearsLine(wakeAt, now).replace(/^overdue /, ""), tone };
+  return { group: "waiting", mark: tone === "warn" ? "ready" : "waiting", words, note: wakeAt !== null ? checksLine(wakeAt, now) : moved, tone };
 }
 
 export function deskAsk(desk: BotDesk): { question: string; about: string } {

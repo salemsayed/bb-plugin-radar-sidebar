@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import { deskFinished, deskShown, needsYou, sortDesks, type BotDesk } from "@/lib/botTasks";
-import { deskParts, deskStatus } from "./panel/status";
+import { deskParts } from "./panel/deskPresentation";
+import { deskStatus } from "./panel/status";
 import { elapsed } from "./elapsed";
 import { Isolated } from "./Isolated";
 import { askedAgo } from "./NeedsSummary";
@@ -24,7 +25,7 @@ export const DeskThreads = forwardRef<HTMLElement, { desks: readonly BotDesk[]; 
     const status = deskStatus(desk, now);
     return <button type="button" key={desk.id} className="radar-desk-row" data-status={desk.status} data-needs-you={asking || undefined}
       disabled={!desk.threadId} onClick={() => desk.threadId && onOpen(desk.threadId)}>
-      <span aria-hidden="true" className="radar-desk-mark" data-status={desk.status} />
+      <span aria-hidden="true" className="radar-desk-mark" data-status={desk.status} data-tone={status.tone} />
       <span className="radar-desk-copy"><b dir="auto"><Isolated text={title} /></b>
         {asking ? <small className="radar-desk-asked">{channel} · {askedAgo(elapsed(desk.updatedAt, now))}</small>
           : <small title={desk.deferredReason ?? undefined}><span className="radar-desk-state">{status.words}</span>{status.note ? ` \u00b7 ${status.note}` : ""}</small>}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { experimental_useRpcQuery } from "@get-bb/plugin-sdk/app";
 import { z } from "zod";
+import { matchesSearch } from "@/lib/arabicSearch";
 
 const contract = {
   bot_desk_history: {
@@ -13,15 +14,18 @@ const contract = {
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+export function matchingThreads<T extends { title: string }>(rows: readonly T[], query: string): T[] {
+  return rows.filter(row => matchesSearch([row.title], query));
+}
+
 function HistoryRows({ bot, onOpen }: { bot: string; onOpen: (id: string) => void }) {
   const [query, setQuery] = useState("");
   const { data, error, refetch } = experimental_useRpcQuery({
     pluginId: "orchestrator-mode", method: "bot_desk_history", contract, input: { bot },
   });
-  const words = query.trim().toLocaleLowerCase().split(/\s+/);
-  const matches = data?.threads.filter(row => words.every(word => row.title.toLocaleLowerCase().includes(word)));
+  const matches = data && matchingThreads(data.threads, query);
   return <>
-    <input type="search" aria-label="Search desk threads" placeholder="Search desk threads" value={query} onChange={event => setQuery(event.target.value)} />
+    <input type="search" dir="auto" aria-label="Search desk threads" placeholder="Search desk threads" value={query} onChange={event => setQuery(event.target.value)} />
     {error && <p role="status">Couldn’t load desk threads. <button type="button" onClick={() => void refetch()}>Try again</button></p>}
     {!data && !error && <p role="status">Loading desk threads…</p>}
     {matches?.length === 0 && <p role="status">{query.trim() ? "No matching desk threads." : "No desk threads yet."}</p>}

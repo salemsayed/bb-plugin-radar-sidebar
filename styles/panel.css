@@ -13,6 +13,7 @@
 
 .panel-mark { flex: none; display: inline-block; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; }
 .panel-mark[data-mark=ask] { background: var(--panel-ask); }
+.panel-mark[data-mark=ready] { background: var(--panel-ask); }
 .panel-mark[data-mark=update] { width: 8px; height: 8px; margin: 1px; background: color-mix(in oklab, var(--foreground) 55%, transparent); }
 .panel-mark[data-mark=stuck] { width: 8px; height: 8px; margin: 1px; border-radius: 2px; background: var(--tone-blocked); transform: rotate(45deg); }
 .panel-mark[data-mark=working] { width: 6px; height: 6px; margin: 2px; background: var(--tone-busy); box-shadow: 0 0 0 3px color-mix(in oklab, var(--tone-busy) 16%, transparent); }
