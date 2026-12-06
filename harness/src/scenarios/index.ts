@@ -5,7 +5,8 @@ import { desks } from "./desks";
 import { quiet } from "./quiet";
 import { text } from "./text";
 import type { Scenario } from "./types";
+import { updates } from "./updates";
 import { work } from "./work";
 
-export const SCENARIOS: Scenario[] = [...quiet, ...asks, ...work, ...desks, ...crowded, ...text, ...crew];
+export const SCENARIOS: Scenario[] = [...quiet, ...asks, ...work, ...desks, ...crowded, ...text, ...crew, ...updates];
 export type { Scenario };

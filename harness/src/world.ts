@@ -52,6 +52,8 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
     return state.taskDetails[id] ?? { taskId: id, workers: [] };
   }
   if (method === "desk_draft") return { messageSeq: 41 };
+  if (method === "updates_seen") return { key: (input as { key: string }).key };
+  if (method === "updates_seen_all") return { bot: (input as { bot: string }).bot, cleared: 0 };
   if (method === "needs_not_now") {
     const { key, on } = input as { key: string; on: boolean };
     return { key, at: on ? state.now : null };

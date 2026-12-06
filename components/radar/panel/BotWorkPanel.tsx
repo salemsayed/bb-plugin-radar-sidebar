@@ -1,5 +1,5 @@
 import { DeskHistory } from "../DeskHistory";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
@@ -18,9 +18,11 @@ import { DoneSection } from "./DoneSection";
 import type { StaleNote } from "../NeedsSummary";
 import { StaleLine } from "../StaleLine";
 import { panelModel, panelTally, type WorkItem } from "./panelModel";
+import { Section } from "./Section";
 import { GROUP_TITLE, type Group } from "./status";
 import { StatusMark } from "./StatusMark";
 import type { DetailContext } from "./taskDetail";
+import { UpdatesSection } from "./UpdatesSection";
 import { WorkRow } from "./WorkRow";
 
 export interface PanelAnchor { x: number; y: number; rowCenter?: number; align?: "start" | "end" }
@@ -29,7 +31,7 @@ const PANEL_WIDTH = 400;
 const EDGE = 12;
 const PREFERRED_PANEL = 760;
 const SETTLE_MS = 450;
-const TALLY_MARK = { needs: "ask", stuck: "stuck", working: "working", waiting: "waiting", desks: "info", later: "later", done: "done" } as const;
+const TALLY_MARK = { needs: "ask", updates: "update", stuck: "stuck", working: "working", waiting: "waiting", desks: "info", later: "later", done: "done" } as const;
 
 function anchoredStyle(anchor: PanelAnchor): CSSProperties {
   const left = anchor.align === "end" ? anchor.x - PANEL_WIDTH : anchor.x;
@@ -53,15 +55,8 @@ function trapTab(panel: HTMLElement, event: React.KeyboardEvent): void {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
 }
 
-function Section({ group, title, aside, children }: { group: Group | "yours"; title: string; aside?: ReactNode; children: ReactNode }) {
-  return <section className="panel-section" data-group={group} aria-label={title}>
-    <header className="panel-section-head"><h3>{title}</h3>{aside !== undefined ? <span>{aside}</span> : null}</header>
-    {children}
-  </section>;
-}
-
-export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focusNeeds = false, fromItem = null, keyboard = false, snapshot, activeThreadId, isCompactViewport, now, scope, stale = null, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
-  summary: BotTasksBot; fleet: BotTasksData; sidebarReady: boolean; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; stale?: StaleNote | null; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; snapshot: WorkerSnapshot; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
+export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focusNeeds = false, focusGroup = null, fromItem = null, keyboard = false, snapshot, activeThreadId, isCompactViewport, now, scope, stale = null, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
+  summary: BotTasksBot; fleet: BotTasksData; sidebarReady: boolean; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; stale?: StaleNote | null; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; focusGroup?: Group | null; fromItem?: string | null; keyboard?: boolean; snapshot: WorkerSnapshot; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
   onNavigate: Navigate; onOpenDesk?: Navigate; onClose: () => void; onShowThreads?: () => void;
 }) {
   const { bot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(summary, fleet, sidebarReady);
@@ -74,11 +69,15 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
   useEffect(() => {
     if (document.activeElement !== panel.current && panel.current?.contains(document.activeElement)) return;
     const from = fromItem ? panel.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(fromItem)}"]`) : null;
+    const group = focusGroup ? body.current?.querySelector<HTMLElement>(`[data-group="${focusGroup}"]`) : null;
     from?.scrollIntoView({ block: "nearest" });
+    group?.scrollIntoView({ block: "start" });
     const firstAsk = focusNeeds && keyboard ? (from ?? panel.current)?.querySelector<HTMLElement>(".panel-ask-question") : null;
-    if (firstAsk) (firstAsk as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
+    const firstInGroup = keyboard ? group?.querySelector<HTMLElement>(".panel-row button") : null;
+    const target = firstAsk ?? firstInGroup;
+    if (target) (target as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
     else panel.current?.focus({ preventScroll: true });
-  }, [focusNeeds, fromItem, keyboard]);
+  }, [focusNeeds, focusGroup, fromItem, keyboard]);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -108,7 +107,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
   const model = panelModel({ bot, snapshot, now, yours, canonicalLinks });
   const tally = panelTally(model);
   const context: DetailContext = { now, botName: bot.name, askerOf, originalOf };
-  const openCount = model.asks.length + model.deskAsks.length + model.stuck.length + model.working.length + model.waiting.length + model.desks.length + model.later.length + model.yours.length;
+  const openCount = model.asks.length + model.deskAsks.length + model.updates.length + model.stuck.length + model.working.length + model.waiting.length + model.desks.length + model.later.length + model.yours.length;
   const lastDone = model.doneToday[0] ?? model.doneEarlier[0];
   const park: Park = (from, act) => {
     const holder = from.closest<HTMLElement>("[data-item]");
@@ -169,6 +168,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
             {model.deskAsks.map(item => <DeskAskCard key={item.key} item={item} botKey={bot.key} botName={bot.name} now={now} current={isCurrent(item)} from={item.key === fromItem} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}
           </div>
         </Section> : null}
+        <UpdatesSection botKey={bot.key} updates={model.updates} now={now} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />
         {model.stuck.length ? <Section group="stuck" title={GROUP_TITLE.stuck} aside={model.stuck.length}>{rows(model.stuck)}</Section> : null}
         {model.working.length ? <Section group="working" title={GROUP_TITLE.working} aside={workingAside}>{rows(model.working)}</Section> : null}
         {model.waiting.length ? <Section group="waiting" title={GROUP_TITLE.waiting} aside={model.waiting.length}>{rows(model.waiting)}</Section> : null}

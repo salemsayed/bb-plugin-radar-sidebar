@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import type { deskSchema, taskSchema } from "@/lib/botTasks";
+import type { TaskUpdate, deskSchema, taskSchema } from "@/lib/botTasks";
 import { NOW, DAY, HOUR, MINUTE, ago, clock, shortDay, span, stamp } from "./clock";
 import type { BotTasksInput, NeedsInput, TaskDetailInput, ThreadRow, World } from "./world";
 
@@ -161,7 +161,7 @@ function questionsOf(bots: BotTasksInput["bots"], needs: readonly NeedsInput[], 
 
 export interface Worker { title: string; state: "running" | "idle" | "error"; started: number; ended?: number; model?: string; effort?: string }
 
-export interface BotContent { tasks?: TaskInput[]; desks?: DeskInput[]; unlinked?: { title: string; started: number }[]; chatting?: boolean; lastReply?: number; startedByYou?: { title: string; active: number }[] }
+export interface BotContent { tasks?: TaskInput[]; desks?: DeskInput[]; updates?: TaskUpdate[]; unlinked?: { title: string; started: number }[]; chatting?: boolean; lastReply?: number; startedByYou?: { title: string; active: number }[] }
 
 export interface Sketch {
   focus: BotKey;
@@ -198,7 +198,7 @@ export function buildWorld(sketch: Sketch): World {
   BOTS.forEach(({ key, name }, order) => {
     const content = sketch.bots[key] ?? quietBot(key);
     const unlinked = (content.unlinked ?? []).map(worker => ({ threadId: nextId("thr_unlinked"), title: worker.title, started: worker.started }));
-    bots.push({ key, name, order, coordinatorThreadId: coordinator(key), tasksV2: true, tasks: content.tasks ?? [], desks: content.desks ?? [], unlinked: unlinked.map(({ threadId, title }) => ({ threadId, title })) });
+    bots.push({ key, name, order, coordinatorThreadId: coordinator(key), tasksV2: true, tasks: content.tasks ?? [], desks: content.desks ?? [], updates: content.updates ?? [], unlinked: unlinked.map(({ threadId, title }) => ({ threadId, title })) });
     for (const worker of unlinked) threadRows.push({ id: worker.threadId, title: worker.title, status: "active", createdAt: ago(worker.started), updatedAt: NOW });
     const lastReply = content.lastReply ?? ago(20 * MINUTE);
     sidebarThreads.push(sidebarThread({ id: coordinator(key), projectId: `proj_${key}`, displayTitle: name, latestAttentionAt: lastReply, isPinned: true, status: content.chatting ? "active" : "idle" }));

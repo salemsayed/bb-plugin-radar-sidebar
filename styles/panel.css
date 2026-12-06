@@ -13,6 +13,7 @@
 
 .panel-mark { flex: none; display: inline-block; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; }
 .panel-mark[data-mark=ask] { background: var(--panel-ask); }
+.panel-mark[data-mark=update] { width: 8px; height: 8px; margin: 1px; background: color-mix(in oklab, var(--foreground) 55%, transparent); }
 .panel-mark[data-mark=stuck] { width: 8px; height: 8px; margin: 1px; border-radius: 2px; background: var(--tone-blocked); transform: rotate(45deg); }
 .panel-mark[data-mark=working] { width: 6px; height: 6px; margin: 2px; background: var(--tone-busy); box-shadow: 0 0 0 3px color-mix(in oklab, var(--tone-busy) 16%, transparent); }
 .panel-mark[data-mark=waiting] { border: 1.5px solid var(--muted-foreground); }
@@ -106,6 +107,16 @@
 
 .panel-day h4 { margin: 12px 15px 8px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
 .dispatch-panel button.panel-fold { width: 100%; justify-content: center; margin-top: 4px; }
+.panel-update-main { display: flex; align-items: flex-start; gap: 10px; min-height: 52px; padding: 11px 12px 11px 14px; }
+.panel-row[data-acts=update] .panel-row-fit { margin-right: 112px; }
+.panel-update-line { display: flex; min-width: 0; font-size: 12.5px; line-height: 18px; color: var(--muted-foreground); white-space: nowrap; }
+.panel-update-line > .panel-row-words, .panel-update-tail { flex: none; }
+.panel-update-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.panel-row[data-mark=stuck] .panel-update-line > .panel-row-words { color: var(--tone-blocked); }
+.dispatch-panel button.panel-mark-all { position: relative; min-width: 0; min-height: 0; padding: 0; font-size: 12px; font-weight: 550; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 3px; }
+.dispatch-panel button.panel-mark-all:hover { color: var(--foreground); }
+.dispatch-panel button.panel-mark-all:focus-visible { outline-offset: 2px; border-radius: 4px; }
+@media (pointer: coarse) { .dispatch-panel button.panel-mark-all::before { content: ""; position: absolute; inset: -12px -8px; } }
 .panel-quiet { margin: 20px 15px 4px; font-size: 13.5px; line-height: 1.5; color: var(--muted-foreground); }
 
 @media (pointer: coarse) { .dispatch-panel button.panel-link { min-height: 44px; } .dispatch-panel button.panel-worker { min-height: 44px; } }

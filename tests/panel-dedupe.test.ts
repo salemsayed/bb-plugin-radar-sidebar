@@ -14,6 +14,7 @@ test("panelModel separates desks from working/waiting tasks and deduplicates des
     tasksV2: true,
     summary: { needs: 0, working: 2, queued: 0, offline: 0, waiting: 1, done: 0, notStarted: 0 },
     unlinked: [],
+    updates: [],
     tasks: [
       {
         id: "t1",
@@ -159,6 +160,7 @@ test("panelModel puts genuinely active non-duplicated desks in Working, dedupes 
     tasksV2: true,
     summary: { needs: 0, working: 2, queued: 0, offline: 0, waiting: 0, done: 0, notStarted: 0 },
     unlinked: [],
+    updates: [],
     tasks: [
       {
         id: "t_price",
@@ -270,6 +272,7 @@ test("panelModel deduplicates waiting desks against waiting tasks by explicit de
     tasksV2: true,
     summary: { needs: 0, working: 0, queued: 0, offline: 0, waiting: 2, done: 0, notStarted: 0 },
     unlinked: [],
+    updates: [],
     tasks: [
       {
         id: "t_video",

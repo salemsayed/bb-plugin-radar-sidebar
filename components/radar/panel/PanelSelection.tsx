@@ -1,10 +1,12 @@
 import { createContext, useContext, useState, type Dispatch, type ReactNode } from "react";
 import type { PanelAnchor } from "./BotWorkPanel";
+import type { Group } from "./status";
 
 export interface PanelSelection {
   key: string;
   anchor: PanelAnchor;
   focusNeeds: boolean;
+  focusGroup?: Group | null;
   fromItem: string | null;
   keyboard: boolean;
   opener: HTMLElement | null;

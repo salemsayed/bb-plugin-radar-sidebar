@@ -7,11 +7,14 @@ import { useVisibleSurface } from "@/lib/useVisibleSurface";
 import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
 import { showMessage } from "@/lib/messageLink";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
-import { isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink } from "@/lib/botTasks";
+import { isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink, type TaskUpdate } from "@/lib/botTasks";
 import { refreshBotTasks, useBotTasks } from "./useBotTasks";
 import { StaleLine } from "./StaleLine";
 import { asOf } from "./BotsView";
 import { applyNotNow, useNotNow } from "@/lib/notNow";
+import { applyUpdatesSeen, markAllUpdatesSeen, markUpdateSeen, useUpdatesSeen } from "@/lib/updatesSeen";
+import { UPDATE_KIND } from "./panel/status";
+import { updateTarget } from "./panel/UpdatesSection";
 import { useBotWorkers } from "./useDispatchWorkers";
 import { ago } from "./elapsed";
 import { workerNames } from "./workText";
@@ -45,7 +48,8 @@ export function BotPanelTab({ threadId }: { threadId: string }) {
   const later = useNotNow();
   const now = useNow();
   const [retrying, setRetrying] = useState(false);
-  const data = raw ? applyNotNow(raw, later) : raw;
+  const seen = useUpdatesSeen(status === "ready" ? raw : null);
+  const data = raw ? applyUpdatesSeen(applyNotNow(raw, later), seen) : raw;
   const bot = data?.bots.find(b => b.coordinatorThreadId === threadId);
   if (key && !data) return <p className="bot-panel-empty">{status === "loading" ? "Loading bot work…" : "Bot work is unavailable."}</p>;
   if (!bot) return <p className="bot-panel-empty">This chat is not a bot's.</p>;
@@ -162,6 +166,12 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
     return text && text.toLowerCase() !== stageTitle(task.title).toLowerCase() ? text : "";
   };
   const hue = botStyle(bot.key, bot.name).hue;
+  const updates = [...bot.updates].sort((a, b) => b.updatedAt - a.updatedAt);
+  const jumpTo = (update: TaskUpdate) => (id: string, messageSeq?: number) => {
+    void markUpdateSeen(bot.key, update);
+    (updateTarget(update) === "desk" ? openDeskOrThread : go)(id, messageSeq);
+  };
+  const updateMeta = (update: TaskUpdate) => [UPDATE_KIND[update.kind].words, update.summary, update.moveCount > 1 ? `${update.moveCount} moves` : "", ago(update.updatedAt, now)].filter(Boolean).join(" \u00b7 ");
   const askItems = new Map(needItems(one).map(item => [item.id, item]));
   const answer = (item: NeedItem, label: string) => {
     armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
@@ -192,6 +202,16 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
         <div role="list">
           {asks.map(t => <Row key={t.id} ask title={oneForm(taskAsk(t), stageTitle(t.title), t.needs?.options?.length ?? 0)} meta={t.needs?.askedAt !== undefined ? `${stageTitle(t.title)} \u00b7 asked ${ago(t.needs.askedAt, now)}` : stageTitle(t.title)} impact={t.needs?.consequence ?? ""} messageSeq={t.needs?.messageSeq} target={t.needs?.threadId ?? t.conversationThreadId ?? null} here={here} onOpen={go} after={answersFor(t)} />)}
           {deskAsks.map(d => <Row key={`desk:${d.id}`} ask title={deskNeedLine(d)} meta={`${d.label} \u00b7 ${ago(d.updatedAt, now)}`} target={d.threadId ?? null} here={here} onOpen={openDeskOrThread} />)}
+        </div>
+      </section> : null}
+      {updates.length ? <section aria-label="Unseen updates">
+        <header className="bot-updates-head">
+          <h3>Unseen updates</h3>
+          <button type="button" className="bot-updates-all" aria-label={`Mark all ${updates.length} updates seen`} onClick={() => { void markAllUpdatesSeen(bot.key, updates); }}>Mark all seen</button>
+        </header>
+        <div role="list">
+          {updates.map(u => <Row key={u.key} title={u.title || UPDATE_KIND[u.kind].words} meta={updateMeta(u)} target={u.threadId} messageSeq={u.messageSeq} here={here} onOpen={jumpTo(u)}
+            after={<div className="bot-update-acts"><button type="button" className="bot-item-continue" aria-label={`Mark ${u.title || UPDATE_KIND[u.kind].words} seen`} onClick={() => { void markUpdateSeen(bot.key, u); }}>Seen</button></div>} />)}
         </div>
       </section> : null}
       <section aria-label="Now">

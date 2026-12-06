@@ -1,13 +1,16 @@
 import { useMemo } from "react";
 import { isClosed, type BotTasksBot, type BotTasksData } from "@/lib/botTasks";
 import { applyNotNow, useNotNow } from "@/lib/notNow";
+import { applyUpdatesSeen, useUpdatesSeen } from "@/lib/updatesSeen";
 import { refreshBotTasks, useSidebarPanelDetails } from "../useBotTasks";
 import { originalLookup } from "../useRequestOriginals";
 
 export function usePanelWork(summary: BotTasksBot, fleet: BotTasksData, sidebarReady: boolean) {
   const scoped = useSidebarPanelDetails(!!summary.sidebarThreadIds, summary.key);
   const later = useNotNow();
-  const full = scoped.status === "ready" && !scoped.cached && scoped.data ? applyNotNow(scoped.data, later) : null;
+  const fresh = scoped.status === "ready" && !scoped.cached ? scoped.data : null;
+  const seen = useUpdatesSeen(fresh);
+  const full = fresh ? applyUpdatesSeen(applyNotNow(fresh, later), seen) : null;
   const detail = full?.bots.find(bot => bot.key === summary.key && bot.coordinatorThreadId === summary.coordinatorThreadId);
   const useDetail = !!detail && !!full && (!sidebarReady || full.revision !== undefined && full.revision === fleet.revision || full.observedAt >= fleet.observedAt);
   const bot = useMemo(() => {
