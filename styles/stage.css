@@ -681,3 +681,8 @@ button.bot-item:hover { background: color-mix(in oklab, var(--foreground) 5%, tr
 .radar-stale-line-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .radar-stale-line-retry { flex: none; height: 24px; padding: 0 10px; border: 0; border-radius: 12px; background: color-mix(in oklab, var(--foreground) 9%, transparent); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .radar-stale-line-retry:disabled { cursor: default; opacity: .6; }
+@media (pointer: coarse) {
+  .radar-stale-line { min-height: 44px; box-sizing: border-box; padding-block: 0; padding-inline-end: 0; }
+  .radar-stale-line-retry { position: relative; isolation: isolate; height: 44px; min-width: 44px; padding-block: 0; padding-inline: 10px 16px; background: transparent; }
+  .radar-stale-line-retry::after { content: ""; position: absolute; inset-block: 10px; inset-inline: 0 6px; z-index: -1; border-radius: 12px; background: color-mix(in oklab, var(--foreground) 9%, transparent); }
+}
