@@ -5,12 +5,15 @@ import { messageRows, rowSeq } from "./messageRows";
 const FLAG_KEY = "radar-scroll-debug";
 const BUFFER_MAX = 4000;
 const BATCH_MAX = 400;
+const FLUSH_MS = 1000;
+const RETRY_MIN_MS = 1000;
+const RETRY_MAX_MS = 60000;
 
 type DebugWindow = Window & { __radarScrollDebug?: boolean };
 const buffer: TraceEvent[] = [];
 const page = `${Math.round(performance.timeOrigin)}-${Math.random().toString(36).slice(2, 8)}`;
-let installed = false, retired = false;
-const hooked = new WeakSet<Element>();
+let installed = false, retired = false, session = 0;
+let hooked = new WeakSet<Element>();
 const unhooks: (() => void)[] = [];
 const removers: (() => void)[] = [];
 
@@ -45,7 +48,7 @@ function opacityOf(el: Element | null) {
   return Math.round(value * 100) / 100;
 }
 
-function sample() {
+function sample(id: number) {
   let scroller: HTMLElement | null = null, threadId: string | null = null, last = "", path = "";
   const step = () => {
     if (location.pathname !== path) { path = location.pathname; emitTrace("route", null, { path }); scroller = null; last = ""; }
@@ -73,7 +76,7 @@ function sample() {
     }
   };
   const loop = () => {
-    if (!traceOn() || retired) return;
+    if (id !== session || !traceOn() || retired) return;
     try { step(); } catch (error) { emitTrace("sample-error", null, String(error).slice(0, 200)); }
     requestAnimationFrame(loop);
   };
@@ -85,10 +88,8 @@ function listen(target: EventTarget, type: string, listener: (event: Event) => v
   removers.push(() => target.removeEventListener(type, listener, options));
 }
 
-function install() {
-  if (installed || retired) return;
+function installListeners() {
   installed = true;
-  (window as DebugWindow).__radarScrollDebug = true;
   listen(window, "radar-scroll-trace", event => {
     buffer.push((event as CustomEvent<TraceEvent>).detail);
     if (buffer.length > BUFFER_MAX) buffer.splice(0, buffer.length - BUFFER_MAX);
@@ -96,16 +97,34 @@ function install() {
   for (const type of ["visibilitychange", "pagehide", "pageshow", "freeze", "resume"]) listen(document, type, () => emitTrace(type, null, { state: document.visibilityState }), { capture: true });
   for (const type of ["touchstart", "touchend", "touchcancel", "pointercancel"]) listen(document, type, event => emitTrace(`in:${type}`, null, (event as TouchEvent).touches ? { touches: (event as TouchEvent).touches.length } : null), { capture: true, passive: true });
   emitTrace("page", null, { agent: navigator.userAgent, width: innerWidth, height: innerHeight, dpr: devicePixelRatio, path: location.pathname });
-  sample();
+}
+
+function resume() {
+  if (retired || traceOn()) return;
+  (window as DebugWindow).__radarScrollDebug = true;
+  if (!installed) installListeners();
+  sample(++session);
+}
+
+function pause() {
+  (window as DebugWindow).__radarScrollDebug = false;
+  session++;
+}
+
+function teardown() {
+  pause();
+  installed = false;
+  for (const remove of removers.splice(0)) remove();
+  for (const unhook of unhooks.splice(0)) unhook();
+  hooked = new WeakSet();
+  buffer.length = 0;
 }
 
 export function startScrollTrace() {
-  try { if (localStorage.getItem(FLAG_KEY) === "1") install(); } catch {}
+  try { if (localStorage.getItem(FLAG_KEY) === "1") resume(); } catch {}
   return () => {
     retired = true;
-    for (const remove of removers.splice(0)) remove();
-    for (const unhook of unhooks.splice(0)) unhook();
-    buffer.length = 0;
+    teardown();
   };
 }
 
@@ -114,13 +133,17 @@ type TraceRpc = {
   call(method: "scroll_trace", input: { deviceId: string; page: string; agent?: string; events: TraceEvent[] }): Promise<{ on: boolean }>;
 };
 export function flushScrollTrace(rpc: TraceRpc, deviceId: string) {
-  let stopped = false, sending = false, sentAgent = false;
+  let stopped = false, sending = false, sentAgent = false, delay = RETRY_MIN_MS;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  const stopFlushing = () => {
+    if (timer !== null) clearInterval(timer);
+    timer = null;
+  };
   const turnOff = () => {
     try { localStorage.removeItem(FLAG_KEY); } catch {}
-    (window as DebugWindow).__radarScrollDebug = false;
-    buffer.length = 0;
-    if (timer !== null) { clearInterval(timer); timer = null; }
+    stopFlushing();
+    teardown();
   };
   const send = async () => {
     sending = true;
@@ -135,15 +158,34 @@ export function flushScrollTrace(rpc: TraceRpc, deviceId: string) {
       sending = false;
     }
   };
-  void rpc.call("scroll_debug", {}).then(result => {
-    if (stopped) return;
-    if (!result.on) { turnOff(); return; }
+  const turnOn = () => {
     try { localStorage.setItem(FLAG_KEY, "1"); } catch {}
-    install();
+    resume();
+    if (timer !== null) return;
     timer = setInterval(() => {
       if (stopped || retired || sending || !buffer.length) return;
       void send();
-    }, 1000);
-  }, () => {});
-  return () => { stopped = true; if (timer !== null) clearInterval(timer); };
+    }, FLUSH_MS);
+  };
+  const check = () => {
+    retry = null;
+    rpc.call("scroll_debug", {}).then(result => {
+      if (stopped) return;
+      delay = RETRY_MIN_MS;
+      if (result.on) turnOn();
+      else turnOff();
+    }, () => {
+      if (stopped) return;
+      pause();
+      retry = setTimeout(check, delay);
+      delay = Math.min(delay * 2, RETRY_MAX_MS);
+    });
+  };
+  check();
+  return () => {
+    stopped = true;
+    stopFlushing();
+    if (retry !== null) clearTimeout(retry);
+    retry = null;
+  };
 }

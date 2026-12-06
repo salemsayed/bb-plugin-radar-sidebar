@@ -1,15 +1,16 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { scrollTraceStore, TRACE_KEEP_MS, TRACE_KEEP_ROWS } from "../lib/scrollServer";
+import { scrollTraceStore, traceExpiry, TRACE_KEEP_MS, TRACE_KEEP_ROWS } from "../lib/scrollServer";
 import { RETIRED_TABLES, tidyStorage } from "../lib/storageTidy";
 
 type Db = Parameters<typeof scrollTraceStore>[0];
 const HOUR = 3600000;
 const count = (db: Database.Database) => (db.prepare("SELECT COUNT(*) AS n FROM radar_scroll_traces").get() as { n: number }).n;
+const switches = (db: Database.Database) => (db.prepare("SELECT COUNT(*) AS n FROM radar_scroll_debug").get() as { n: number }).n;
 const tables = (db: Database.Database) => (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map(row => row.name);
 
 test("traces are refused and nothing is stored until tracing is turned on", () => {
@@ -49,6 +50,73 @@ test("turning tracing off, or letting it expire, deletes stored traces and the s
   assert.equal(count(db), 0);
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM radar_scroll_debug").get() as { n: number }).n, 0);
   assert.equal(store.on(), false);
+});
+
+test("a status check after expiry clears the switch and deletes the expired traces", () => {
+  const db = new Database(":memory:");
+  let now = 1_000 * HOUR;
+  const store = scrollTraceStore(db as unknown as Db, () => now);
+  store.start(1);
+  store.record("d", "p", null, []);
+  now += 2 * HOUR;
+  assert.equal(store.on(), false);
+  assert.equal(count(db), 0);
+  assert.equal(switches(db), 0);
+  store.start(1);
+  store.record("d", "p", null, []);
+  now += 2 * HOUR;
+  assert.equal(store.until(), 0);
+  assert.equal(count(db), 0);
+  assert.equal(switches(db), 0);
+});
+
+test("turning tracing back on after expiry starts empty instead of keeping the old session", () => {
+  const db = new Database(":memory:");
+  let now = 1_000 * HOUR;
+  const store = scrollTraceStore(db as unknown as Db, () => now);
+  store.start(1);
+  for (let i = 0; i < 3; i++) store.record("d", "p", null, [{ i }]);
+  now += 2 * HOUR;
+  store.start(1);
+  assert.equal(count(db), 0);
+  store.record("d", "p", null, [{ i: "new" }]);
+  assert.equal(count(db), 1);
+  store.start(2);
+  assert.equal(count(db), 1);
+});
+
+test("the expiry timer deletes traces when the switch runs out with no further uploads", () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 * HOUR });
+  try {
+    const db = new Database(":memory:");
+    const store = scrollTraceStore(db as unknown as Db);
+    const expiry = traceExpiry(store);
+    store.start(1);
+    expiry.arm();
+    store.record("d", "p", null, []);
+    mock.timers.tick(HOUR - 1);
+    assert.equal(count(db), 1);
+    mock.timers.tick(2);
+    assert.equal(count(db), 0);
+    assert.equal(switches(db), 0);
+    store.start(1);
+    expiry.arm();
+    store.record("d", "p", null, []);
+    store.start(3);
+    expiry.arm();
+    mock.timers.tick(HOUR + 1);
+    assert.equal(count(db), 1);
+    mock.timers.tick(2 * HOUR);
+    assert.equal(count(db), 0);
+    store.start(1);
+    expiry.arm();
+    expiry.cancel();
+    store.record("d", "p", null, []);
+    mock.timers.tick(2 * HOUR);
+    assert.equal(count(db), 1);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test("startup tidy purges expired traces, drops retired tables and shrinks the file", () => {
