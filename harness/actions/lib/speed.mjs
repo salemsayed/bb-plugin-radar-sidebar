@@ -87,9 +87,11 @@ async function measure(driver, bot, taskId, chipSeq, mode, index) {
   await page.waitForFunction(text => Array.from(document.querySelectorAll("body *")).some(node =>
     node.childElementCount === 0 && node.textContent.trim() === text && !node.closest("[contenteditable], textarea, script, style") && node.getBoundingClientRect().height > 0
   ), marker, { timeout: 15000 });
-  const receipt = Math.round(performance.now() - start);
+  const fallbackReceipt = Math.round(performance.now() - start);
   await page.waitForFunction(() => window.sendSample?.visibleAt, null, { timeout: 10000 });
   const sendSample = await page.evaluate(() => window.sendSample);
+  const receipt = sendSample.downAt && sendSample.visibleAt ? sendSample.visibleAt - sendSample.downAt : fallbackReceipt;
+  const preTapMs = sendSample.downAt && sendSample.armedAt ? sendSample.downAt - sendSample.armedAt : null;
   if (mode === "busy") {
     const queued = await iso.until("durable queue receipt", () => {
       const rows = iso.query("SELECT created_at FROM queued_thread_messages WHERE thread_id=? AND instr(content,?)>0", bot.coordinator, marker);
@@ -127,7 +129,7 @@ async function measure(driver, bot, taskId, chipSeq, mode, index) {
   await driver.reload();
   await iso.idle(bot.coordinator);
   assert.equal(delivered().length, 1);
-  return { view: driver.view, mode, index, typing, receipt, result, sendTapMs, sendSample };
+  return { view: driver.view, mode, index, typing, receipt, result, preTapMs, sendTapMs, sendSample };
 }
 
 async function measureSavedReply(driver, bot, text) {
@@ -159,10 +161,10 @@ async function measureSavedReply(driver, bot, text) {
   return Math.round(await result.jsonValue());
 }
 
-function summarize(rows) {
+function summarize(rows, metrics = METRICS) {
   const stats = {};
-  for (const view of VIEWS) for (const metric of METRICS) {
-    const sorted = rows.filter(row => row.view === view).map(row => row[metric]).sort((a, b) => a - b);
+  for (const view of VIEWS) for (const metric of metrics) {
+    const sorted = rows.filter(row => row.view === view).map(row => row[metric]).filter(ms => ms != null).sort((a, b) => a - b);
     stats[view + "-" + metric] = { median: sorted[Math.floor(sorted.length / 2)], p90: sorted[Math.ceil(sorted.length * 0.9) - 1] };
   }
   return stats;
@@ -206,6 +208,7 @@ async function measureSpeed({ iso, setup, out, log }) {
   }
   const stats = summarize(rows);
   log("Browser interaction timings in milliseconds " + JSON.stringify(stats));
+  log("Pre-tap harness wait before Send in milliseconds, not gated " + JSON.stringify(summarize(rows, ["preTapMs"])));
   const messages = iso.messages(bot.coordinator);
   const reply = messages.filter(message => message.from === "bot").at(-1);
   assert.match(reply?.text ?? "", /^Response to: Speed receipt/);
