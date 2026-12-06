@@ -1,16 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { useBbNavigate, useSdk, type PluginSidebarThread, type PluginThreadActionEntry, type PluginThreadActionTarget } from "@get-bb/plugin-sdk/app";
+import { useBbNavigate, useSdk, type PluginThreadActionEntry } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-
-export function threadActionTarget(thread: PluginSidebarThread): PluginThreadActionTarget {
-  return {
-    id: thread.id, projectId: thread.projectId, parentThreadId: thread.parentThreadId,
-    archivedAt: thread.archivedAt, pinnedAt: thread.pinnedAt, sectionId: thread.sectionId,
-    isUnread: thread.isUnread, isHidden: thread.isHidden, status: thread.status,
-    ...{ parentNotifications: "parentNotifications" in thread ? thread.parentNotifications : "auto" as const },
-    environment: thread.environment?.id ? { id: thread.environment.id, path: thread.environment.path } : null,
-  };
-}
 
 export function runThreadAction(entries: readonly PluginThreadActionEntry[], key: string) {
   const entry = entries.find(entry => entry.key === key);

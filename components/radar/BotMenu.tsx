@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { menuPlacement, type MenuPlacement } from "./menuPlacement";
-import { experimental_Icon as HostIcon, experimental_useThreadActions as useThreadActions, type PluginThreadActionEntry, type PluginThreadActionTarget } from "@get-bb/plugin-sdk/app";
+import { experimental_Icon as HostIcon, experimental_useThreadActions as useThreadActions, type PluginThreadActionEntry } from "@get-bb/plugin-sdk/app";
 import { Icon } from "@/components/ui/icon";
 
 const HIDDEN = new Set(["bb--core/pin", "bb--core/rename", "bb--core/regenerateTitle", "bb--core/archive", "bb--core/delete", "bb--core/parentNotifications"]);
@@ -10,7 +10,7 @@ export function botMenuEntries(entries: readonly PluginThreadActionEntry[]): Plu
 }
 
 export function BotMenu({ thread, botName, sheet = false, onShowThreads, onClose }: {
-  thread: PluginThreadActionTarget;
+  thread: { id: string };
   botName: string;
   sheet?: boolean;
   onShowThreads: () => void;
@@ -33,7 +33,7 @@ export function BotMenu({ thread, botName, sheet = false, onShowThreads, onClose
 }
 
 function BotMenuList({ thread, botName, sheet, listId, root, trigger, close, dismiss, showThreads }: {
-  thread: PluginThreadActionTarget; botName: string; sheet: boolean; listId: string;
+  thread: { id: string }; botName: string; sheet: boolean; listId: string;
   root: RefObject<HTMLDivElement | null>; trigger: RefObject<HTMLButtonElement | null>;
   close: () => void; dismiss: () => void; showThreads: () => void;
 }) {

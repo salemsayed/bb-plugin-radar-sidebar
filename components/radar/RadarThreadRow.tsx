@@ -26,7 +26,7 @@ import {
   type PluginThreadActionsInlineItem,
 } from "@get-bb/plugin-sdk/app";
 import { createPortal } from "react-dom";
-import { runThreadAction, threadActionTarget, type RadarThreadActions } from "./threadActions";
+import { runThreadAction, type RadarThreadActions } from "./threadActions";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -244,9 +244,8 @@ function RadarThreadRowImpl({
   const { splitProps, layout: splitLayout } =
     experimental_useSidebarThreadSplit(thread.id);
 
-  const actionTarget = threadActionTarget(thread);
   const requestRename = () => onStartRename(thread);
-  const registeredActions = experimental_useThreadActions(actionTarget, {
+  const registeredActions = experimental_useThreadActions(thread, {
     requestRename,
     keys: viewport.renderContents
       ? undefined
@@ -785,7 +784,7 @@ function RadarThreadRowImpl({
 
   return (
     <ThreadActionsContextMenu
-      thread={actionTarget}
+      thread={thread}
       inline={inlineActions}
       requestRename={requestRename}
       disabled={!isVisible || selectionActive}
@@ -973,7 +972,7 @@ function RadarThreadRowImpl({
         <span className="radar-row-actions">
           {moreEnabled ? (
             <ThreadActionsMenu
-              thread={actionTarget}
+              thread={thread}
               inline={inlineActions}
               requestRename={requestRename}
               side="right"

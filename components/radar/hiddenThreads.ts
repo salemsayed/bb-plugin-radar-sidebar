@@ -72,6 +72,7 @@ export function toSidebarThread(raw: ListedThread, feed: readonly PluginSidebarT
     updatedAt: raw.updatedAt,
     lastReadAt: raw.lastReadAt,
     latestAttentionAt: raw.updatedAt,
+    experimental_statusChangedAt: raw.statusChangedAt,
   };
 }
 

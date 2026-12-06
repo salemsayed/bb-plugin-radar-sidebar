@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import "../theme/bb.css";
 import "../../app.css";
 import "./harness.css";
-import { BotDeskMenuProvider } from "@/components/radar/BotDeskMenu";
 import { BotPanelTab } from "@/components/radar/BotPanelTab";
 import { BotsView } from "@/components/radar/BotsView";
 import { botTasksSchema } from "@/lib/botTasks";
@@ -84,10 +83,8 @@ function Stage({ scenario, view, tab, panel }: { scenario: Scenario; view: View;
   }, [scenario, panel]);
   const act = (text: string) => window.dispatchEvent(new CustomEvent("harness:action", { detail: text }));
   const board = <div className="radar-list-shell" data-radar-mode="bots"><div className={`radar-list radar-bots-list${view === "phone" ? " radar-list-compact" : ""}`}><div className="radar-list-body">
-    <BotDeskMenuProvider>
-      <BotsView state={state} activeThreadId={null} isCompactViewport={view === "phone"} now={NOW}
-        onOpen={(threadId, seq) => act(`open ${threadId}${seq === undefined ? "" : ` at message ${seq}`}`)} onShowThreads={() => act("show all threads")} />
-    </BotDeskMenuProvider>
+    <BotsView state={state} activeThreadId={null} isCompactViewport={view === "phone"} now={NOW}
+      onOpen={(threadId, seq) => act(`open ${threadId}${seq === undefined ? "" : ` at message ${seq}`}`)} onShowThreads={() => act("show all threads")} />
   </div></div></div>;
   if (tab) return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     {view === "desktop" ? <aside className="harness-sidebar">{board}</aside> : null}

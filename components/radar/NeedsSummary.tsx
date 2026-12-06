@@ -2,7 +2,6 @@ import { SelectedPanel } from "./panel/PanelSelection";
 import { answerRow } from "./answerRow";
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { experimental_ThreadActionsMenu as ThreadActionsMenu, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { threadActionTarget } from "./threadActions";
 import { needsYou, orderedBots, sortDesks, type BotTasksData } from "@/lib/botTasks";
 import { Icon } from "@/components/ui/icon";
 import { askOptions, deskNeedLine, since, stageTitle, taskAsk } from "./stage";
@@ -702,7 +701,7 @@ function NeedRow({ item, bot, now, current, offline, outcome, lined = false, lin
         onNotNow(keyboard);
       }}><span className="radar-not-now-pill">Later</span></button>
     : keepPark ? <span className="stage-needs-later radar-not-now" data-spent="" aria-hidden="true"><span className="radar-not-now-pill">Later</span></span> : null;
-  const threadMenu = item.kind === "thread" && item.thread ? <ThreadActionsMenu thread={threadActionTarget(item.thread)} side="bottom" align="end" sideOffset={4}
+  const threadMenu = item.kind === "thread" && item.thread ? <ThreadActionsMenu thread={item.thread} side="bottom" align="end" sideOffset={4}
       trigger={props => <button {...props} type="button" className="stage-needs-menu" tabIndex={inside ? 0 : -1} aria-label={menuLabel} title="Actions"
         onClick={event => { props.onClick?.(event); event.stopPropagation(); }}>
         <Icon name="MoreHorizontal" aria-hidden="true" />

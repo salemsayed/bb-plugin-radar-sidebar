@@ -65,7 +65,7 @@ import { RadarBulkBar } from "./RadarBulkBar";
 import { problem } from "./listFeedback";
 import { BotsView } from "./BotsView";
 import { setCrewMotionEnabled } from "./crew/motion";
-import { BotDeskMenu, BotDeskMenuProvider } from "./BotDeskMenu";
+import { BotDeskMenu } from "./BotDeskMenu";
 import { useBotSidebar } from "./useBotTasks";
 import { needRows } from "@/lib/botTasks";
 import { CLOCK_STEP_MS, clockNow } from "./stage";
@@ -139,7 +139,7 @@ function RadarSwitchedList(props: PluginThreadListProps) {
 
 function BotsPane(props: Omit<ComponentProps<typeof BotsView>, "deskMenu">) {
   // Each desk wears bb's thread menu for its bot's coordinator: long-press, right-click or its "⋯".
-  return <BotDeskMenuProvider><BotsView {...props} deskMenu={BotDeskMenu} /></BotDeskMenuProvider>;
+  return <BotsView {...props} deskMenu={BotDeskMenu} />;
 }
 
 /**

@@ -4,7 +4,6 @@ import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
 import { automationsHref } from "../automationsLink";
-import { useCoordinatorTarget } from "../BotDeskMenu";
 import { BotMenu } from "../BotMenu";
 import { BotTaskFace } from "../BotsView";
 import { botStyle } from "../bots";
@@ -62,7 +61,6 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
   const { bot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(summary, fleet, sidebarReady);
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const target = useCoordinatorTarget(bot.coordinatorThreadId);
   const drag = useRef<number | null>(null);
   const openingUntil = useRef(isCompactViewport ? performance.now() + SETTLE_MS : 0);
   const parkUntil = useRef(0);
@@ -158,7 +156,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
       <nav className="dispatch-panel-actions" aria-label={`${bot.name} actions`}>
         {activeThreadId === bot.coordinatorThreadId ? null : <button className="dispatch-chat-pill" onClick={() => onNavigate(bot.coordinatorThreadId)}><Icon name="MessageSquare" aria-hidden="true" />Chat</button>}
         <a className="dispatch-automations" href={automationsHref(bot.key)} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClose(); }}><Icon name="Clock" aria-hidden="true" />Automations</a>
-        <BotMenu thread={target} botName={bot.name} sheet={isCompactViewport} onShowThreads={() => { window.dispatchEvent(new Event("radar:show-all-threads")); onShowThreads?.(); }} onClose={onClose} />
+        <BotMenu thread={{ id: bot.coordinatorThreadId }} botName={bot.name} sheet={isCompactViewport} onShowThreads={() => { window.dispatchEvent(new Event("radar:show-all-threads")); onShowThreads?.(); }} onClose={onClose} />
       </nav>
       <PanelActionsReady.Provider value={actionsReady}><div className="dispatch-panel-body" ref={body}>
         <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} />

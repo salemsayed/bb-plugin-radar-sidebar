@@ -6,7 +6,6 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { Icon } from "@/components/ui/icon";
 import { readStored, writeStored } from "./useListSettings";
-import { threadActionTarget } from "./threadActions";
 import { effectiveIndicator, isRunningThread, shortAgo } from "./time";
 import { useThreadClaims } from "./useThreadClaims";
 import { useRoving } from "./useRoving";
@@ -84,7 +83,7 @@ export function ThreadsSection({ activeThreadId, now, onOpen, onShowAll }: { act
               const project = claims.projectName.get(thread.projectId);
               const age = shortAgo(thread.latestAttentionAt, now);
               return (
-                <ThreadActionsContextMenu key={thread.id} thread={threadActionTarget(thread)}>
+                <ThreadActionsContextMenu key={thread.id} thread={thread}>
                   <div className="radar-thread-item" data-current={thread.id === activeThreadId || undefined} data-menu={menuFor === thread.id || undefined}>
                     <button type="button" className="radar-thread-row" data-rove={thread.id} data-thread-id={thread.id} data-mark={mark} data-depth={depth || undefined}
                       aria-current={thread.id === activeThreadId ? "page" : undefined}
@@ -102,7 +101,7 @@ export function ThreadsSection({ activeThreadId, now, onOpen, onShowAll }: { act
                           </span></small>
                       </span>
                     </button>
-                    <ThreadActionsMenu thread={threadActionTarget(thread)} side="bottom" align="end" sideOffset={4}
+                    <ThreadActionsMenu thread={thread} side="bottom" align="end" sideOffset={4}
                       onOpenChange={value => setMenuFor(value ? thread.id : null)}
                       trigger={props => <button {...props} type="button" className="radar-thread-more" tabIndex={-1} aria-label={`Actions for ${thread.displayTitle}`} title="Actions"
                         onClick={event => { props.onClick?.(event); event.stopPropagation(); }}>
