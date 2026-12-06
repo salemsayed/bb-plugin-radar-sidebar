@@ -527,7 +527,7 @@ export const CASES = [
     },
   },
   {
-    scenario: "desks", id: "groups", action: "Look at desks in every status", expect: "the desk with an open question in Needs you; draft desks (a staged card) in Active desks, not Needs you; working, waiting on a person with its wake, a wake that came due while bb was off is delivered, deferred queued, info and done in Done",
+    scenario: "desks", id: "groups", action: "Look at desks in every status", expect: "the desk with an open question in Needs you; draft desks (a staged card) in Open desks, not Needs you; working, waiting on a person with its wake, a wake that came due while bb was off is delivered, deferred queued, info and done in Done",
     async run({ bot, world, driver }) {
       const wakes = () => driver.iso.messages(world.lateDesk.threadId).filter(m => m.from !== "bot" && /wake|Mona|photos/i.test(m.text));
       const woken = await poll(() => { const found = wakes(); return found.length ? found : null; }, 150_000, 3_000) ?? [];
@@ -542,7 +542,7 @@ export const CASES = [
       return [check("core: the staged desks are 🟢 and the asking desk 🟠", status(world.draftDesk) === "draft" && status(world.sendDesk) === "draft" && status(world.blockedDesk) === "blocked", [world.draftDesk, world.sendDesk, world.blockedDesk].map(status)),
         ...want.map(([desk, group]) => check(`${desk.threadId} in ${group}`, at(desk.threadId)?.group === group, at(desk.threadId) ? `${at(desk.threadId).group}: ${at(desk.threadId).text}` : `missing (core status ${status(desk)})`)),
         check("desk whose wake came due while bb was off got its wake when bb started", woken.length > 0, woken.map(m => `#${m.seq} ${short(m.text)}`)),
-        check("deferred desk queued in Active desks", deferredItem?.group === "desks" && /Queued/.test(deferredItem.text), deferredItem ?? `core: ${deferred?.status ?? "no deferred desk"}`)];
+        check("deferred desk queued in Open desks", deferredItem?.group === "desks" && /Queued/.test(deferredItem.text), deferredItem ?? `core: ${deferred?.status ?? "no deferred desk"}`)];
     },
   },
   {
@@ -554,7 +554,7 @@ export const CASES = [
     },
   },
   {
-    scenario: "desks", id: "desk-draft", action: "Tap a draft desk's row in Active desks", expect: "opens that desk in Desks with its staged reply and Approve & send on screen",
+    scenario: "desks", id: "desk-draft", action: "Tap a draft desk's row in Open desks", expect: "opens that desk in Desks with its staged reply and Approve & send on screen",
     async run({ iso, bot, world, driver }) {
       await driver.openPanel(bot);
       await press(driver, driver.item(deskKey(iso, bot, world.sendDesk.threadId)).locator(".panel-row-main"));
@@ -1228,7 +1228,7 @@ export const CASES = [
     },
   },
   {
-    scenario: "ended", id: "desk-cleared", action: "The desk \"Samir Adel · Quote for 10 drums\" withdraws its open question", expect: "its question ends and it leaves Needs you for Active desks",
+    scenario: "ended", id: "desk-cleared", action: "The desk \"Samir Adel · Quote for 10 drums\" withdraws its open question", expect: "its question ends and it leaves Needs you for Open desks",
     async run({ iso, bot, world, driver }) {
       const key = deskKey(iso, bot, world.desk.threadId);
       await driver.openPanel(bot);

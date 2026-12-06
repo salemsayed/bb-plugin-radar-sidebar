@@ -50,6 +50,15 @@ function closedWhileRunning<T extends { displayState: DisplayState; line: string
   return { ...task, displayState: closed === "Stopped" ? "stopped" : "done", completedAt: at };
 }
 
+export const DESK_TONES = ["warn", "ask", "info", "neutral", "good", "error"] as const;
+export type DeskTone = (typeof DESK_TONES)[number];
+
+export const deskPresentationSchema = z.object({
+  heading: z.string(), channel: z.string(), person: z.string(), subject: z.string(), status: z.string(),
+  tone: z.enum(DESK_TONES).catch("neutral"), later: z.boolean().catch(false),
+});
+export type DeskPresentation = z.infer<typeof deskPresentationSchema>;
+
 export const deskSchema = z.object({
   id: z.string(), desk: z.enum(["chat", "bricks", "whatsapp", "campaign", "redemption", "feedback", "support"]).catch("chat"),
   label: z.string(), key: z.string(), threadId: z.string().nullable(), title: z.string(),
@@ -61,6 +70,8 @@ export const deskSchema = z.object({
   wake: z.object({ at: z.number().nullable(), state: z.string() }).optional(),
   question: z.object({ id: z.string(), state: z.enum(["open", "later"]), laterAt: z.number().optional(),
     draft: z.string().optional(), options: z.array(z.string()).optional(), messageSeq: z.number().optional() }).optional(),
+  pendingCount: z.number().optional(),
+  presentation: deskPresentationSchema.optional().catch(undefined),
 });
 export type BotDesk = z.infer<typeof deskSchema>;
 
