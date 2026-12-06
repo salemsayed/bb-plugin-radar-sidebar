@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/icon";
 import { armAskStrip } from "@/lib/askStrip";
 import { botTasksSchema, type BotTasksBot } from "@/lib/botTasks";
 import { requestFill } from "@/lib/composerFill";
+import { answerWorker, isWorkerAsk } from "@/lib/workerAnswer";
 import { draftIsCurrent } from "@/lib/deskDraft";
 import { bringBack, notNow } from "@/lib/notNow";
 import { AnswerLabel, AskImpact, answerName } from "../AnswerLabel";
@@ -105,6 +106,11 @@ export function TaskAskCard({ item, bot, context, current, from = false, onNavig
         setAnswerState("changed");
         return;
       }
+      if (isWorkerAsk(task) && shown.questionId) {
+        await answerWorker(sdk, shown.questionId, label);
+        setAnswerState("ready");
+        return;
+      }
       const place = arm();
       requestFill(place.threadId, label, labels, true);
       onNavigate(place.threadId, place.messageSeq);
@@ -144,7 +150,7 @@ export function TaskAskCard({ item, bot, context, current, from = false, onNavig
       <div className="radar-answers" role="group" aria-label={`Answers to ${title}`} data-count={labels.length} ref={answerRow}>
         {labels.map(label => {
           const best = !!recommended && plainNote(recommended) === label;
-          return <button key={label} type="button" className="dispatch-option radar-answer" aria-label={`Send ${answerName(label, best)} to ${bot.name}: opens the chat and sends it`} title="Opens the chat and sends this reply" disabled={answerState === "checking"} onClick={() => { void answer(label); }}><AnswerLabel label={label} all={labels} recommended={best} /></button>;
+          return <button key={label} type="button" className="dispatch-option radar-answer" aria-label={isWorkerAsk(task) ? `Send ${answerName(label, best)} to the ${bot.name} worker that asked` : `Send ${answerName(label, best)} to ${bot.name}: opens the chat and sends it`} title={isWorkerAsk(task) ? "Sends this answer to the worker that asked" : "Opens the chat and sends this reply"} disabled={answerState === "checking"} onClick={() => { void answer(label); }}><AnswerLabel label={label} all={labels} recommended={best} /></button>;
         })}
       </div>
     </div> : null}

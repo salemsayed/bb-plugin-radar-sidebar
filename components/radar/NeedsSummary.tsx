@@ -7,6 +7,7 @@ import { needsYou, orderedBots, sortDesks, type BotTasksData } from "@/lib/botTa
 import { Icon } from "@/components/ui/icon";
 import { askOptions, deskNeedLine, since, stageTitle, taskAsk } from "./stage";
 import { questionInPanel } from "./questions";
+import { isWorkerAsk } from "@/lib/workerAnswer";
 import { BotTaskFace, useDeskPress } from "./BotsView";
 import { clauseCut, cutAtWord } from "./workText";
 import { FitLines, fitWords } from "./FitLines";
@@ -83,6 +84,7 @@ export interface NeedItem {
   notNowKey?: string;
   title?: string;
   inPanel?: boolean;
+  worker?: boolean;
   options?: string[];
   askedAt?: number;
   consequence?: string;
@@ -115,7 +117,7 @@ export function needItems(data: BotTasksData): NeedItem[] {
       const what = recommended ? withoutMarks(question) : question;
       items.push({ id: `ask:${task.id}`, botKey: bot.key, botName: bot.name, what: what || "Has a question for you", kind: "ask", title, ...(options.length ? { options } : {}),
         ...(task.needs?.consequence ? { consequence: task.needs.consequence } : {}), ...(recommended && options.includes(recommended) ? { recommended } : {}),
-        ...askTime(task), ...place, ...(task.needs?.questionId ? { notNowKey: task.needs.questionId } : {}), ...(questionInPanel(task) ? { inPanel: true } : {}) });
+        ...askTime(task), ...place, ...(task.needs?.questionId ? { notNowKey: task.needs.questionId } : {}), ...(questionInPanel(task) ? { inPanel: true } : {}), ...(isWorkerAsk(task) ? { worker: true } : {}) });
     }
     for (const desk of sortDesks(bot.desks.filter(needsYou))) {
       items.push({ id: `desk:${desk.id}`, botKey: bot.key, botName: bot.name, what: deskNeedLine(desk), kind: "desk", at: desk.updatedAt, title: deskNeedLine(desk).replace(/\s+·.*$/, ""),
@@ -736,7 +738,7 @@ function NeedRow({ item, bot, now, current, offline, outcome, lined = false, lin
     {answers.length && !sentAs || spent.length || note ? <div className="stage-needs-foot" onClick={event => { if (!(event.target instanceof Element && event.target.closest("button"))) itemRef.current?.click(); }}>
       {answers.length && !sentAs ? <div className="stage-needs-answers radar-answers" role="group" aria-label={`Answers to: ${what}`} data-count={answers.length} ref={answerRow}>
         {answers.map(label => <button key={label} type="button" className="stage-needs-answer radar-answer" disabled={sending} aria-disabled={offline || undefined}
-          aria-label={offline ? `${answerName(label, isRecommended(item, label))} can't be sent while the bots can't be reached` : `Send ${answerName(label, isRecommended(item, label))} to ${item.botName}: opens the chat and sends it`}
+          aria-label={offline ? `${answerName(label, isRecommended(item, label))} can't be sent while the bots can't be reached` : item.worker ? `Send ${answerName(label, isRecommended(item, label))} to the ${item.botName} worker that asked` : `Send ${answerName(label, isRecommended(item, label))} to ${item.botName}: opens the chat and sends it`}
           title={offline ? "Can't send while the bots can't be reached" : "Opens the chat and sends this reply"}
           onPointerDown={event => event.stopPropagation()}
           onClick={event => { event.stopPropagation(); if (!offline) onAnswer!(label); }}><AnswerLabel label={label} all={answers} recommended={isRecommended(item, label)} /></button>)}

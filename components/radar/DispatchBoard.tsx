@@ -5,7 +5,7 @@ import { useThreadClaims } from "./useThreadClaims";
 import { ThreadsSection, threadsSummary } from "./ThreadsSection";
 import { useVisibleSurface } from "@/lib/useVisibleSurface";
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
-import { experimental_useSidebarThreads, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { experimental_useSidebarThreads, useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { flushSync } from "react-dom";
 import { needsYou, orderedBots, shortModel, type BotTasksData, type BotTasksBot } from "@/lib/botTasks";
 import { asOf, useDeskPress, type DeskMenu } from "./BotsView";
@@ -21,7 +21,8 @@ import { StageFace } from "./StageFace";
 import { useRailHomeCurrent } from "./useRailHomeCurrent";
 import { needsCount, rowLook, type RowLook } from "./stage";
 import { fitWords } from "./FitLines";
-import { requestFill } from "@/lib/composerFill";
+import { noteOutcome, requestFill } from "@/lib/composerFill";
+import { answerWorker } from "@/lib/workerAnswer";
 import { armAskStrip, clearAskStrip, currentAskStrip } from "@/lib/askStrip";
 import { refreshBotSidebar, type BotTasksState } from "./useBotTasks";
 import { applyNotNow, notNow, useNotNow } from "@/lib/notNow";
@@ -235,6 +236,7 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
   if (held.current === undefined) held.current = state.cached ? raw : null;
   if (fresh) held.current = null;
   const later = useNotNow();
+  const sdk = useSdk();
   const data = applyNotNow(held.current ?? raw, later);
   const { threads } = experimental_useSidebarThreads();
   const byId = useMemo(() => new Map(threads.map(thread => [thread.id, thread])), [threads]);
@@ -338,7 +340,14 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setKeysIn(false); }}>
     <div className="stage-needs-slot" ref={slot}><div ref={slotInner}>
       <NeedsSummary data={data} extra={threadNeeds} hold={pointerIn || keysIn || touchIn} watching={watching} seen={visible} now={now} activeThreadId={activeThreadId} onOpen={(id, seq, item) => { if (item?.kind === "desk") { openDeskOrThread(id, seq); return; } if (item?.kind === "ask" && !item.state) armItem(item); open(id, seq); }}
-        onAnswer={(item, label) => { armItem(item); requestFill(item.threadId, label, boxAnswers(item), true, item.id); open(item.threadId, item.messageSeq); }}
+        onAnswer={(item, label) => {
+          if (item.worker && item.notNowKey) {
+            noteOutcome(item.id, label, "sending");
+            answerWorker(sdk, item.notNowKey, label).then(() => noteOutcome(item.id, label, "sent"), () => noteOutcome(item.id, label, "failed"));
+            return;
+          }
+          armItem(item); requestFill(item.threadId, label, boxAnswers(item), true, item.id); open(item.threadId, item.messageSeq);
+        }}
         checking={!fresh && !unreachable} cold={!held.current}
         stale={unreachable ? staleNote : null}
         toast={later.toast}

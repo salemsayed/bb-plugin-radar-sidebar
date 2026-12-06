@@ -3,6 +3,7 @@ import type { QuestionView } from "./tasks-v2-types";
 
 export const QUESTION_TAG = "radar:question";
 export const IN_PANEL_TAG = "radar:question-in-panel";
+export const WORKER_ASK_TAG = "radar:worker-ask";
 
 export const questionSchema = z.object({
   id: z.string(), bot: z.string().nullable(), source: z.string(), state: z.enum(["open", "later"]), threadId: z.string(), askedAt: z.number(), question: z.string(),
@@ -40,6 +41,6 @@ export function questionRow(q: Question, observedAt: number) {
       ...(q.messageSeq !== undefined ? { messageSeq: q.messageSeq } : {}), ...(options.length ? { options } : {}),
       ...(q.recommend && options.includes(q.recommend) ? { recommended: q.recommend } : {}) },
     ...(q.state === "later" ? { later: { reason: "not-now" as const, at: q.laterAt ?? q.askedAt, questionId: q.id } } : {}),
-    tags: q.messageSeq === undefined ? [QUESTION_TAG, IN_PANEL_TAG] : [QUESTION_TAG], origin: "verified" as const, observedAt,
+    tags: q.source === "worker" ? [QUESTION_TAG, WORKER_ASK_TAG] : q.messageSeq === undefined ? [QUESTION_TAG, IN_PANEL_TAG] : [QUESTION_TAG], origin: "verified" as const, observedAt,
   };
 }

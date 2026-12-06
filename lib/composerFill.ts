@@ -30,6 +30,11 @@ export function clearFill(request: FillRequest): void {
   changed();
 }
 
+export function noteOutcome(key: string, text: string, result: FillOutcome["result"]): void {
+  outcomes = new Map(outcomes).set(key, { key, text, result, at: Date.now() });
+  changed();
+}
+
 export function reportFill(request: FillRequest, result: FillOutcome["result"]): void {
   if (!request.key) return;
   outcomes = new Map(outcomes).set(request.key, { key: request.key, text: request.text, result, at: Date.now() });
