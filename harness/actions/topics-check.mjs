@@ -178,6 +178,21 @@ async function scenariosOneToSix() {
   const mainTurnsAfterAuto = iso.messages(erbareeq.coordinator).filter(m => m.from !== "bot").length;
   check("3. Automations", "Repair handoff opens repair topic with 0 main-chat turns", repairTopics.length === 1 && mainTurnsAfterAuto === mainTurnsBeforeAuto, `repairTopics=${repairTopics.length}, mainDelta=${mainTurnsAfterAuto - mainTurnsBeforeAuto}`);
 
+  const beforeDigest = iso.lastSeq(erbareeq.coordinator, "client/turn/requested");
+  iso.rpc("saelmbot-automations", "harness_automation_notice", {
+    bot: "erbareeq",
+    projectId: erbareeq.project,
+    automationId: "auto_discord_digest",
+    automationName: "Discord digest",
+    key: "digest-1",
+    text: "Discord digest: DroidDeck 0.8.0 shipped; one MT7925 Wi-Fi stall reported on 4.6.",
+    result: { version: 1, kind: "finding", summary: "Discord digest: DroidDeck 0.8.0 shipped; one MT7925 Wi-Fi stall reported on 4.6.", action: null, attention: "important" },
+  });
+  const digestSeq = await iso.until("the digest reaching the bot chat", () => iso.query("SELECT sequence FROM events WHERE thread_id=? AND sequence>? AND type='client/turn/requested' AND data LIKE '%DroidDeck 0.8.0%' LIMIT 1", erbareeq.coordinator, beforeDigest)[0]?.sequence, 45_000).catch(() => 0);
+  const digestTopics = topicsOf("erbareeq").filter(t => t.automationId === "auto_discord_digest");
+  check("3. Automations", "An important report that only informs, like a digest, reaches the bot chat and opens no topic", !!digestSeq && digestTopics.length === 0, `inChat=${digestSeq ? "yes" : "no"}, topics=${digestTopics.length}`);
+  await iso.idle(erbareeq.coordinator, 30_000).catch(() => null);
+
   const mainTurnsBeforeDesk = iso.messages(erbareeq.coordinator).filter(m => m.from !== "bot").length;
   const desk = await erbareeq.desk({ desk: "bricks", key: "ticket-901", title: "Return 5461 repair", prompt: "Customer asks whether return 5461 goes to repair" });
   erbareeq.deskAsk(desk.threadId, { question: "Send return 5461 to repair?", choices: ["Yes, repair", "Keep in stock"], recommend: "Yes, repair" });
@@ -270,8 +285,9 @@ async function scenariosOneToSix() {
   const stSnap = iso.rpc("orchestrator-mode", "bot_panel_snapshot", { bot: "store" }).bots.find(b => b.key === "store");
   check("6. Cross-bot & isolation", "Cross-bot message reaches new coordinator and non-topic Store Bot stays isolated", !stSnap.topicsEnabled && (stSnap.topics?.length ?? 0) === 0, `storeTopicsEnabled=${stSnap.topicsEnabled}`);
 
-  const mainTurnsTotal = iso.messages(oldCoordinator).filter(m => m.from !== "bot").length;
-  check("1. Setup & quick chat", "Pre-rollover main chat stayed clean (only quick chat + rollover handoff)", mainTurnsTotal <= mainTurnsBeforeTopics + 2, `before=${mainTurnsBeforeTopics}, total=${mainTurnsTotal}`);
+  const preRolloverTurns = iso.messages(oldCoordinator).filter(m => m.from !== "bot");
+  const unexpectedTurns = preRolloverTurns.slice(mainTurnsBeforeTopics).filter(m => !(m.seq === digestSeq || m.text.includes("topic finished") || m.text.includes("Writing a handover note")));
+  check("1. Setup & quick chat", "Pre-rollover main chat stayed clean (only quick chat, finished-topic reports, the digest and the rollover handoff)", unexpectedTurns.length === 0, `before=${mainTurnsBeforeTopics}, added=${preRolloverTurns.length - mainTurnsBeforeTopics}, unexpected=${unexpectedTurns.map(m => m.seq).join(",") || "none"}`);
 }
 
 async function realCoordinatorDelegates() {
