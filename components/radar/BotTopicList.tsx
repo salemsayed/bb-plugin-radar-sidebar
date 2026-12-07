@@ -1,9 +1,9 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Icon } from "@/components/ui/icon";
-import { archivedTopics, canArchive, openTopics, topicLabel, topicLine, topicTone, type BotTopicView } from "@/lib/botTopics";
+import { archivedTopics, canArchive, openTopics, pastTopics, topicLabel, topicLine, topicTone, type BotTopicView } from "@/lib/botTopics";
 import { ago, elapsed } from "./elapsed";
 import { botStyle } from "./bots";
-import type { TopicActionState, TopicActions } from "./topicActions";
+import { recentlyReopened, type TopicActionState, type TopicActions } from "./topicActions";
 
 export interface TopicRowProps {
   topic: BotTopicView;
@@ -79,7 +79,7 @@ export function ArchivedRow({ topic, now, current, local, onOpen, onReopen }: Ar
 
 type History = { status: "loading" } | { status: "error" } | { status: "ready"; topics: BotTopicView[] };
 
-export function useTopicHistory(open: boolean, botKey: string, actions: Pick<TopicActions, "history" | "revision">): [History, () => void] {
+export function useTopicHistory(open: boolean, botKey: string, archivedCount: number, actions: Pick<TopicActions, "history" | "revision">): [History, () => void] {
   const [state, setState] = useState<History>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -91,7 +91,7 @@ export function useTopicHistory(open: boolean, botKey: string, actions: Pick<Top
       () => { if (live) setState({ status: "error" }); },
     );
     return () => { live = false; };
-  }, [open, botKey, actions.revision, attempt]);
+  }, [open, botKey, archivedCount, actions.revision, attempt]);
   return [state, () => setAttempt(value => value + 1)];
 }
 
@@ -107,17 +107,14 @@ export interface BotTopicListProps {
 
 export function BotTopicList({ bot, topics, id, activeThreadId, now, actions, onOpenTopic }: BotTopicListProps) {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [history, retry] = useTopicHistory(historyOpen, bot.key, actions);
-  const shown = openTopics(topics);
   const archived = bot.archivedTopicsCount ?? 0;
+  const [history, retry] = useTopicHistory(historyOpen, bot.key, archived, actions);
+  const shown = openTopics(topics);
   const historyId = id ? `${id}-history` : undefined;
   const reopen = (topic: BotTopicView) => { void actions.reopen(topic.threadId); };
   const archive = (topic: BotTopicView) => { void actions.archive(topic.threadId); };
-  const reopened = (topic: BotTopicView) => {
-    const local = actions.status(topic.threadId);
-    return local?.action === "reopen" && local.status === "done";
-  };
-  const past = history.status === "ready" ? history.topics.filter(topic => !reopened(topic)) : [];
+  const reopened = (topic: BotTopicView) => recentlyReopened(actions.status(topic.threadId), now);
+  const past = history.status === "ready" ? pastTopics(history.topics, topics, reopened) : [];
   if (!shown.length && !archived) return null;
   return <div className="bot-topics" id={id} role="group" aria-label={`${bot.name} topics`} style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties}>
     {shown.length ? <div className="bot-topics-list" role="list">

@@ -208,6 +208,21 @@ async function scenariosOneToSix() {
     await driver.shot("04-after-reopen");
     check("2. Direct topic lifecycle", "Radar Archive -> History -> Reopen round-trip works live with 0 page errors", driver.errors.length === 0, `pageErrors=${driver.errors.length}`);
 
+    const archivedRow = driver.page.locator(`.bot-topics-archive [data-rove="archived:${taskTopic.threadId}"]`);
+    const openRow = driver.page.locator(`.bot-topics-list [data-rove="topic:${taskTopic.threadId}"]`);
+    iso.json(["saelmbot", "topics", "done", taskTopic.threadId, "--summary", "Deployed the return 5454 fix again"]);
+    iso.json(["saelmbot", "topics", "archive", taskTopic.threadId]);
+    const listedArchived = await archivedRow.waitFor({ state: "attached", timeout: 90_000 }).then(() => true, () => false);
+    const beforeWrite = iso.lastSeq(taskTopic.threadId, "client/turn/requested");
+    iso.run(["thread", "tell", taskTopic.threadId, "--mode", "auto", "The link opens something else"]);
+    await iso.until("Salem's message reopens the archived topic", () => ["active", "waiting"].includes(iso.rpc("orchestrator-mode", "topic_list", { bot: "erbareeq" }).topics.find(t => t.threadId === taskTopic.threadId)?.state), 15_000);
+    const reopenedOnce = await openRow.waitFor({ state: "attached", timeout: 15_000 }).then(() => true, () => false)
+      && await archivedRow.waitFor({ state: "detached", timeout: 15_000 }).then(() => true, () => false);
+    await driver.shot("04b-reopened-by-message");
+    check("2. Direct topic lifecycle", "With History open, a topic archived elsewhere joins History, and Salem writing in it moves it back to the open list only", listedArchived && reopenedOnce && iso.requested(taskTopic.threadId, beforeWrite, "The link opens something else"),
+      `listedArchived=${listedArchived}, reopenedOnce=${reopenedOnce}, open=${await openRow.count()}, history=${await archivedRow.count()}`);
+    await iso.idle(taskTopic.threadId, 30_000);
+
     const deskRowBtn = driver.page.locator(`.bot-topic[data-kind="desk"] button.bot-topic-open`).first();
     await driver.press(deskRowBtn);
     await sleep(1200);

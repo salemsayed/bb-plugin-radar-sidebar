@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { botTasksSchema, type BotTaskRow, type BotTasksBot } from "../lib/botTasks";
-import { archiveTopic, canArchive, hasTopics, listBotTopics, openTopic, openTopics, reopenTopic, sortTopics, topicLabel, topicListSchema, topicSchema, withoutListedDesks, workerTopics, type BotTopicView } from "../lib/botTopics";
+import { archiveTopic, canArchive, hasTopics, listBotTopics, openTopic, openTopics, pastTopics, reopenTopic, sortTopics, topicLabel, topicListSchema, topicSchema, withoutListedDesks, workerTopics, type BotTopicView } from "../lib/botTopics";
 import { needsCount, stageLook } from "../components/radar/stage";
 import { ArchivedRow, BotTopicList, TopicRow } from "../components/radar/BotTopicList";
-import { createTopicActionStore, hideSettled, TOPIC_SETTLE_MS, type TopicActions } from "../components/radar/topicActions";
+import { createTopicActionStore, hideSettled, recentlyReopened, TOPIC_SETTLE_MS, type TopicActions } from "../components/radar/topicActions";
 import { toggledTopics, topicsExpanded } from "../components/radar/topicsCollapsed";
 import { ownerOf, topicOwner } from "../components/radar/threadOwner";
 
@@ -250,6 +250,24 @@ test("BotTopicList renders sorted rows, RTL-safe titles and a History footer", (
   assert.match(html, /<bdi dir="auto">تحديث الضمان<\/bdi>/);
   assert.match(html, /data-rove="topic:thr_done" aria-current="page"/);
   assert.match(html, /class="bot-topics-history"[^>]*aria-expanded="false"[^>]*>.*History \(2\)/);
+});
+
+test("History leaves out a topic the live list shows open again, however it was reopened", () => {
+  const history = [topic({ threadId: "thr_reopened", state: "archived", archivedAt: NOW - 60_000 }), topic({ threadId: "thr_local", state: "archived", archivedAt: NOW - 90_000 }),
+    topic({ threadId: "thr_old", state: "archived", archivedAt: NOW - 120_000 })];
+  const live = [topic({ threadId: "thr_reopened", state: "active" }), topic({ threadId: "thr_other", state: "waiting" })];
+  assert.deepEqual(pastTopics(history, live).map(t => t.threadId), ["thr_local", "thr_old"]);
+  assert.deepEqual(pastTopics(history, live, t => t.threadId === "thr_local").map(t => t.threadId), ["thr_old"]);
+  assert.deepEqual(pastTopics(history, [topic({ threadId: "thr_old", state: "archived" })]).map(t => t.threadId), ["thr_reopened", "thr_local", "thr_old"]);
+});
+
+test("A Reopen pressed in Radar hides the History row only until the list catches up", () => {
+  const reopen = { action: "reopen" as const, status: "done" as const, at: NOW };
+  assert.equal(recentlyReopened(reopen, NOW + TOPIC_SETTLE_MS - 1), true);
+  assert.equal(recentlyReopened(reopen, NOW + TOPIC_SETTLE_MS), false, "archived again later, it shows in History");
+  assert.equal(recentlyReopened({ ...reopen, status: "pending" }, NOW), false);
+  assert.equal(recentlyReopened({ ...reopen, action: "archive" }, NOW), false);
+  assert.equal(recentlyReopened(null, NOW), false);
 });
 
 test("BotTopicList renders nothing without open or archived topics, and only History when nothing is open", () => {

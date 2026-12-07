@@ -57,6 +57,11 @@ export function archivedTopics(topics: readonly BotTopicView[]): BotTopicView[] 
     .sort((a, b) => (b.archivedAt ?? b.updatedAt) - (a.archivedAt ?? a.updatedAt));
 }
 
+export function pastTopics(history: readonly BotTopicView[], live: readonly BotTopicView[], reopened: (topic: BotTopicView) => boolean = () => false): BotTopicView[] {
+  const open = new Set(openTopics(live).map(topic => topic.threadId));
+  return history.filter(topic => !open.has(topic.threadId) && !reopened(topic));
+}
+
 export function workerTopics(topics: readonly BotTopicView[] | undefined): BotTopicView[] {
   return openTopics((topics ?? []).filter(topic => topic.kind !== "desk"));
 }

@@ -57,6 +57,10 @@ export function hideSettled(topics: readonly BotTopicView[], byThread: ReadonlyM
   });
 }
 
+export function recentlyReopened(local: TopicActionState | null | undefined, now: number): boolean {
+  return local?.action === "reopen" && local.status === "done" && now - local.at < TOPIC_SETTLE_MS;
+}
+
 const store = createTopicActionStore({ refresh: () => { void refreshBotSidebar(); needsChanged(); } });
 
 export interface TopicActions {
