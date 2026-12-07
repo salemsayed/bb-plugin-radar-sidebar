@@ -13,7 +13,7 @@ import { asOf } from "./taskLines";
 import { botStyle } from "./bots";
 import { keepHyphens, sentenceEnd } from "./displayText";
 import { Icon } from "@/components/ui/icon";
-import { useBotWorkers, type WorkerSnapshot } from "./useDispatchWorkers";
+import { useBotWorkers } from "./useDispatchWorkers";
 import { NeedsSummary, askPlace, boxAnswers, botMenuLabel, needItems, notNowLabel, outsideItems, type NeedItem } from "./NeedsSummary";
 import { useGrowSlot, useTouchHold, useWatching } from "./useGrowSlot";
 import { CollapsedBots } from "./CollapsedBots";
@@ -30,6 +30,11 @@ import { refreshBotSidebar, type BotTasksState } from "./useBotTasks";
 import { applyNotNow, notNow, useNotNow } from "@/lib/notNow";
 import { applyUpdatesSeen, useUpdatesSeen } from "@/lib/updatesSeen";
 import { NotNowToastView } from "./NotNowToast";
+import { botOfThread, ownerOf } from "./threadOwner";
+import { BotTopicList } from "./BotTopicList";
+import { useTopicActions } from "./topicActions";
+import { useTopicsCollapsed } from "./topicsCollapsed";
+import { hasTopics, openTopic, openTopics, type BotTopicView } from "@/lib/botTopics";
 
 const BotWorkPanel = experimental_lazy(() =>
   import("./panel/BotWorkPanel").then((module) => ({ default: module.BotWorkPanel })),
@@ -54,11 +59,13 @@ function panelAnchor(row: HTMLElement): PanelAnchor {
   return { x: side + 8, y: box.top, rowCenter: box.top + box.height / 2 };
 }
 
+interface StageTopics { count: number; asks: boolean; expanded: boolean; controls: string; onToggle: () => void }
+
 const OPENING_TIMEOUT_MS = 8000;
 const STALE_AFTER_MS = 8000;
 
-function StageRow({ bot, look, current, here, marked, opening, unread, needs, updates, onChat, onShowWork, onShowUpdates }: {
-  bot: BotTasksBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number; updates: number;
+function StageRow({ bot, look, current, here, marked, opening, unread, needs, updates, topics, onChat, onShowWork, onShowUpdates }: {
+  bot: BotTasksBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number; updates: number; topics?: StageTopics;
   onChat: () => void; onShowWork: (anchor: PanelAnchor) => void; onShowUpdates: (anchor: PanelAnchor) => void;
 }) {
   const panelOpen = useContext(SelectedPanel)?.key === bot.key;
@@ -68,11 +75,13 @@ function StageRow({ bot, look, current, here, marked, opening, unread, needs, up
   const full = look.ask ?? [look.whole ?? look.line, look.extra].filter(Boolean).join(" · ");
   const when = look.time === "<1m" ? "last reply under a minute ago" : look.time ? `last reply ${look.time} ago` : "";
   const updatesText = updates ? updatesLabel(updates) : "";
-  const spoken = [needsLabel, updatesText, unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
+  const topicsText = topics?.count ? `${topics.count} open ${topics.count === 1 ? "topic" : "topics"}` : "";
+  const spoken = [needsLabel, updatesText, topicsText, unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
   const row = (element: Element) => element.closest<HTMLElement>(".stage-row") ?? (element as HTMLElement);
   const [hover, setHover] = useState(false);
   return <div className="stage-row" data-bot={bot.key} data-tone={look.tone} data-kind={look.kind} data-current={current || undefined} data-here={here && !current || undefined}
       data-opening={opening || undefined} data-unread={unread || undefined} data-needs={needs || undefined} data-updates={updates || undefined} data-hover={hover || undefined} data-panel={panelOpen || undefined}
+      data-topics={topics ? topics.expanded ? "open" : "closed" : undefined}
       style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties} {...press}
       onPointerEnter={event => { if (event.pointerType === "mouse") setHover(true); }}
       onPointerLeave={() => setHover(false)}
@@ -117,6 +126,14 @@ function StageRow({ bot, look, current, here, marked, opening, unread, needs, up
       {updates ? <button type="button" className="stage-updates" tabIndex={-1} aria-haspopup="dialog" aria-label={`${name}: ${updatesText} you have not seen. Show them`} title="Show unseen updates"
         onPointerDown={event => event.stopPropagation()}
         onClick={event => { event.stopPropagation(); onShowUpdates(panelAnchor(row(event.currentTarget))); }}>{updatesText}</button> : null}
+      {topics ? <button type="button" className="stage-topics" tabIndex={-1} aria-expanded={topics.expanded} aria-controls={topics.expanded ? topics.controls : undefined}
+        data-asks={topics.asks || undefined}
+        aria-label={`${name}: ${topicsText || "no open topics"}. ${topics.expanded ? "Hide" : "Show"} topics`} title={topics.expanded ? "Hide topics" : "Show topics"}
+        onPointerDown={event => event.stopPropagation()}
+        onClick={event => { event.stopPropagation(); topics.onToggle(); }}>
+        {topics.count ? <span className="stage-topics-count">{topics.count}</span> : null}
+        <Icon name={topics.expanded ? "ChevronDown" : "ChevronRight"} aria-hidden="true" />
+      </button> : null}
     </div>;
 }
 
@@ -195,32 +212,6 @@ const FitLine = memo(function FitLine({ look }: { look: RowLook }) {
   && (previous.alts === next.alts || previous.alts?.length === next.alts?.length
     && previous.alts?.every((line, index) => line === next.alts?.[index]) === true));
 
-function botOfThread(threadId: string, data: BotTasksData, threads: ReadonlyMap<string, PluginSidebarThread>): string | undefined {
-  const byCoordinator = new Map(data.bots.map(b => [b.coordinatorThreadId, b.name]));
-  let id: string | null | undefined = threadId;
-  for (let hop = 0; id && hop < 4; hop++) {
-    const name = byCoordinator.get(id);
-    if (name) return name;
-    const thread = threads.get(id);
-    id = thread?.lifecycleOwnerThreadId ?? thread?.parentThreadId;
-  }
-  return undefined;
-}
-
-function ownerOf(threadId: string, data: BotTasksData, snapshot: WorkerSnapshot, threads: ReadonlyMap<string, PluginSidebarThread>): string | null {
-  const direct = (id: string) => data.bots.find(b => b.coordinatorThreadId === id || b.sidebarThreadIds?.includes(id) || b.desks.some(desk => desk.threadId === id)
-    || b.tasks.some(task => task.conversationThreadId === id || task.needs?.threadId === id || (snapshot.byTask[task.id] ?? []).some(a => a.threadId === id))
-    || (snapshot.byBot[b.key] ?? []).some(a => a.threadId === id))?.key;
-  let id: string | null | undefined = threadId;
-  for (let hop = 0; id && hop < 4; hop++) {
-    const key = direct(id);
-    if (key) return key;
-    const thread = threads.get(id);
-    id = thread?.lifecycleOwnerThreadId ?? thread?.parentThreadId;
-  }
-  return null;
-}
-
 export function DispatchBoard(props: ComponentProps<typeof Board>) {
   return <PanelSelectionProvider><Board {...props} /></PanelSelectionProvider>;
 }
@@ -243,6 +234,8 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
   const visible = useVisibleSurface(root);
   const snapshot = useBotWorkers(data, visible);
   const select = useSelectPanel();
+  const topicActions = useTopicActions();
+  const topicsFold = useTopicsCollapsed();
   const [opening, setOpening] = useState<string | null>(null);
   const [pointerIn, setPointerIn] = useState(false);
   const touchIn = useTouchHold(root);
@@ -317,7 +310,18 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
   const retry = () => { setRetrying(true); void refreshBotSidebar().finally(() => setRetrying(false)); };
   const staleNote = { asOf: asOf(data.observedAt, now), retrying, onRetry: retry };
   const armItem = (item: NeedItem) => armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
-  const roving = useRoving(list, { item: ".stage-chat", row: ".stage-row", side: ".stage-more", preferred: hereKey });
+  const topicRows = new Map(data.bots.filter(hasTopics).map(b => {
+    const shown = openTopics(topicActions.visible(b.topics));
+    const archived = b.archivedTopicsCount ?? 0;
+    const expanded = topicsFold.expanded(b.key, shown.length > 0);
+    return [b.key, { shown, expanded, stage: shown.length || archived ? {
+      count: shown.length, asks: shown.some(t => t.state === "needs_you"), expanded, controls: `radar-topics-${b.key}`,
+      onToggle: () => topicsFold.toggle(b.key, shown.length > 0),
+    } satisfies StageTopics : undefined }];
+  }));
+  const activeTopic = !!activeThreadId && [...topicRows.values()].some(row => row.expanded && row.shown.some(t => t.threadId === activeThreadId));
+  const onOpenTopic = (topic: BotTopicView) => openTopic(topic, { thread: id => open(id), desk: id => openDeskOrThread(id) });
+  const roving = useRoving(list, { item: ".stage-chat, .bot-topic-open, .bot-topics-history", row: ".stage-row, .bot-topic, .bot-topics-history", side: ".stage-more, .stage-topics, .bot-topic-archive, .bot-topic-reopen", preferred: activeTopic ? `topic:${activeThreadId}` : hereKey });
   const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
   const loose = threadsSummary(claims.ready ? claims.loose : []);
   const collapsedThreads = { text: loose.text, tone: loose.needs ? "needs" as const : loose.failed ? "failed" as const : loose.loud ? "unread" as const : null, count: claims.ready ? claims.loose.length : null };
@@ -363,11 +367,16 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
       if (event.key === "ArrowUp" && above && event.target === first) { event.preventDefault(); above.focus(); return; }
       roving.onKeyDown(event);
     }}>
-    {rows.map(({ bot: b, unread, look, current, here, needs, updates }) =>
-      <div role="listitem" key={b.key}><StageRow bot={b} look={look} current={current} here={here} marked={!needMarked} opening={opening === b.coordinatorThreadId} unread={unread} needs={needs} updates={updates}
+    {rows.map(({ bot: b, unread, look, current, here, needs, updates }) => {
+      const topics = topicRows.get(b.key);
+      return <div role="listitem" key={b.key}><StageRow bot={b} look={look} current={current} here={here} marked={!needMarked && !activeTopic} opening={opening === b.coordinatorThreadId} unread={unread} needs={needs} updates={updates}
+        topics={topics?.stage}
         onChat={() => open(b.coordinatorThreadId)}
         onShowWork={showPanel(b.key, needs > 0)}
-        onShowUpdates={showPanel(b.key, false, null, "updates")} /></div>)}
+        onShowUpdates={showPanel(b.key, false, null, "updates")} />
+        {topics?.stage && topics.expanded ? <BotTopicList bot={b} topics={topics.shown} id={topics.stage.controls} activeThreadId={activeThreadId} now={now} actions={topicActions} onOpenTopic={onOpenTopic} /> : null}
+      </div>;
+    })}
     </div>
     {data.notFiled.length ? <button className="dispatch-unfiled" onClick={onShowThreads}>{data.notFiled.length} not filed · All threads</button> : null}
     <ThreadsSection activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} />

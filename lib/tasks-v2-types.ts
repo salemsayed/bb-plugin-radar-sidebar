@@ -26,6 +26,26 @@ export interface BotTasks {
   tasksV2: boolean; summary: { needs: number; working: number; queued: number; offline: number; waiting: number; done: number; notStarted: number };
   tasks: TaskRow[]; unlinked: { threadId: string; title: string }[];
   updates?: TaskUpdate[];
+  topicsEnabled?: boolean; topics?: BotTopicView[]; archivedTopicsCount?: number;
+}
+export type BotTopicKind = "task" | "desk" | "alert" | "repair";
+export type BotTopicState = "active" | "needs_you" | "waiting" | "done" | "archived";
+export interface BotTopicView {
+  threadId: string;
+  botKey: string;
+  kind: BotTopicKind;
+  title: string;
+  state: BotTopicState;
+  statusLine: string;
+  waitReason?: string | null;
+  wakeAt?: number | null;
+  originThreadId?: string | null;
+  originSeq?: number | null;
+  deskId?: string | null;
+  automationId?: string | null;
+  createdAt: number;
+  updatedAt: number;
+  archivedAt?: number | null;
 }
 export type QuestionSource = "form" | "thread" | "ask" | "card" | "decision" | "need" | "desk";
 export interface QuestionView { id: string; bot: string | null; source: QuestionSource; state: "open" | "later"; threadId: string; askedAt: number; question: string; taskId?: string; deskId?: string; needId?: string; interactionId?: string; messageSeq?: number; laterAt?: number; options?: string[]; recommend?: string }

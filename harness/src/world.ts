@@ -3,6 +3,7 @@ import type { PluginSidebarThread, PluginThreadActionEntry } from "@get-bb/plugi
 import type { botTasksSchema, taskDetailSchema } from "@/lib/botTasks";
 import type { needsItemSchema } from "@/lib/needs";
 import type { rosterSchema } from "@/components/radar/bots";
+import type { BotTopicView } from "@/lib/botTopics";
 
 export type BotTasksInput = z.input<typeof botTasksSchema>;
 export type NeedsInput = z.input<typeof needsItemSchema> & { options?: string[]; asked?: string; consequence?: string; advice?: string; askSeq?: number };
@@ -21,6 +22,7 @@ export interface World {
   taskDetails: Record<string, TaskDetailInput>;
   threadRows: ThreadRow[];
   threadActions: PluginThreadActionEntry[];
+  topicHistory: Record<string, BotTopicView[]>;
   calls: { plugin: string; method: string; input: unknown }[];
 }
 
@@ -51,6 +53,12 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
     const id = (input as { taskId: string }).taskId;
     return state.taskDetails[id] ?? { taskId: id, workers: [] };
   }
+  if (method === "topic_list") {
+    const { bot, includeArchived } = input as { bot: string; includeArchived: boolean };
+    const open = state.tasks.bots.find(row => row.key === bot)?.topics ?? [];
+    return { topics: [...open, ...(includeArchived ? state.topicHistory[bot] ?? [] : [])] };
+  }
+  if (method === "topic_archive" || method === "topic_reopen") return { threadId: (input as { threadId: string }).threadId };
   if (method === "desk_draft") return { messageSeq: 41 };
   if (method === "updates_seen") return { key: (input as { key: string }).key };
   if (method === "updates_seen_all") return { bot: (input as { bot: string }).bot, cleared: 0 };

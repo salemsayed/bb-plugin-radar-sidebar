@@ -36,10 +36,15 @@ export function useRoving(container: RefObject<HTMLElement | null>, { item, row,
     else if (event.key === "ArrowUp") to(at - 1);
     else if (event.key === "Home") to(0);
     else if (event.key === "End") to(list.length - 1);
-    else if (side && event.key === "ArrowRight" && target.matches(item)) {
-      const next = here?.querySelector<HTMLElement>(side);
-      if (next) { event.preventDefault(); next.focus(); }
-    } else if (side && event.key === "ArrowLeft" && target.matches(side)) to(at);
+    else if (side && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+      const sides = Array.from(here?.querySelectorAll<HTMLElement>(side) ?? []);
+      const sideAt = sides.indexOf(target);
+      if (event.key === "ArrowRight") {
+        const next = target.matches(item) ? sides[0] : sideAt >= 0 ? sides[sideAt + 1] : undefined;
+        if (next) { event.preventDefault(); next.focus(); }
+      } else if (sideAt > 0) { event.preventDefault(); sides[sideAt - 1]!.focus(); }
+      else if (sideAt === 0) to(at);
+    }
   };
   return { onFocus, onKeyDown };
 }

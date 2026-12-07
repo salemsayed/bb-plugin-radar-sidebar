@@ -8,7 +8,11 @@ import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNod
 import { showMessage } from "@/lib/messageLink";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink, type TaskUpdate } from "@/lib/botTasks";
-import { refreshBotTasks, useBotTasks } from "./useBotTasks";
+import { refreshBotTasks, useBotSidebar, useBotTasks } from "./useBotTasks";
+import { BotTopicList } from "./BotTopicList";
+import { useTopicActions } from "./topicActions";
+import { topicOwner } from "./threadOwner";
+import { hasTopics, openTopic, openTopics } from "@/lib/botTopics";
 import { StaleLine } from "./StaleLine";
 import { asOf } from "./taskLines";
 import { applyNotNow, useNotNow } from "@/lib/notNow";
@@ -37,14 +41,16 @@ function useNow(): number {
 }
 
 export function BotPanelTab({ threadId }: { threadId: string }) {
-  const key = useBotRoster(true).find(bot => bot.current === threadId)?.key;
+  const rosterKey = useBotRoster(true).find(bot => bot.current === threadId)?.key;
+  const sidebar = useBotSidebar(!rosterKey).data;
+  const key = rosterKey ?? (sidebar ? topicOwner(threadId, sidebar) ?? undefined : undefined);
   const { data: raw, status } = useBotTasks(!!key, key);
   const later = useNotNow();
   const now = useNow();
   const [retrying, setRetrying] = useState(false);
   const seen = useUpdatesSeen(status === "ready" ? raw : null);
   const data = raw ? applyUpdatesSeen(applyNotNow(raw, later), seen) : raw;
-  const bot = data?.bots.find(b => b.coordinatorThreadId === threadId);
+  const bot = data?.bots.find(b => b.coordinatorThreadId === threadId || b.topics?.some(topic => topic.threadId === threadId) || !rosterKey && b.key === key);
   if (key && !data) return <p className="bot-panel-empty">{status === "loading" ? "Loading bot work…" : "Bot work is unavailable."}</p>;
   if (!bot) return <p className="bot-panel-empty">This chat is not a bot's.</p>;
   const stale = status === "error" && data ? { asOf: asOf(data.observedAt, now), retrying, onRetry: () => { setRetrying(true); void refreshBotTasks(key).finally(() => setRetrying(false)); } } : null;
@@ -110,6 +116,8 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
   const navigate = useBbNavigate();
   const one = useMemo(() => ({ bots: [bot], questions: [], notFiled: [], observedAt: 0 }), [bot]);
   const root = useRef<HTMLDivElement>(null);
+  const topicActions = useTopicActions();
+  const topics = openTopics(topicActions.visible(bot.topics));
   const visible = useVisibleSurface(root);
   const snapshot = useBotWorkers(one, visible);
   const running = (snapshot.byBot[bot.key] ?? []).filter(a => a.threadId !== bot.coordinatorThreadId);
@@ -190,6 +198,11 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
           {updates.map(u => <Row key={u.key} title={updateTitle(u)} meta={updateMeta(u, now)} target={u.threadId} messageSeq={u.messageSeq} here={here} onOpen={jumpTo(u)}
             aside={<button type="button" className="bot-item-continue bot-update-seen" aria-label={`Mark ${updateTitle(u)} seen`} onClick={() => { void markUpdateSeen(bot.key, u); }}>Seen</button>} />)}
         </div>
+      </section> : null}
+      {hasTopics(bot) && (topics.length > 0 || (bot.archivedTopicsCount ?? 0) > 0) ? <section aria-label="Topics" className="bot-panel-topics">
+        <h3>Topics</h3>
+        <BotTopicList bot={bot} topics={topics} id={`bot-panel-topics-${bot.key}`} activeThreadId={here} now={now} actions={topicActions}
+          onOpenTopic={topic => openTopic(topic, { thread: id => go(id), desk: id => openDeskOrThread(id) })} />
       </section> : null}
       <section aria-label="Now">
         <h3>Now</h3>

@@ -88,7 +88,7 @@ function Stage({ scenario, view, tab, panel }: { scenario: Scenario; view: View;
   </div></div></div>;
   if (tab) return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     {view === "desktop" ? <aside className="harness-sidebar">{board}</aside> : null}
-    <section className="harness-tab"><BotPanelTab threadId={coordinator(scenario.sketch.focus)} /></section>
+    <section className="harness-tab"><BotPanelTab threadId={new URLSearchParams(location.search).get("thread") ?? coordinator(scenario.sketch.focus)} /></section>
   </div>;
   return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     {view === "desktop" ? <div className="harness-rail" aria-hidden="true" /> : null}
