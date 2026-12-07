@@ -365,6 +365,24 @@ async function silentStop() {
   }, 30_000, 1_000).catch(() => topicsOf("quietbot").find(t => t.threadId === opened.threadId));
   check(S, "A worker turn that ends with no topic_update, topic_wait or topic_done leaves the topic waiting", calls.length === 0 && row?.state === "waiting" && row.statusLine === STOPPED_LINE,
     `topicCalls=${calls.length}, state=${row?.state}, status=${row?.statusLine}`);
+
+  await iso.idle(opened.threadId, 60_000);
+  iso.json(["saelmbot", "topics", "done", opened.threadId, "--summary", "Stock feed checked: healthy"]);
+  const finish = () => iso.coreQuery("SELECT done_at AS doneAt, reported_at AS reportedAt FROM bot_topics WHERE thread_id=?", opened.threadId)[0];
+  const first = await iso.until("the first finish reported", () => { const f = finish(); return f?.doneAt && f.reportedAt === f.doneAt ? f : false; }, 60_000, 1_000).catch(() => finish());
+  const beforeReply = iso.lastSeq(opened.threadId, "client/turn/requested");
+  iso.run(["thread", "tell", opened.threadId, "--mode", "auto", "Did it include the wholesale feed?"]);
+  await iso.until("Salem's reply reaching the topic", () => iso.requested(opened.threadId, beforeReply, "wholesale feed"), 15_000);
+  await iso.idle(opened.threadId, 60_000);
+  const back = await iso.until("the topic back to done", () => {
+    const found = topicsOf("quietbot").find(t => t.threadId === opened.threadId);
+    return found?.state === "done" ? found : false;
+  }, 30_000, 1_000).catch(() => topicsOf("quietbot").find(t => t.threadId === opened.threadId));
+  const after = finish();
+  const nudges = iso.messages(opened.threadId, beforeReply).filter(m => m.from !== "bot" && m.text.includes("Status for Radar")).length;
+  check(S, "An answer to Salem's reply on a done topic that sets no status puts it back to done with its summary, asks the worker nothing and reports nothing new",
+    back?.state === "done" && back.statusLine === "Stock feed checked: healthy" && nudges === 0 && !!first?.doneAt && after?.doneAt === first.doneAt && after.reportedAt === first.doneAt,
+    `state=${back?.state}, status=${back?.statusLine}, nudges=${nudges}, doneAt=${first?.doneAt}->${after?.doneAt}, reportedAt=${after?.reportedAt}`);
 }
 
 async function rollback() {
