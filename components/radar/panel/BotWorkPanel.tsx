@@ -4,6 +4,9 @@ import { Icon } from "@/components/ui/icon";
 import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
 import { automationsHref } from "../automationsLink";
 import { BotMenu } from "../BotMenu";
+import { BotTopicList } from "../BotTopicList";
+import { useTopicActions } from "../topicActions";
+import { hasTopics, openTopic, openTopics } from "@/lib/botTopics";
 import { DeskHistory, usesDesks } from "../DeskHistory";
 import { BotTaskFace } from "../BotsView";
 import { botStyle } from "../bots";
@@ -103,9 +106,12 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
   }, [isCompactViewport]);
 
   const model = panelModel({ bot, snapshot, now, yours, canonicalLinks });
+  const topicActions = useTopicActions();
+  const openTopicRows = openTopics(bot.topics ?? []);
+  const showTopics = hasTopics(bot);
   const tally = panelTally(model);
   const context: DetailContext = { now, botName: bot.name, askerOf, originalOf };
-  const openCount = model.asks.length + model.deskAsks.length + model.updates.length + model.stuck.length + model.working.length + model.waiting.length + model.desks.length + model.later.length + model.yours.length;
+  const openCount = model.asks.length + model.deskAsks.length + model.updates.length + model.stuck.length + model.working.length + model.waiting.length + model.desks.length + model.later.length + model.yours.length + openTopicRows.length;
   const lastDone = model.doneToday[0] ?? model.doneEarlier[0];
   const park: Park = (from, act) => {
     const holder = from.closest<HTMLElement>("[data-item]");
@@ -151,7 +157,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         <button className="dispatch-close" aria-label={`Close ${bot.name}`} onClick={onClose}><Icon name="X" aria-hidden="true" /></button>
       </header>
       {tally.length ? <p className="panel-tally">{tally.map(part => <button key={part.group} type="button" className="panel-tally-part" data-group={part.group} title={`Jump to ${GROUP_TITLE[part.group]}`} onClick={() => jump(part.group)}><StatusMark mark={TALLY_MARK[part.group]} /><b>{part.count}</b> {part.label}</button>)}</p>
-        : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : "Nothing open"}</p>}
+        : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : openTopicRows.length ? `${openTopicRows.length} ${openTopicRows.length === 1 ? "open topic" : "open topics"}` : "Nothing open"}</p>}
       {stale ? <StaleLine stale={stale} className="panel-stale" /> : null}
       <nav className="dispatch-panel-actions" aria-label={`${bot.name} actions`}>
         {activeThreadId === bot.coordinatorThreadId ? null : <button className="dispatch-chat-pill" onClick={() => onNavigate(bot.coordinatorThreadId)}><Icon name="MessageSquare" aria-hidden="true" />Chat</button>}
@@ -172,6 +178,9 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         {model.desks.length ? <Section group="desks" title={GROUP_TITLE.desks} aside={model.desks.length}>{rows(model.desks)}</Section> : null}
         {model.yours.length ? <Section group="yours" title="Started by you" aside={model.yours.length}>{rows(model.yours)}</Section> : null}
         {model.later.length ? <Section group="later" title={GROUP_TITLE.later} aside={model.later.length}>{rows(model.later)}</Section> : null}
+        {showTopics ? <Section group="working" title="Topics" aside={openTopicRows.length || undefined}>
+          <BotTopicList bot={bot} topics={openTopicRows} id={`work-panel-topics-${bot.key}`} activeThreadId={activeThreadId} now={now} actions={topicActions} onOpenTopic={topic => openTopic(topic, { thread: onNavigate, desk: deskNavigate })} />
+        </Section> : null}
         {usesDesks(bot, canonicalLinks) ? <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} /> : null}
         {openCount || detailStatus ? null : <p className="panel-quiet">{quietLine}</p>}
         {detailStatus === "error" && <p role="status">Couldn’t load work details. <button type="button" onClick={retryDetail}>Try again</button></p>}

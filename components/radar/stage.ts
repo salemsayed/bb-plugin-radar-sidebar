@@ -1,4 +1,5 @@
 import { answerOptions, deskTitle, isClosed, isSameLocalDay, needsYou, sortDesks, type BotDesk, type BotTaskRow, type BotTasksBot } from "@/lib/botTasks";
+import { openTopics, topicLine } from "@/lib/botTopics";
 import { clockFormatter, clearsLine, clearsWeekdayFormatter } from "./taskLines";
 import { capitalFirst, cutAtWord, plainNote, plainWorkerTitle, readableCut, readerWords, taskHeadline, waitingOn, youWords } from "./workText";
 import type { StagePose } from "./StageFace";
@@ -382,6 +383,15 @@ export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
   const last = bot.tasks.filter(task => task.completedAt !== undefined && task.displayState === "done")
     .sort((a, b) => b.completedAt! - a.completedAt!)[0];
   if (last && isSameLocalDay(last.completedAt!, ctx.now)) return { pose: "done", ...fitted("Done: ", stageTitle(last.title)), exact: true, extra: "", tone: "good", quiet: false };
+  const topics = openTopics(bot.topics ?? []);
+  if (topics.length) {
+    const top = topics[0]!;
+    const count = plural(topics.length, "topic", "topics");
+    if (top.state === "needs_you") return { pose: "asking", ...fitted("Needs you: ", stageTitle(top.title)), exact: true, extra: count, tone: "ask", quiet: false };
+    if (top.state === "active") return { pose: "working", ...fitted("Working: ", stageTitle(top.title)), extra: count, tone: "busy", quiet: false };
+    if (top.state === "waiting") return { pose: "waiting", line: topicLine(top) || stageTitle(top.title), extra: count, tone: "quiet", quiet: true };
+    if (top.state === "done") return { pose: "done", ...fitted("Done: ", stageTitle(top.title)), exact: true, extra: count, tone: "good", quiet: false };
+  }
   return { pose: "idle", line: "Idle, nothing waiting", extra: "", tone: "quiet", quiet: true };
 }
 
@@ -416,7 +426,10 @@ export function deskNeedLine(desk: Pick<BotDesk, "status" | "label" | "title"> &
 export function needsCount(bot: BotTasksBot, tallies?: { perBotNeeds?: Record<string, number> }): number {
   const fromSnapshot = tallies?.perBotNeeds?.[bot.key];
   if (typeof fromSnapshot === "number") return fromSnapshot;
-  return bot.tasks.filter(task => task.displayState === "needs").length + bot.desks.filter(needsYou).length;
+  const deskNeeds = bot.desks.filter(needsYou);
+  const deskIds = new Set(deskNeeds.map(desk => desk.id));
+  const topicNeeds = (bot.topics ?? []).filter(topic => topic.state === "needs_you" && (!topic.deskId || !deskIds.has(topic.deskId))).length;
+  return bot.tasks.filter(task => task.displayState === "needs").length + deskNeeds.length + topicNeeds;
 }
 
 export function updatesLabel(count: number): string {
