@@ -130,9 +130,11 @@ test("the RPC helpers call orchestrator-mode with the shared contract inputs", a
   assert.deepEqual(calls, [
     { pluginId: "orchestrator-mode", method: "topic_archive", input: { threadId: "thr_1" } },
     { pluginId: "orchestrator-mode", method: "topic_reopen", input: { threadId: "thr_2" } },
-    { pluginId: "orchestrator-mode", method: "topic_list", input: { bot: "erbareeq", includeArchived: true, limit: 50 } },
+    { pluginId: "orchestrator-mode", method: "topic_list", input: { bot: "erbareeq", state: "archived", limit: 50 } },
   ]);
   assert.deepEqual(listed.map(t => t.threadId), ["thr_old"]);
+  await listBotTopics(sdk, "erbareeq", false);
+  assert.deepEqual(calls.at(-1)?.input, { bot: "erbareeq", limit: 50 }, "the open list asks for no state and gets Core's open topics");
 });
 
 test("archiving shows pending, then hides the topic and refreshes the sidebar", async () => {

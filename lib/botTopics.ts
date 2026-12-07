@@ -109,6 +109,6 @@ export function reopenTopic(sdk: Sdk, threadId: string): Promise<unknown> {
   return sdk.plugins.callRpc({ pluginId: TOPICS_PLUGIN, method: "topic_reopen", input: { threadId }, outputSchema: z.unknown() });
 }
 
-export function listBotTopics(sdk: Sdk, botKey: string, includeArchived: boolean): Promise<BotTopicView[]> {
-  return sdk.plugins.callRpc({ pluginId: TOPICS_PLUGIN, method: "topic_list", input: { bot: botKey, includeArchived, limit: HISTORY_LIMIT }, outputSchema: topicListSchema });
+export function listBotTopics(sdk: Sdk, botKey: string, archived: boolean): Promise<BotTopicView[]> {
+  return sdk.plugins.callRpc({ pluginId: TOPICS_PLUGIN, method: "topic_list", input: { bot: botKey, ...(archived ? { state: "archived" } : {}), limit: HISTORY_LIMIT }, outputSchema: topicListSchema });
 }
