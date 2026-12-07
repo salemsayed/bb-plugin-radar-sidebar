@@ -6,7 +6,7 @@ import { automationsHref } from "../automationsLink";
 import { BotMenu } from "../BotMenu";
 import { BotTopicList } from "../BotTopicList";
 import { useTopicActions } from "../topicActions";
-import { hasTopics, openTopic, openTopics } from "@/lib/botTopics";
+import { hasTopics, openTopic, openTopics, withoutListedDesks } from "@/lib/botTopics";
 import { DeskHistory, usesDesks } from "../DeskHistory";
 import { BotTaskFace } from "../BotsView";
 import { botStyle } from "../bots";
@@ -107,8 +107,8 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
 
   const model = panelModel({ bot, snapshot, now, yours, canonicalLinks });
   const topicActions = useTopicActions();
-  const openTopicRows = openTopics(bot.topics ?? []);
-  const showTopics = hasTopics(bot);
+  const openTopicRows = openTopics(topicActions.visible(withoutListedDesks(bot.topics ?? [], bot.desks)));
+  const showTopics = hasTopics(bot) && (openTopicRows.length > 0 || (bot.archivedTopicsCount ?? 0) > 0);
   const tally = panelTally(model);
   const context: DetailContext = { now, botName: bot.name, askerOf, originalOf };
   const openCount = model.asks.length + model.deskAsks.length + model.updates.length + model.stuck.length + model.working.length + model.waiting.length + model.desks.length + model.later.length + model.yours.length + openTopicRows.length;
@@ -178,7 +178,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         {model.desks.length ? <Section group="desks" title={GROUP_TITLE.desks} aside={model.desks.length}>{rows(model.desks)}</Section> : null}
         {model.yours.length ? <Section group="yours" title="Started by you" aside={model.yours.length}>{rows(model.yours)}</Section> : null}
         {model.later.length ? <Section group="later" title={GROUP_TITLE.later} aside={model.later.length}>{rows(model.later)}</Section> : null}
-        {showTopics ? <Section group="working" title="Topics" aside={openTopicRows.length || undefined}>
+        {showTopics ? <Section group="topics" title="Topics" aside={openTopicRows.length || undefined}>
           <BotTopicList bot={bot} topics={openTopicRows} id={`work-panel-topics-${bot.key}`} activeThreadId={activeThreadId} now={now} actions={topicActions} onOpenTopic={topic => openTopic(topic, { thread: onNavigate, desk: deskNavigate })} />
         </Section> : null}
         {usesDesks(bot, canonicalLinks) ? <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} /> : null}

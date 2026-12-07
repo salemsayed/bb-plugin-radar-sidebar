@@ -1,5 +1,5 @@
 import { answerOptions, deskTitle, isClosed, isSameLocalDay, needsYou, sortDesks, type BotDesk, type BotTaskRow, type BotTasksBot } from "@/lib/botTasks";
-import { openTopics, topicLine } from "@/lib/botTopics";
+import { topicLine, workerTopics } from "@/lib/botTopics";
 import { clockFormatter, clearsLine, clearsWeekdayFormatter } from "./taskLines";
 import { capitalFirst, cutAtWord, plainNote, plainWorkerTitle, readableCut, readerWords, taskHeadline, waitingOn, youWords } from "./workText";
 import type { StagePose } from "./StageFace";
@@ -338,12 +338,15 @@ export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
   const open = bot.tasks.filter(task => !isClosed(task.displayState));
   const needs = open.filter(task => task.displayState === "needs");
   const desks = sortDesks(bot.desks.filter(needsYou));
-  if (needs.length || desks.length) {
+  const topics = workerTopics(bot.topics);
+  const topicAsks = topics.filter(topic => topic.state === "needs_you");
+  if (needs.length || desks.length || topicAsks.length) {
     const first = needs[0];
-    const ask = first ? taskAsk(first) || "Has a question for you" : deskNeedLine(desks[0]!);
-    const steps = !desks.length && needs.every(isStepAsk);
-    return { pose: "asking", line: `${plural(needs.length + desks.length, steps ? "step" : "question", steps ? "steps" : "questions")} for you`, ask, extra: "", tone: "ask", quiet: false };
+    const ask = first ? taskAsk(first) || "Has a question for you" : desks[0] ? deskNeedLine(desks[0]) : topicLine(topicAsks[0]!) || "Has a question for you";
+    const steps = !desks.length && !topicAsks.length && needs.every(isStepAsk);
+    return { pose: "asking", line: `${plural(needs.length + desks.length + topicAsks.length, steps ? "step" : "question", steps ? "steps" : "questions")} for you`, ask, extra: "", tone: "ask", quiet: false };
   }
+  const topicCount = topics.length ? plural(topics.length, "open topic", "open topics") : "";
   const blocked = open.find(task => BLOCKED.has(task.displayState));
   if (blocked) {
     const retry = blocked.retryAt ? `· retrying ${clockFormatter.format(new Date(blocked.retryAt))}` : "";
@@ -352,7 +355,8 @@ export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
   }
   const offline = open.find(task => task.displayState === "offline");
   const working = open.filter(task => task.displayState === "working" || task.displayState === "queued");
-  if (offline && !working.length && !ctx.running) {
+  const activeTopic = topics.find(topic => topic.state === "active");
+  if (offline && !working.length && !ctx.running && !activeTopic) {
     return { pose: "offline", line: "Its machine is off", extra: "", tone: "quiet", quiet: true };
   }
   const helpers = ctx.running ? plural(ctx.running, "worker running", "workers running") : "";
@@ -363,6 +367,7 @@ export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
     const fit = queued ? { ...fitted("Queued: ", what), bare: "Queued" } : what ? { ...fitted("Working: ", what), bare: "Working" } : { line: "Working" };
     return { pose: "working", ...fit, extra: helpers, tone: "busy", quiet: false };
   }
+  if (activeTopic) return { pose: "working", ...fitted("Working: ", stageTitle(activeTopic.title)), bare: "Working", extra: topicCount, tone: "busy", quiet: false };
   const checking = open.find(isChecking);
   if (checking && !ctx.chatting) {
     const failed = ctx.failedChecks?.has(checking.id) || /check failed|evidence needs review/i.test(checking.line);
@@ -378,20 +383,15 @@ export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
     const noted = allParked ? { line: parkedLine(parked) } : noteLook(waiting[0]!) ?? personWaitLook(waiting[0]!, ctx.now) ?? plainWaitLook(waiting[0]!, ctx.now);
     return { pose: "waiting", ...noted, extra: allParked ? "" : plural(waiting.length, "open task", "open tasks"), tone: "quiet", quiet: true };
   }
+  const waitingTopic = topics.find(topic => topic.state === "waiting");
+  if (waitingTopic) return { pose: "waiting", ...fitted("", topicLine(waitingTopic) || stageTitle(waitingTopic.title)), extra: topicCount, tone: "quiet", quiet: true };
   const todo = open.find(notStarted);
   if (todo) return { pose: "idle", ...fitted("Not started yet: ", stageTitle(todo.title), "", ["Not started: "]), extra: "", tone: "quiet", quiet: true };
-  const last = bot.tasks.filter(task => task.completedAt !== undefined && task.displayState === "done")
-    .sort((a, b) => b.completedAt! - a.completedAt!)[0];
-  if (last && isSameLocalDay(last.completedAt!, ctx.now)) return { pose: "done", ...fitted("Done: ", stageTitle(last.title)), exact: true, extra: "", tone: "good", quiet: false };
-  const topics = openTopics(bot.topics ?? []);
-  if (topics.length) {
-    const top = topics[0]!;
-    const count = plural(topics.length, "topic", "topics");
-    if (top.state === "needs_you") return { pose: "asking", ...fitted("Needs you: ", stageTitle(top.title)), exact: true, extra: count, tone: "ask", quiet: false };
-    if (top.state === "active") return { pose: "working", ...fitted("Working: ", stageTitle(top.title)), extra: count, tone: "busy", quiet: false };
-    if (top.state === "waiting") return { pose: "waiting", line: topicLine(top) || stageTitle(top.title), extra: count, tone: "quiet", quiet: true };
-    if (top.state === "done") return { pose: "done", ...fitted("Done: ", stageTitle(top.title)), exact: true, extra: count, tone: "good", quiet: false };
-  }
+  const finished = [
+    ...bot.tasks.filter(task => task.completedAt !== undefined && task.displayState === "done").map(task => ({ title: task.title, at: task.completedAt! })),
+    ...topics.filter(topic => topic.state === "done").map(topic => ({ title: topic.title, at: topic.updatedAt })),
+  ].sort((a, b) => b.at - a.at)[0];
+  if (finished && isSameLocalDay(finished.at, ctx.now)) return { pose: "done", ...fitted("Done: ", stageTitle(finished.title)), exact: true, extra: "", tone: "good", quiet: false };
   return { pose: "idle", line: "Idle, nothing waiting", extra: "", tone: "quiet", quiet: true };
 }
 
@@ -426,10 +426,8 @@ export function deskNeedLine(desk: Pick<BotDesk, "status" | "label" | "title"> &
 export function needsCount(bot: BotTasksBot, tallies?: { perBotNeeds?: Record<string, number> }): number {
   const fromSnapshot = tallies?.perBotNeeds?.[bot.key];
   if (typeof fromSnapshot === "number") return fromSnapshot;
-  const deskNeeds = bot.desks.filter(needsYou);
-  const deskIds = new Set(deskNeeds.map(desk => desk.id));
-  const topicNeeds = (bot.topics ?? []).filter(topic => topic.state === "needs_you" && (!topic.deskId || !deskIds.has(topic.deskId))).length;
-  return bot.tasks.filter(task => task.displayState === "needs").length + deskNeeds.length + topicNeeds;
+  const topicNeeds = workerTopics(bot.topics).filter(topic => topic.state === "needs_you").length;
+  return bot.tasks.filter(task => task.displayState === "needs").length + bot.desks.filter(needsYou).length + topicNeeds;
 }
 
 export function updatesLabel(count: number): string {

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { botTasksSchema } from "../lib/botTasks";
-import { archiveTopic, canArchive, listBotTopics, openTopic, openTopics, reopenTopic, sortTopics, topicLabel, topicListSchema, topicSchema, type BotTopicView } from "../lib/botTopics";
+import { botTasksSchema, type BotTaskRow, type BotTasksBot } from "../lib/botTasks";
+import { archiveTopic, canArchive, hasTopics, listBotTopics, openTopic, openTopics, reopenTopic, sortTopics, topicLabel, topicListSchema, topicSchema, withoutListedDesks, workerTopics, type BotTopicView } from "../lib/botTopics";
+import { needsCount, stageLook } from "../components/radar/stage";
 import { ArchivedRow, BotTopicList, TopicRow } from "../components/radar/BotTopicList";
 import { createTopicActionStore, hideSettled, TOPIC_SETTLE_MS, type TopicActions } from "../components/radar/topicActions";
 import { toggledTopics, topicsExpanded } from "../components/radar/topicsCollapsed";
@@ -266,4 +267,89 @@ test("a topic thread, or a thread under it, belongs to its bot", () => {
   assert.equal(ownerOf("thr_elsewhere", data, snapshot, threads), null);
   assert.equal(topicOwner("thr_topic", data), "erbareeq");
   assert.equal(topicOwner("thr_lab", data), null);
+});
+
+function parsedBot(extra: Record<string, unknown> = {}): BotTasksBot {
+  return botTasksSchema.parse({ bots: [{ order: 0, tasksV2: true, ...bot(extra) }] }).bots[0]!;
+}
+
+function task(fields: Partial<BotTaskRow> & Pick<BotTaskRow, "id" | "title" | "displayState" | "line">): BotTaskRow {
+  return { bot: "erbareeq", ageMs: 60_000, conversationThreadId: `thr_${fields.id}`, tags: [], origin: "verified", ...fields } as BotTaskRow;
+}
+
+function deskRow(fields: Record<string, unknown>) {
+  return { id: "desk_1", desk: "chat", label: "Chat", key: "k1", threadId: "thr_desk", title: "Return 5461", status: "working", updatedAt: NOW - 60_000, quietSince: null, deadline: null, deferredReason: null, ...fields };
+}
+
+const look = (b: BotTasksBot) => stageLook(b, { running: 0, chatting: false, unread: false, now: NOW });
+
+test("a topic that needs Salem puts the bot row in asking, above working and done tasks", () => {
+  const asking = topic({ threadId: "thr_ask", state: "needs_you", statusLine: "Send return 5461 to repair?" });
+  const b = parsedBot({ tasks: [
+    task({ id: "w", title: "Payroll sheets", displayState: "working", line: "Working" }),
+    task({ id: "d", title: "Shipped fix", displayState: "done", line: "Done", completedAt: NOW - 60_000 }),
+  ], topicsEnabled: true, topics: [asking, topic({ threadId: "thr_busy" })] });
+  const row = look(b);
+  assert.equal(row.pose, "asking");
+  assert.equal(row.line, "1 question for you");
+  assert.equal(row.ask, "Send return 5461 to repair?");
+  assert.equal(needsCount(b), 1);
+});
+
+test("an active topic shows the bot working even with older waiting tasks or a task done today", () => {
+  const b = parsedBot({ tasks: [
+    task({ id: "wait", title: "Meta template review", displayState: "waiting", line: "Waiting on Meta" }),
+    task({ id: "d", title: "Shipped fix", displayState: "done", line: "Done", completedAt: NOW - 60_000 }),
+  ], topicsEnabled: true, topics: [topic({ threadId: "thr_busy", title: "Fix invoice 54980 sync" }), topic({ threadId: "thr_w", state: "waiting" })] });
+  const row = look(b);
+  assert.equal(row.pose, "working");
+  assert.match(row.line, /^Working: Fix invoice 54980 sync/);
+  assert.equal(row.extra, "2 open topics");
+});
+
+test("a waiting topic shows its reason when nothing else moves, and a done topic shows only on its day", () => {
+  const waiting = parsedBot({ topicsEnabled: true, topics: [topic({ threadId: "thr_w", state: "waiting", statusLine: "Waiting on Sherif to confirm" })] });
+  assert.equal(look(waiting).pose, "waiting");
+  assert.equal(look(waiting).line, "Waiting on Sherif to confirm");
+  const doneToday = parsedBot({ topicsEnabled: true, topics: [topic({ threadId: "thr_d", state: "done", title: "Return 5454 synced", updatedAt: NOW - 60_000 })] });
+  assert.equal(look(doneToday).pose, "done");
+  assert.match(look(doneToday).line, /^Done: Return 5454 synced/);
+  const doneEarlier = parsedBot({ topicsEnabled: true, topics: [topic({ threadId: "thr_d", state: "done", updatedAt: NOW - 3 * 86_400_000 })] });
+  assert.equal(look(doneEarlier).pose, "idle");
+});
+
+test("desk topics never count twice: the desk itself carries its question and its work", () => {
+  const openQuestion = { id: "q1", state: "open" };
+  const deskTopic = topic({ threadId: "thr_desk", kind: "desk", state: "needs_you", deskId: "desk_1" });
+  const asking = parsedBot({ desks: [deskRow({ status: "blocked" })], topicsEnabled: true, topics: [deskTopic] });
+  assert.equal(needsCount(asking), 0, "the desk has no open question, so neither does its mirror");
+  const withQuestion = { ...asking, desks: asking.desks.map(desk => ({ ...desk, question: openQuestion })) } as BotTasksBot;
+  assert.equal(needsCount(withQuestion), 1);
+  assert.equal(look(withQuestion).line, "1 question for you");
+  const working = parsedBot({ desks: [deskRow({})], topicsEnabled: true, topics: [topic({ threadId: "thr_desk", kind: "desk", deskId: "desk_1" })] });
+  assert.equal(look(working).pose, "idle", "a working desk topic is not worker activity");
+  assert.deepEqual(workerTopics(working.topics).map(t => t.threadId), []);
+});
+
+test("the Work panel's Topics list leaves out desk topics whose desk the panel already lists", () => {
+  const rows = [topic({ threadId: "thr_task" }), topic({ threadId: "thr_desk", kind: "desk", deskId: "desk_1" }), topic({ threadId: "thr_by_thread", kind: "desk", deskId: "desk_x" }),
+    topic({ threadId: "thr_other_desk", kind: "desk", deskId: "desk_9" })];
+  const kept = withoutListedDesks(rows, [{ id: "desk_1", threadId: "thr_desk" }, { id: "desk_2", threadId: "thr_by_thread" }, { id: "desk_3", threadId: null }]);
+  assert.deepEqual(kept.map(t => t.threadId), ["thr_task", "thr_other_desk"]);
+});
+
+test("after a rollback (flag off) a bot that still returns open topics keeps showing them", () => {
+  const rolledBack = parsedBot({ topicsEnabled: false, topics: [topic({ threadId: "thr_busy", title: "Fix invoice 54980 sync" }), topic({ threadId: "thr_ask", state: "needs_you", statusLine: "Deploy now?" })], archivedTopicsCount: 2 });
+  assert.equal(rolledBack.topicsEnabled, false);
+  assert.deepEqual(rolledBack.topics?.map(t => t.threadId), ["thr_busy", "thr_ask"]);
+  assert.equal(hasTopics(rolledBack), true);
+  assert.equal(look(rolledBack).pose, "asking");
+  assert.equal(needsCount(rolledBack), 1);
+  const html = renderToStaticMarkup(createElement(BotTopicList, { bot: rolledBack, topics: rolledBack.topics!, activeThreadId: null, now: NOW, actions: actions(), onOpenTopic: () => {} }));
+  assert.match(html, /thr_ask|Deploy now\?/);
+  assert.match(html, /History \(2\)/);
+  const historyOnly = parsedBot({ topicsEnabled: false, topics: [], archivedTopicsCount: 3 });
+  assert.equal(hasTopics(historyOnly), true);
+  assert.equal(hasTopics(parsedBot({ topicsEnabled: false })), false);
+  assert.equal(hasTopics(parsedBot({})), false);
 });

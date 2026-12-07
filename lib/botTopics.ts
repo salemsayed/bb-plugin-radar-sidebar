@@ -57,8 +57,18 @@ export function archivedTopics(topics: readonly BotTopicView[]): BotTopicView[] 
     .sort((a, b) => (b.archivedAt ?? b.updatedAt) - (a.archivedAt ?? a.updatedAt));
 }
 
-export function hasTopics(bot: { topicsEnabled?: boolean; topics?: readonly BotTopicView[] }): boolean {
-  return !!bot.topicsEnabled || !!bot.topics?.length;
+export function workerTopics(topics: readonly BotTopicView[] | undefined): BotTopicView[] {
+  return openTopics((topics ?? []).filter(topic => topic.kind !== "desk"));
+}
+
+export function hasTopics(bot: { topicsEnabled?: boolean; topics?: readonly BotTopicView[]; archivedTopicsCount?: number }): boolean {
+  return !!bot.topicsEnabled || !!bot.topics?.length || (bot.archivedTopicsCount ?? 0) > 0;
+}
+
+export function withoutListedDesks(topics: readonly BotTopicView[], desks: readonly { id: string; threadId: string | null }[]): BotTopicView[] {
+  const ids = new Set(desks.map(desk => desk.id));
+  const threads = new Set(desks.flatMap(desk => desk.threadId ? [desk.threadId] : []));
+  return topics.filter(topic => topic.kind !== "desk" || !(topic.deskId && ids.has(topic.deskId)) && !threads.has(topic.threadId));
 }
 
 export function canArchive(topic: Pick<BotTopicView, "state">): boolean {
