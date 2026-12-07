@@ -573,6 +573,11 @@ function beginTurn(args: {
   if (/\[bot-card-(?:lock|repair)\]/.test(prompt)) {
     const card = cards.get(session.threadId, /GenUI locked your card "([^"]*)"/.exec(prompt)?.[1] ?? "");
     plan.responseText = card?.includes("REPOST") ? card : "Noted.";
+  } else if (/\[bb-salem-bots rollover\]/.test(prompt) && /Reply starting exactly (HANDOFF_\S+)/.test(prompt)) {
+    const tag = /Reply starting exactly (HANDOFF_\S+?)[,.\s]/.exec(prompt)?.[1] ?? "HANDOFF_ok";
+    plan.responseText = `${tag}\n\nSummary: active work continues in open topics.\n\nOpen items:\n- none\n`;
+  } else if (/\bBOT_READY\b/.test(prompt)) {
+    plan.responseText = "BOT_READY";
   } else if (/\[(?:bot-follow-through|needs-you)\]/.test(prompt)) plan.responseText = "Noted.";
   else if (/```ui/.test(plan.responseText)) cards.set(session.threadId, plan.responseText);
   if (plan.failure !== null && plan.failure.beforeTurn) {
