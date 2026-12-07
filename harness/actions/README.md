@@ -33,9 +33,22 @@ A build is a plugin folder with its `dist/` built, such as a release under `~/.l
 - Every scenario is its own registered bot (Buttons Bot, Later Bot, Desk Bot, …) on the echo provider, so one scenario's answers never lock another's cards.
 - Desks are seeded the way core's desk rules allow: a 🟠 desk through `desk ask` (its question is the only desk item in Needs you), a 🟢 desk through a card staged with `desk propose` on a Bricks desk (staging a chat desk card goes through core's ERBareeq chat adapter, which reads the real chat with Salem's chat script, so the harness never stages one), and resting states through `desk status` and `desk wake`. Desk rows and cards open the desk in core's Desks page (`/plugins/orchestrator-mode/desks/<thread>`), which replaces Radar's sidebar, so the driver goes back to bb's home before it opens a bot's panel.
 
+## Bot Topics check
+
+`topics-check.mjs` runs Bot Topics end to end on its own test bb (`PANEL_ISO=$HOME/.cache/bb-tmp/bot-topics-iso PANEL_SERVER_PORT=31576 PANEL_DAEMON_PORT=31578`) and writes `topics-results.json` and `run.log` to `--out` (default `results/topics`). It takes the same run lock as `run.mjs`. `--only 1-6,9` picks scenarios (1-6 run as one chain on ERBareeq and Store bots; 7, 8, 9 and 10 each register their own bot); `--keep` leaves the test bb up afterwards for a look or for `tools/bot-topics/gate.py --data-dir`.
+
+1-6: topics on for one bot, quick chat, a topic's update, wait, reply and done, automation alert and repair topics, a desk mirrored as a topic, Archive, History and Reopen in the live Radar, a coordinator rollover, cross-bot replies. Topics there are opened with `bb saelmbot topics open`, because the coordinators are scripted.
+7: a real Claude coordinator (`claude-code`, `claude-sonnet-5-5`) with topics on gets multi-step work and must call `open_topic` within 3 minutes, with no `task_start`, no `auto_effort_spawn`, no legacy worker thread and no new task. The bot is switched to the real model and rolled over first, because a running provider session keeps the tools it started with.
+8: a bot with an open working desk switches with `bot set --topics on`; the desk must show as a kind desk topic within 5 seconds.
+9: a topic worker's turn ends without `topic_update`, `topic_wait` or `topic_done`; the topic must be waiting with status `Stopped without a status`.
+10: `bot set --topics off` with an open topic; core must still return it and Radar must still list it under the bot.
+
+Scenario 7 needs a real model. The test bb gets one only through bb's parent-pool mode: run the check from a bb thread that Account Pooler routes, and it starts the test bb with `PANEL_POOL_PARENT=1`, which passes that thread's `BB_ACCOUNT_POOL_PARENT_URL` and `BB_ACCOUNT_POOL_PARENT_TOKEN` to it. The test bb's built-in Account Pooler then turns on by itself and sends its Claude Code turns through the live pool with that routing token; its Claude Code is told the host manages the provider, so it neither reads nor refreshes the machine's own Claude login, no account login is copied, and nothing in the live bb changes. Without a routed parent, scenario 7 fails with that reason and the rest still run. Scenarios 1-6 and 8-10 use only the scripted echo provider.
+
 ## Files
 
 - `run.mjs`: setup, seeding, then every case per view, then the results.
+- `topics-check.mjs`: the Bot Topics check above.
 - `lib/world.mjs`: the scenarios and what each seeds in each phase.
 - `lib/seed.mjs`: seeding verbs over core's commands (task create/change, workers, desks, needs, cards).
 - `lib/cases.mjs`: the cases. Each presses controls and returns checks; `owner` marks a case that records a known fault left to its owner (for example the Needs you pipeline) instead of a panel fault.

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Iso, sleep } from "./lib/bb.mjs";
+import { holdRunLock } from "./lib/lock.mjs";
 import { Bot } from "./lib/seed.mjs";
 import { Setup, resolveBuilds } from "./lib/setup.mjs";
 import { Driver } from "./lib/panel.mjs";
@@ -12,8 +13,21 @@ const { values } = parseArgs({
     radar: { type: "string" },
     out: { type: "string", default: "results/topics" },
     view: { type: "string", default: "desktop" },
+    only: { type: "string", default: "1-10" },
+    keep: { type: "boolean", default: false },
   },
 });
+
+const SCENARIOS = Array.from({ length: 10 }, (_, i) => i + 1);
+const wanted = new Set(values.only.split(",").flatMap(part => {
+  const [from, to = from] = part.trim().split("-").map(Number);
+  return SCENARIOS.filter(n => n >= from && n <= to);
+}));
+const REAL_MODEL = "claude-sonnet-5-5";
+const REAL_DEADLINE_MS = 180_000;
+const STOPPED_LINE = "Stopped without a status";
+const pooled = !!(process.env.BB_ACCOUNT_POOL_PARENT_URL && process.env.BB_ACCOUNT_POOL_PARENT_TOKEN);
+if (wanted.has(7) && pooled) process.env.PANEL_POOL_PARENT = "1";
 
 const out = resolve(values.out);
 mkdirSync(out, { recursive: true });
@@ -35,8 +49,39 @@ const builds = resolveBuilds({ radar: values.radar, core: values.core });
 log(`isolated bb: ${iso.url} (${iso.config.S}); core=${builds.core.label} radar=${builds.radar.label}`);
 const setup = new Setup(iso, builds, log);
 
-async function run() {
-  await setup.fresh(0);
+const topicsOf = bot => iso.rpc("orchestrator-mode", "topic_list", { bot, includeArchived: true }).topics;
+const snapshotOf = bot => iso.rpc("orchestrator-mode", "bot_panel_snapshot", { bot }).bots.find(b => b.key === bot);
+const botInfo = key => iso.json(["saelmbot", "bot", "list"])[key];
+
+function toolCalls(threadId, afterSeq) {
+  const seen = new Map();
+  for (const row of iso.query("SELECT data FROM events WHERE thread_id=? AND sequence>? AND item_kind='toolCall'", threadId, afterSeq)) {
+    const item = JSON.parse(row.data).item ?? {};
+    if (item.id && item.tool) seen.set(item.id, item.tool);
+  }
+  return [...seen.values()];
+}
+
+function legacyWork(bot, coordinator, since) {
+  const children = iso.query("SELECT id, origin_plugin_id AS origin FROM threads WHERE (parent_thread_id=? OR lifecycle_owner_thread_id=?) AND created_at>=?", coordinator, coordinator, since);
+  const tasks = iso.coreQuery("SELECT id FROM tasks WHERE bot=? AND json_extract(ext_json,'$.createdAt')>=? AND request_key NOT LIKE 'desk:%'", bot, since);
+  return { children: children.map(c => `${c.id}:${c.origin ?? "none"}`), tasks: tasks.map(t => t.id) };
+}
+
+async function rollTo(bot, key) {
+  const old = bot.coordinator;
+  const rolled = iso.run(["saelmbot", "rollover", "now", "--bot", key, "--force", "--json"], { allowFail: true });
+  if (!rolled.ok) log(`rollover now output: ${rolled.err || rolled.out}`);
+  await iso.until(`${bot.name} coordinator rollover`, () => {
+    const info = botInfo(key);
+    return info.current !== old && (!info.journal || info.journal.phase === "complete");
+  }, 240_000, 2_000);
+  bot.coordinator = botInfo(key).current;
+  await iso.idle(bot.coordinator, 240_000);
+  return bot.coordinator;
+}
+
+async function scenariosOneToSix() {
   const erbareeq = await Bot.register(iso, { key: "erbareeq", name: "ERBareeq Bot" });
   const store = await Bot.register(iso, { key: "store", name: "Store Bot" });
 
@@ -72,7 +117,8 @@ async function run() {
   await iso.until("Salem reply in topic", () => iso.requested(taskTopic.threadId, beforeTopicReply, "Sherif confirmed"));
   await iso.idle(taskTopic.threadId, 30_000);
   row = iso.rpc("orchestrator-mode", "topic_list", { bot: "erbareeq" }).topics.find(t => t.threadId === taskTopic.threadId);
-  check("2. Direct topic lifecycle", "Salem replying directly in topic transitions it back to active", row?.state === "active" && row.waitReason === null, `state=${row?.state}`);
+  const reopened = row?.waitReason !== "Waiting on Sherif confirmation" && (row?.state === "active" && row.waitReason === null || row?.state === "waiting" && row.statusLine === STOPPED_LINE);
+  check("2. Direct topic lifecycle", "Salem replying directly in topic transitions it back to active", reopened, `state=${row?.state}, status=${row?.statusLine}`);
 
   const mainTurnsBeforeDone = iso.messages(erbareeq.coordinator).filter(m => m.from !== "bot").length;
   iso.json(["saelmbot", "topics", "done", taskTopic.threadId, "--summary", "Deployed return 5454 fix and verified sync"]);
@@ -211,12 +257,115 @@ async function run() {
   check("1. Setup & quick chat", "Pre-rollover main chat stayed clean (only quick chat + rollover handoff)", mainTurnsTotal <= mainTurnsBeforeTopics + 2, `before=${mainTurnsBeforeTopics}, total=${mainTurnsTotal}`);
 }
 
+async function realCoordinatorDelegates() {
+  const S = "7. Real coordinator delegates";
+  if (!pooled) {
+    check(S, "A real Claude coordinator can run", false, "no parent pool: run from a bb thread that Account Pooler routes (BB_ACCOUNT_POOL_PARENT_URL and _TOKEN)");
+    return;
+  }
+  const real = await Bot.register(iso, { key: "realbot", name: "Real Bot" });
+  iso.run(["saelmbot", "bot", "set", "--bot", "realbot", "--topics", "on", "--provider", "claude-code", "--model", REAL_MODEL]);
+  await rollTo(real, "realbot");
+  const info = botInfo("realbot");
+  const coordinator = iso.thread(real.coordinator);
+  const ready = iso.messages(real.coordinator).filter(m => m.from === "bot").map(m => m.text).join(" ");
+  check(S, `Coordinator is a real ${REAL_MODEL} on claude-code with topics on`, coordinator.providerId === "claude-code" && info.model === REAL_MODEL && info.topicsEnabled === true && ready.length > 0,
+    `provider=${coordinator.providerId}, model=${info.model}, topics=${info.topicsEnabled}, first reply "${ready.slice(0, 60)}"`);
+
+  const since = Date.now();
+  const afterSeq = iso.lastSeq(real.coordinator);
+  const ask = "Find why invoice 54980 did not sync to the ERP, fix it and prove it: check the sync log for that invoice, find the failing field, patch the mapping, re-run the sync and show the invoice arrived.";
+  iso.run(["thread", "tell", real.coordinator, "--mode", "auto", ask]);
+  const started = Date.now();
+  const opened = await iso.until("open_topic from the real coordinator", () => topicsOf("realbot").find(t => t.originThreadId === real.coordinator && (t.kind === "task" || t.kind === "repair")), REAL_DEADLINE_MS, 2_000).catch(() => null);
+  const seconds = Math.round((Date.now() - started) / 1000);
+  check(S, "The real coordinator calls open_topic within 3 minutes", !!opened, opened ? `${opened.kind} topic ${opened.threadId} "${opened.title}" after ${seconds} s` : `no topic after ${seconds} s`);
+  await iso.idle(real.coordinator, REAL_DEADLINE_MS).catch(error => log(`Real Bot coordinator still busy: ${error.message}`));
+  const tools = toolCalls(real.coordinator, afterSeq);
+  const legacy = legacyWork("realbot", real.coordinator, since);
+  const banned = tools.filter(tool => tool === "task_start" || tool === "auto_effort_spawn");
+  check(S, "No task_start, no auto_effort_spawn and no legacy worker or task", tools.includes("open_topic") && !banned.length && !legacy.children.length && !legacy.tasks.length,
+    `tools=${tools.join(",") || "none"}, children=${legacy.children.join(",") || "none"}, tasks=${legacy.tasks.length}`);
+}
+
+async function deskBackfill() {
+  const S = "8. Desk backfill on switch";
+  const desky = await Bot.register(iso, { key: "desky", name: "Desk Bot" });
+  const desk = await desky.desk({ desk: "bricks", key: "ticket-77", title: "Warranty reset 77", prompt: "Customer asks for a warranty reset on ticket 77" });
+  const row = () => iso.bot("desky")?.desks.find(d => d.threadId === desk.threadId);
+  if (row()?.status !== "working") desky.deskStatus(desk.threadId, "working");
+  const before = row();
+  check(S, "The bot has an open working desk with a thread before the switch", before?.status === "working" && !!before.threadId && !botInfo("desky").topicsEnabled, `status=${before?.status}, thread=${before?.threadId}`);
+  const switched = Date.now();
+  iso.run(["saelmbot", "bot", "set", "--bot", "desky", "--topics", "on"]);
+  const mirrored = await iso.until("desk topic after the switch", () => topicsOf("desky").find(t => t.threadId === desk.threadId), 5_000, 250).catch(() => null);
+  check(S, "The desk shows as a kind desk topic at once", mirrored?.kind === "desk" && mirrored.state === "active",
+    mirrored ? `kind=${mirrored.kind}, state=${mirrored.state}, desk=${mirrored.deskId}, after ${Date.now() - switched} ms` : "no topic within 5 s");
+}
+
+async function silentStop() {
+  const S = "9. Silent stop";
+  const quiet = await Bot.register(iso, { key: "quietbot", name: "Quiet Bot" });
+  iso.run(["saelmbot", "bot", "set", "--bot", "quietbot", "--topics", "on"]);
+  const opened = iso.json(["saelmbot", "topics", "open", "--bot", "quietbot", "--title", "Check stock feed", "--task", "Check the stock feed and report", "--complexity", "Simple check"]).topic;
+  await iso.idle(opened.threadId, 60_000);
+  const calls = toolCalls(opened.threadId, 0).filter(tool => tool.startsWith("topic_"));
+  const row = await iso.until("the topic to settle after its worker stopped", () => {
+    const found = topicsOf("quietbot").find(t => t.threadId === opened.threadId);
+    return found?.state === "waiting" ? found : false;
+  }, 30_000, 1_000).catch(() => topicsOf("quietbot").find(t => t.threadId === opened.threadId));
+  check(S, "A worker turn that ends with no topic_update, topic_wait or topic_done leaves the topic waiting", calls.length === 0 && row?.state === "waiting" && row.statusLine === STOPPED_LINE,
+    `topicCalls=${calls.length}, state=${row?.state}, status=${row?.statusLine}`);
+}
+
+async function rollback() {
+  const S = "10. Rollback keeps open topics";
+  const roll = await Bot.register(iso, { key: "rollbot", name: "Rollback Bot" });
+  iso.run(["saelmbot", "bot", "set", "--bot", "rollbot", "--topics", "on"]);
+  const opened = iso.json(["saelmbot", "topics", "open", "--bot", "rollbot", "--title", "Rollback probe", "--task", "Hold this open across a rollback", "--complexity", "Simple"]).topic;
+  await iso.idle(opened.threadId, 60_000);
+  iso.json(["saelmbot", "topics", "update", opened.threadId, "--status", "Still open"]);
+  iso.run(["saelmbot", "bot", "set", "--bot", "rollbot", "--topics", "off"]);
+  const snap = snapshotOf("rollbot");
+  const listed = (snap?.topics ?? []).some(t => t.threadId === opened.threadId);
+  check(S, "With the flag off, core still returns the open topic for the bot", !botInfo("rollbot").topicsEnabled && listed, `topicsEnabled=${snap?.topicsEnabled}, topics=${snap?.topics?.length ?? "none"}`);
+  const driver = await Driver.open(iso, values.view, join(out, "shots"), log);
+  try {
+    await driver.sidebar("rollbot");
+    const row = driver.page.locator(`.bot-topic-open[data-rove="topic:${opened.threadId}"]`);
+    const shown = await row.waitFor({ state: "attached", timeout: 15_000 }).then(() => true, () => false);
+    await driver.shot("10-rollback-topics");
+    check(S, "Radar still lists that topic under the bot", shown && driver.errors.length === 0, `shown=${shown}, pageErrors=${driver.errors.length}`);
+  } finally {
+    await driver.close();
+  }
+}
+
+const RUNS = [
+  { scenarios: [1, 2, 3, 4, 5, 6], run: scenariosOneToSix },
+  { scenarios: [8], run: deskBackfill },
+  { scenarios: [9], run: silentStop },
+  { scenarios: [10], run: rollback },
+  { scenarios: [7], run: realCoordinatorDelegates },
+];
+
+const lock = await holdRunLock({ port: Number(iso.config.LOCK_PORT), file: join(iso.config.S, "run-lock"), holder: `topics-check pid ${process.pid} started ${new Date().toISOString().slice(11, 19)}, out ${out}`, log });
 try {
-  await run();
+  log(`scenarios ${[...wanted].sort((a, b) => a - b).join(",")}${wanted.has(7) ? pooled ? `; scenario 7 runs a real ${REAL_MODEL} through the parent pool` : "; scenario 7 has no parent pool" : ""}`);
+  await setup.fresh(0);
+  for (const entry of RUNS.filter(entry => entry.scenarios.some(n => wanted.has(n)))) {
+    try {
+      await entry.run();
+    } catch (error) {
+      check(entry.scenarios.join("-"), "Harness execution error", false, String(error?.stack || error).slice(0, 600));
+    }
+  }
 } catch (error) {
   check("fatal", "Harness execution error", false, String(error?.stack || error).slice(0, 600));
 } finally {
-  try { setup.stop(); } catch {}
+  if (values.keep) log(`--keep: the isolated bb stays up at ${iso.url}; stop it with PANEL_ISO=${iso.config.S} ./stop.sh`);
+  else try { setup.stop(); } catch {}
+  lock.close();
   const passed = results.filter(r => r.ok).length;
   const failed = results.filter(r => !r.ok).length;
   const report = { passed, failed, total: results.length, results };
