@@ -21,7 +21,7 @@ export function cairoInstant(local: string): string {
   return new Date(instant).toISOString();
 }
 
-export function reminderChoices(now: number): { label: string; until: string; disabled: boolean }[] {
+export function reminderChoices(now: number): { label: string; day: string; time: string; until: string; disabled: boolean }[] {
   const today = cairoLocal(now).slice(0, 10);
   const date = new Date(`${today}T12:00:00Z`);
   const day = (offset: number) => new Date(date.getTime() + offset * 86400000).toISOString().slice(0, 10);
@@ -29,10 +29,10 @@ export function reminderChoices(now: number): { label: string; until: string; di
   const mondayToday = cairoInstant(`${today}T09:00`);
   const nextMonday = mondayOffset === 0 && Date.parse(mondayToday) <= now ? 7 : mondayOffset;
   return [
-    { label: "Later today · 18:00", until: cairoInstant(`${today}T18:00`) },
-    { label: "Tomorrow · 09:00", until: cairoInstant(`${day(1)}T09:00`) },
-    { label: "Monday · 09:00", until: cairoInstant(`${day(nextMonday)}T09:00`) },
-  ].map(choice => ({ ...choice, disabled: Date.parse(choice.until) <= now }));
+    { day: "Later today", time: "18:00", until: cairoInstant(`${today}T18:00`) },
+    { day: "Tomorrow", time: "09:00", until: cairoInstant(`${day(1)}T09:00`) },
+    { day: "Monday", time: "09:00", until: cairoInstant(`${day(nextMonday)}T09:00`) },
+  ].map(choice => ({ ...choice, label: `${choice.day} \u00b7 ${choice.time}`, disabled: Date.parse(choice.until) <= now }));
 }
 
 export function dueLabel(due: string | null, now: number): string | null {

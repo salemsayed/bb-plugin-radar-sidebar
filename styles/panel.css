@@ -120,13 +120,16 @@
 
 .panel-day h4 { margin: 12px 15px 8px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
 .dispatch-panel button.panel-fold { width: 100%; justify-content: center; margin-top: 4px; }
-.panel-update-main { display: flex; align-items: flex-start; gap: 10px; min-height: 52px; padding: 11px 12px 11px 14px; }
-.panel-row[data-acts=update] .panel-row-fit { margin-right: 112px; }
-.panel-update-line { display: flex; min-width: 0; font-size: 12.5px; line-height: 18px; color: var(--muted-foreground); white-space: nowrap; }
-.panel-update-line > .panel-row-words, .panel-update-tail { flex: none; }
-.panel-update-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.panel-section-head > span:has(> .panel-mark-all) { flex: none; }
+.dispatch-panel .panel-rows > .panel-update { grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: start; padding: 10px 8px 11px 14px; }
+.panel-update > .panel-mark { grid-column: 1; grid-row: 1; align-self: start; translate: 0 9px; }
+.panel-update > .panel-update-title { grid-column: 2; grid-row: 1; min-width: 0; padding-block: 3px; }
+.dispatch-panel .panel-update > .panel-update-acts { grid-column: 3; grid-row: 1; padding: 0; gap: 4px; }
+.panel-update > .panel-update-line { grid-column: 2 / -1; grid-row: 2; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; padding-inline-end: 4px; font-size: 12.5px; line-height: 18px; color: var(--muted-foreground); }
+.panel-update-tail { white-space: nowrap; }
 .panel-row[data-mark=stuck] .panel-update-line > .panel-row-words { color: var(--tone-blocked); }
-.dispatch-panel button.panel-mark-all { position: relative; min-width: 0; min-height: 0; padding: 0; font-size: 12px; font-weight: 550; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 3px; }
+@media (pointer: coarse) { .dispatch-panel .panel-update > .panel-update-acts { margin-block: -8px; } }
+.dispatch-panel button.panel-mark-all { position: relative; flex: none; min-width: 0; min-height: 0; padding: 0; font-size: 12px; font-weight: 550; line-height: inherit; white-space: nowrap; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 3px; }
 .dispatch-panel button.panel-mark-all:hover { color: var(--foreground); }
 .dispatch-panel button.panel-mark-all:focus-visible { outline-offset: 2px; border-radius: 4px; }
 @media (pointer: coarse) { .dispatch-panel button.panel-mark-all::before { content: ""; position: absolute; inset: -12px -8px; } }

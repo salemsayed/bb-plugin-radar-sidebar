@@ -5,9 +5,10 @@ import type { StagePose } from "./StageFace";
 import { wholeTitle } from "./displayText";
 import { isQuestionRow, isStepAsk } from "./questions";
 import { withoutMarks } from "./recommend";
+import { formLine } from "./formAsk";
 
 export function taskAsk(task: Pick<BotTaskRow, "needs" | "line" | "title" | "outcome" | "tags">): string {
-  if (task.needs?.question.includes("\n")) return task.needs.question;
+  if (task.needs?.question.includes("\n")) return formLine(task.needs.question);
   const asked = isQuestionRow(task) ? task.needs?.question ?? task.title : needAsk((task.needs?.question || task.line || task.title).replace(/^(?:needs you|waiting for you)\s*[:\u00b7-]\s*/i, ""), stageTitle(task.title, task.outcome));
   return task.needs?.recommended ? withoutMarks(asked) : asked;
 }
@@ -203,7 +204,7 @@ export function nextCheck(at: number, now: number): string {
 
 export function laterLine(later: { reason: string; messageSeq?: number }, botName = ""): string {
   if (later.reason === "answered") return `Waiting on ${botName || "the bot"} · you answered`;
-  return "Later · until it asks again";
+  return "Parked for later";
 }
 
 export function laterNoteHead(text: string, max = 80): string {
@@ -253,15 +254,32 @@ export function awaitedPerson(task: Pick<BotTaskRow, "waitFor" | "line" | "outco
   return PERSON.test(who) ? who : "";
 }
 
+function checkForms(task: BotTaskRow, now: number): string[] {
+  const base = waitLine(task, now);
+  return task.wakeAt !== undefined && !task.later ? [...new Set([base, nextCheck(task.wakeAt, now)])] : [base];
+}
+
+function lowerFirstChar(text: string): string {
+  return `${text[0]!.toLowerCase()}${text.slice(1)}`;
+}
+
 function personWaitLook(task: BotTaskRow, now: number): Pick<StageLook, "line" | "alts" | "whole"> | null {
   const who = awaitedPerson(task);
   if (!who || task.later) return null;
-  const base = waitLine(task, now);
-  if (base.includes(who)) return null;
-  const when = base.replace(/^Next check\s+/, "");
-  const lower = `${base[0]!.toLowerCase()}${base.slice(1)}`;
-  const forms = [`Waiting on ${who} \u00b7 ${lower}`, ...(when !== base ? [`Waiting on ${who} \u00b7 ${when}`, `Waits on ${who} \u00b7 ${when}`] : []), `Waiting on ${who}`, base];
+  const checks = checkForms(task, now);
+  if (checks[0]!.includes(who)) return null;
+  const when = checks.at(-1)!.replace(/^Next check\s+/, "");
+  const forms = [...new Set([...checks.map(check => `Waiting on ${who} \u00b7 ${lowerFirstChar(check)}`), ...(when !== checks.at(-1) ? [`Waiting on ${who} \u00b7 ${when}`, `Waits on ${who} \u00b7 ${when}`] : []), `Waiting on ${who}`, ...checks])];
   return { line: forms[0]!, alts: forms.slice(1), whole: forms[0]! };
+}
+
+function plainWaitLook(task: BotTaskRow, now: number): Pick<StageLook, "line" | "alts" | "whole"> {
+  const [line, ...alts] = checkForms(task, now);
+  return { line: line!, alts, whole: line! };
+}
+
+export function parkedLine(count: number): string {
+  return `${plural(count, "question", "questions")} parked for later`;
 }
 
 const RUN_NAMED = /\b(\d{1,2}):(\d{2})\b(?=[^\u00b7.;]{0,30}?\b(?:run|report|job|watch|digest)\b)|\b(?:starts|runs)\b[^\u00b7.;]{0,24}?\b(\d{1,2}):(\d{2})\b/i;
@@ -354,8 +372,10 @@ export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
   const waiting = open.filter(task => task.displayState === "waiting" && !notStarted(task))
     .sort((a, b) => Number(!!a.later) - Number(!!b.later) || (a.wakeAt ?? Infinity) - (b.wakeAt ?? Infinity));
   if (waiting.length) {
-    const noted = noteLook(waiting[0]!) ?? personWaitLook(waiting[0]!, ctx.now);
-    return { pose: "waiting", ...(noted ?? { line: waitLine(waiting[0]!, ctx.now) }), extra: plural(waiting.length, "open task", "open tasks"), tone: "quiet", quiet: true };
+    const parked = waiting.filter(task => task.later?.reason === "not-now").length;
+    const allParked = parked === waiting.length;
+    const noted = allParked ? { line: parkedLine(parked) } : noteLook(waiting[0]!) ?? personWaitLook(waiting[0]!, ctx.now) ?? plainWaitLook(waiting[0]!, ctx.now);
+    return { pose: "waiting", ...noted, extra: allParked ? "" : plural(waiting.length, "open task", "open tasks"), tone: "quiet", quiet: true };
   }
   const todo = open.find(notStarted);
   if (todo) return { pose: "idle", ...fitted("Not started yet: ", stageTitle(todo.title), "", ["Not started: "]), extra: "", tone: "quiet", quiet: true };

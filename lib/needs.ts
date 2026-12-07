@@ -50,12 +50,20 @@ export function openNeeds(items: readonly NeedsItem[]): NeedsItem[] {
 // The relay wrapper bb-plugin-saelmbot puts around automation reports/notices (rollover.ts REPORT_RELAY):
 // the reminder is about the finding, never the wrapper.
 const RELAY_HEADER = /^Automation (?:report|notice|failed)\b/;
-const RELAY_NOISE = /^(?:Your next reply is the alert|Finding:\s*$|Details:|About auto_|::inline-vis)/;
+const RELAY_NOISE = /^(?:Your next reply is the alert|Finding:\s*$|Details:|About auto_)/;
+const DIRECTIVE = /^:{2,3}[a-z][\w-]*\b/i;
+const META_LINE = /^(?:\u21a9\s*your ask\b|@thread:\S+\s*$)/i;
+const THREAD_TOKEN = /(?:\s+(?:on|in|at|from|see))?\s*@thread:\S+/g;
+
+function readableLine(line: string): string {
+  return line.replace(THREAD_TOKEN, "").replace(/\s{2,}/g, " ").trim();
+}
 
 export function reminderText(text: string): string {
-  let lines = text.split(/\r?\n/).map(line => line.replace(/^[\s#>*\-•]+/, "").replace(/\*\*|__|`/g, "").trim());
+  let lines = text.split(/\r?\n/).map(line => line.replace(/^[\s#>*\-\u2022]+/, "").replace(/\*\*|__|`/g, "").trim());
   const finding = lines.findIndex(line => /^Finding:\s*$/.test(line));
   if (RELAY_HEADER.test(lines.find(Boolean) ?? "") && finding >= 0) lines = lines.slice(finding + 1);
-  return lines.find(line => line && !RELAY_HEADER.test(line) && !RELAY_NOISE.test(line)
-    && !/^(?:(?:[A-Z]+_)*READY_|HANDOFF_|SESSION_OK\b)/.test(line))?.slice(0, 120) ?? "";
+  const said = lines.filter(line => line && !DIRECTIVE.test(line) && !META_LINE.test(line) && !RELAY_HEADER.test(line) && !RELAY_NOISE.test(line)
+    && !/^(?:(?:[A-Z]+_)*READY_|HANDOFF_|SESSION_OK\b)/.test(line)).map(readableLine);
+  return said.find(Boolean)?.slice(0, 120) ?? "";
 }

@@ -25,6 +25,7 @@ body { font-family: var(--font-sans); background: var(--background); color: var(
 .gallery figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .gallery figcaption { display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--foreground); font-weight: 550; }
 .gallery figcaption span { color: var(--muted-foreground); font-weight: 400; }
+.gallery-remind { width: min(360px, 100%); border: 1px solid var(--border); border-radius: 12px; background: var(--background); }
 .gallery-crew, .gallery-live { display: flex; flex-wrap: wrap; gap: 22px 26px; }
 .gallery-live { padding: 16px 8px; }
 .gallery-live figure { width: 104px; }

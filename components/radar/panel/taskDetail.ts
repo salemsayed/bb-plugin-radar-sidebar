@@ -4,6 +4,7 @@ import { stageTitle } from "../stage";
 import { askParts, capCut, capitalFirst, cutAtWord, plainNote, plainWorkerTitle, readerWords, sameJob, type AskParts, type OriginalOf } from "../workText";
 import type { TaskItem } from "./panelModel";
 import { CRITERIA } from "./taskWords";
+import { plainWake } from "../wakeText";
 
 const OUTCOME_CAP = 600;
 const CORE_CAPS = [300, 600];
@@ -12,6 +13,10 @@ const CLOSED_ONLY = /^(?:Done|Closed by (?:you|Salem)|Cancelled|Stopped)(?: (?:f
 const CLOSED_REVIEW = [/^Recorded done · owner review needed$/i, /^Recorded done · evidence needs review$/i];
 const NOTE_ID = /\s*\((?:reply |comment |chat )?note #?\d{6,}\)/gi;
 const STALE_WHILE_RUNNING = /^(?:Starts when|Not started yet|Its (?:browser test|next step) hasn't started|Queued\b|Next check\b)/i;
+
+function lineCut(line: string): boolean {
+  return line.length >= LINE_CAP - 1 && plainWake(line) === line;
+}
 
 function closedNote(task: BotTaskRow, reason: string): string {
   if (!isClosed(task.displayState)) return reason;
@@ -82,6 +87,6 @@ export function taskDetail(item: TaskItem, { now, botName, askerOf, originalOf }
     soFar: status.group === "working" || status.group === "stuck" ? task.progress?.done ?? "" : "",
     botNote: task.displayState === "waiting" && task.laterNote ? { text: readerWords(plainNote(task.laterNote.text)), at: task.laterNote.at } : null,
     standing: split?.asked ?? "",
-    latest: repeats ? "" : afterStop(capCut(note, task.line.length >= LINE_CAP - 1 ? 0 : Infinity)),
+    latest: repeats ? "" : afterStop(capCut(note, lineCut(task.line) ? 0 : Infinity)),
   };
 }

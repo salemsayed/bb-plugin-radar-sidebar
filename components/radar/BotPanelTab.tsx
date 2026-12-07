@@ -1,4 +1,4 @@
-import { DeskHistory } from "./DeskHistory";
+import { DeskHistory, usesDesks } from "./DeskHistory";
 import { useBotRoster } from "./useBotRoster";
 import { DeskThreads } from "./DeskThreads";
 import { Icon } from "@/components/ui/icon";
@@ -13,13 +13,13 @@ import { StaleLine } from "./StaleLine";
 import { asOf } from "./taskLines";
 import { applyNotNow, useNotNow } from "@/lib/notNow";
 import { applyUpdatesSeen, markAllUpdatesSeen, markUpdateSeen, useUpdatesSeen } from "@/lib/updatesSeen";
-import { UPDATE_KIND } from "./panel/status";
-import { updateTarget } from "./panel/UpdatesSection";
+import { updateMeta, updateTarget, updateTitle } from "./panel/updateWords";
 import { useBotWorkers } from "./useDispatchWorkers";
 import { ago } from "./elapsed";
 import { workerNames } from "./workText";
+import { askMeta, taskReason, waitDetail, waitMeta } from "./tabWords";
 import { StageFace } from "./StageFace";
-import { awaitedPerson, deskNeedLine, rowLook, stageText, stageTitle, taskAsk, waitLine } from "./stage";
+import { awaitedPerson, deskNeedLine, rowLook, stageText, stageTitle, taskAsk } from "./stage";
 import { boxAnswers, isRecommended, needItems, oneForm, type NeedItem, type StaleNote } from "./NeedsSummary";
 import { AnswerLabel, answerName } from "./AnswerLabel";
 import { answerRow } from "./answerRow";
@@ -70,19 +70,6 @@ function closedWord(task: BotTaskRow): string {
   return /^Closed by (?:Salem|you)\b/i.test(task.line) ? "Closed by you" : "Done";
 }
 
-function capitalize(text: string): string {
-  return text ? text[0]!.toUpperCase() + text.slice(1) : text;
-}
-
-
-function waitWhen(task: BotTaskRow, now: number, botName: string): string {
-  if (task.displayState === "offline") return "Its machine is off";
-  if (task.displayState === "ready" || /^filed\.\s*not started/i.test(task.line)) return "Not started yet";
-  const line = capitalize(waitLine(task, now, botName));
-  const who = awaitedPerson(task);
-  return who && !line.includes(who) ? `Waiting on ${who} · ${line[0]!.toLowerCase()}${line.slice(1)}` : line;
-}
-
 function busyWords(task: BotTaskRow, botName: string): string {
   if (task.displayState === "checking") return "Checking the result";
   if (task.displayState === "queued") return "Queued, starts soon";
@@ -90,8 +77,8 @@ function busyWords(task: BotTaskRow, botName: string): string {
   return stageText(task.line) || "Stuck";
 }
 
-function Row({ title, meta, detail, impact, target, messageSeq, here, done, live, ask, after, onOpen, onContinue }: {
-  title: string; meta: string; detail?: string; impact?: string; target: string | null; messageSeq?: number; here: string; done?: boolean; live?: boolean; ask?: boolean; after?: ReactNode;
+function Row({ title, meta, detail, impact, target, messageSeq, here, done, live, ask, after, aside, onOpen, onContinue }: {
+  title: string; meta: string; detail?: string; impact?: string; target: string | null; messageSeq?: number; here: string; done?: boolean; live?: boolean; ask?: boolean; after?: ReactNode; aside?: ReactNode;
   onOpen: (id: string, messageSeq?: number) => void; onContinue?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -105,9 +92,10 @@ function Row({ title, meta, detail, impact, target, messageSeq, here, done, live
     {opens || more ? <span className="bot-item-go" aria-hidden="true"><Icon name={opens ? "ArrowUpRight" : open ? "ChevronUp" : "ChevronDown"} aria-hidden="true" /></span> : null}
   </>;
   if (!opens && !more) return after ? <div className="bot-item-wrap" role="listitem" data-ask={ask || undefined}><div className={cls}>{body}</div>{after}</div> : <div className={cls} role="listitem">{body}</div>;
-  return <div className="bot-item-wrap" role="listitem" data-open={open || undefined} data-ask={ask && after ? "" : undefined}>
+  return <div className="bot-item-wrap" role="listitem" data-open={open || undefined} data-ask={ask && after ? "" : undefined} data-aside={aside ? "" : undefined}>
     <button type="button" className={cls} aria-label={`${title}.${impact ? ` ${impact}` : ""} ${meta}.${opens ? " Open its chat" : open ? " Hide details" : " Show details"}`} aria-expanded={opens ? undefined : open}
       onClick={() => opens ? onOpen(target!, messageSeq) : setOpen(value => !value)}>{body}</button>
+    {aside}
     {after}
     {open ? <div className="bot-item-more">
       {detail ? <p dir="auto">{detail}</p> : null}
@@ -155,20 +143,15 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
   };
   const shortName = shortBotName(bot.name);
   const cont = (task: BotTaskRow) => () => window.dispatchEvent(new CustomEvent("bb:orchestrator-mode:continue-task", { detail: { threadId: bot.coordinatorThreadId, taskId: task.id, label: stageTitle(task.title).slice(0, 80) } }));
-  const lineOf = (task: BotTaskRow) => {
-    const text = stageText(task.line).replace(/^(?:waiting (?:for|on) [^:]{1,40}|with the bot|working|queued|checking):\s*/i, "").replace(/\s*·\s*(?:wakes|next check)\b.*$/i, "").replace(/^\w/, c => c.toUpperCase());
-    return text && text.toLowerCase() !== stageTitle(task.title).toLowerCase() ? text : "";
-  };
   const hue = botStyle(bot.key, bot.name).hue;
   const updates = [...bot.updates].sort((a, b) => b.updatedAt - a.updatedAt);
   const jumpTo = (update: TaskUpdate) => (id: string, messageSeq?: number) => {
     void markUpdateSeen(bot.key, update);
     (updateTarget(update) === "desk" ? openDeskOrThread : go)(id, messageSeq);
   };
-  const updateMeta = (update: TaskUpdate) => [UPDATE_KIND[update.kind].words, update.summary, update.moveCount > 1 ? `${update.moveCount} moves` : "", ago(update.updatedAt, now)].filter(Boolean).join(" \u00b7 ");
   const askItems = new Map(needItems(one).map(item => [item.id, item]));
   const answer = (item: NeedItem, label: string) => {
-    armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
+    armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
     requestFill(item.threadId, label, boxAnswers(item), true, item.id);
     go(item.threadId, item.messageSeq);
   };
@@ -194,7 +177,7 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
       {asks.length || deskAsks.length ? <section aria-label="Needs you">
         <h3>Needs you</h3>
         <div role="list">
-          {asks.map(t => <Row key={t.id} ask title={oneForm(taskAsk(t), stageTitle(t.title), t.needs?.options?.length ?? 0)} meta={t.needs?.askedAt !== undefined ? `${stageTitle(t.title)} \u00b7 asked ${ago(t.needs.askedAt, now)}` : stageTitle(t.title)} impact={t.needs?.consequence ?? ""} messageSeq={t.needs?.messageSeq} target={t.needs?.threadId ?? t.conversationThreadId ?? null} here={here} onOpen={go} after={answersFor(t)} />)}
+          {asks.map(t => <Row key={t.id} ask title={oneForm(taskAsk(t), stageTitle(t.title), t.needs?.options?.length ?? 0)} meta={askMeta(t, now)} impact={t.needs?.consequence ?? ""} messageSeq={t.needs?.messageSeq} target={t.needs?.threadId ?? t.conversationThreadId ?? null} here={here} onOpen={go} after={answersFor(t)} />)}
           {deskAsks.map(d => <Row key={`desk:${d.id}`} ask title={deskNeedLine(d)} meta={`${d.label} \u00b7 ${ago(d.updatedAt, now)}`} target={d.threadId ?? null} here={here} onOpen={openDeskOrThread} />)}
         </div>
       </section> : null}
@@ -204,22 +187,22 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
           <button type="button" className="bot-updates-all" aria-label={`Mark all ${updates.length} updates seen`} onClick={() => { void markAllUpdatesSeen(bot.key, updates); }}>Mark all seen</button>
         </header>
         <div role="list">
-          {updates.map(u => <Row key={u.key} title={u.title || UPDATE_KIND[u.kind].words} meta={updateMeta(u)} target={u.threadId} messageSeq={u.messageSeq} here={here} onOpen={jumpTo(u)}
-            after={<div className="bot-update-acts"><button type="button" className="bot-item-continue" aria-label={`Mark ${u.title || UPDATE_KIND[u.kind].words} seen`} onClick={() => { void markUpdateSeen(bot.key, u); }}>Seen</button></div>} />)}
+          {updates.map(u => <Row key={u.key} title={updateTitle(u)} meta={updateMeta(u, now)} target={u.threadId} messageSeq={u.messageSeq} here={here} onOpen={jumpTo(u)}
+            aside={<button type="button" className="bot-item-continue bot-update-seen" aria-label={`Mark ${updateTitle(u)} seen`} onClick={() => { void markUpdateSeen(bot.key, u); }}>Seen</button>} />)}
         </div>
       </section> : null}
       <section aria-label="Now">
         <h3>Now</h3>
         {!known && (busyTasks.length || look.kind === "live") ? <p className="bot-quiet" aria-busy="true">{"\u00a0"}</p> : running.length || busyTasks.length ? <div role="list">
           {running.map(a => <Row key={a.threadId} live title={titleOf(a)} meta={a.startedAt != null ? `Started ${ago(a.startedAt, now)}` : "Worker"} target={a.threadId} here={here} onOpen={go} />)}
-          {busyTasks.map(t => <Row key={t.id} title={stageTitle(t.title)} meta={busyWords(t, shortName)} detail={lineOf(t)} target={t.conversationThreadId ?? null} here={here} onOpen={go} onContinue={cont(t)} />)}
+          {busyTasks.map(t => <Row key={t.id} title={stageTitle(t.title)} meta={busyWords(t, shortName)} detail={taskReason(t)} target={t.conversationThreadId ?? null} here={here} onOpen={go} onContinue={cont(t)} />)}
         </div> : <p className="bot-quiet">{snapshot.chat.has(bot.key) ? `${shortName} is replying in this chat.` : "Nothing running right now."}</p>}
       </section>
       {waiting.length ? <section aria-label="Waiting">
         <h3>Waiting</h3>
-        <div role="list">{waiting.map(t => <Row key={t.id} title={stageTitle(t.title)} meta={waitWhen(t, now, bot.name)} detail={lineOf(t)} target={t.conversationThreadId ?? null} here={here} onOpen={go} onContinue={cont(t)} />)}</div>
+        <div role="list">{waiting.map(t => <Row key={t.id} title={stageTitle(t.title)} meta={waitMeta(t, now, bot.name)} detail={waitDetail(t, now, bot.name)} target={t.conversationThreadId ?? null} here={here} onOpen={go} onContinue={cont(t)} />)}</div>
       </section> : null}
-      <DeskHistory key={bot.key} bot={bot.key} onOpen={openDeskOrThread} />
+      {usesDesks(bot, canonicalLinks) ? <DeskHistory key={bot.key} bot={bot.key} onOpen={openDeskOrThread} /> : null}
       <DeskThreads desks={panelDesks} now={now} onOpen={openDeskOrThread} />
       {(claims.byBot[bot.key] ?? []).length ? <section aria-label="Started by you">
         <h3>Started by you</h3>

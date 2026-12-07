@@ -72,6 +72,7 @@ export interface NeedItem {
   botKey: string;
   botName: string;
   what: string;
+  fullQuestion?: string;
   kind: "ask" | "desk" | "thread";
   at?: number;
   since?: "asked" | "open";
@@ -114,6 +115,7 @@ export function needItems(data: BotTasksData): NeedItem[] {
       const recommended = task.needs?.recommended ?? recommendedOption(options, task.needs?.question ?? "");
       const what = recommended ? withoutMarks(question) : question;
       items.push({ id: `ask:${task.id}`, botKey: bot.key, botName: bot.name, what: what || "Has a question for you", kind: "ask", title, ...(options.length ? { options } : {}),
+        ...(task.needs?.question.includes("\n") ? { fullQuestion: task.needs.question } : {}),
         ...(task.needs?.consequence ? { consequence: task.needs.consequence } : {}), ...(recommended && options.includes(recommended) ? { recommended } : {}),
         ...askTime(task), ...place, ...(task.needs?.questionId ? { notNowKey: task.needs.questionId } : {}), ...(questionInPanel(task) ? { inPanel: true } : {}), ...(isWorkerAsk(task) ? { worker: true } : {}) });
     }

@@ -1,10 +1,10 @@
-import { DeskHistory } from "../DeskHistory";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
 import { automationsHref } from "../automationsLink";
 import { BotMenu } from "../BotMenu";
+import { DeskHistory, usesDesks } from "../DeskHistory";
 import { BotTaskFace } from "../BotsView";
 import { botStyle } from "../bots";
 import { ago } from "../elapsed";
@@ -159,7 +159,6 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         <BotMenu thread={{ id: bot.coordinatorThreadId }} botName={bot.name} sheet={isCompactViewport} onShowThreads={() => { window.dispatchEvent(new Event("radar:show-all-threads")); onShowThreads?.(); }} onClose={onClose} />
       </nav>
       <PanelActionsReady.Provider value={actionsReady}><div className="dispatch-panel-body" ref={body}>
-        <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} />
         {model.asks.length || model.deskAsks.length ? <Section group="needs" title={GROUP_TITLE.needs} aside={model.asks.length + model.deskAsks.length}>
           <div className="panel-asks">
             {model.asks.map(item => <TaskAskCard key={item.key} item={item} bot={bot} context={context} current={isCurrent(item)} from={item.key === fromItem} onNavigate={onNavigate} onPark={park} />)}
@@ -173,6 +172,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         {model.desks.length ? <Section group="desks" title={GROUP_TITLE.desks} aside={model.desks.length}>{rows(model.desks)}</Section> : null}
         {model.yours.length ? <Section group="yours" title="Started by you" aside={model.yours.length}>{rows(model.yours)}</Section> : null}
         {model.later.length ? <Section group="later" title={GROUP_TITLE.later} aside={model.later.length}>{rows(model.later)}</Section> : null}
+        {usesDesks(bot, canonicalLinks) ? <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} /> : null}
         {openCount || detailStatus ? null : <p className="panel-quiet">{quietLine}</p>}
         {detailStatus === "error" && <p role="status">Couldn’t load work details. <button type="button" onClick={retryDetail}>Try again</button></p>}
         {detailStatus === "loading" && <p role="status">Loading work details…</p>}

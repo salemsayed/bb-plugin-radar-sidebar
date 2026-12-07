@@ -242,7 +242,9 @@ button.bot-item:hover { background: color-mix(in oklab, var(--foreground) 5%, tr
 .bot-updates-all:hover { color: var(--foreground); }
 .bot-updates-all:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 @media (pointer: coarse) { .bot-updates-all::before { content: ""; position: absolute; inset: -12px -8px; } }
-.bot-update-acts { padding: 0 10px 6px; }
+.bot-item-wrap[data-aside] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 4px; }
+.bot-item-wrap[data-aside] > :not(.bot-item, .bot-update-seen) { grid-column: 1 / -1; }
+.bot-update-seen { margin-inline-end: 6px; }
 .bot-item-wrap[data-open] { border-radius: 10px; background: color-mix(in oklab, var(--foreground) 4%, transparent); }
 .bot-item-ask { background: light-dark(#fff4dc, #3a2d10); }
 .bot-item-wrap[data-ask] { border-radius: 10px; background: light-dark(#fff4dc, #3a2d10); }
@@ -668,7 +670,6 @@ button.bot-item:hover { background: color-mix(in oklab, var(--foreground) 5%, tr
   .stage-needs-item[data-lined] { min-height: 44px; padding: 6px 10px; }
   .stage-needs li:is([data-lines="3"], [data-lines="4"]) > .stage-needs-item[data-lined] { padding-block: 4px; }
 }
-.radar-list-body:has(.stage-needs[data-open]), .stage:has(.stage-needs[data-open]) { padding-bottom: 0; }
 .stage:has(.stage-needs[data-open]) > .stage-needs-slot { margin-bottom: 2px; }
 .stage-needs-arrival > .radar-tasks-face { flex: none; }
 @media (pointer: coarse) {

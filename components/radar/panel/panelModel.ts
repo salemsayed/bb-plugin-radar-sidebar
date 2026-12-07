@@ -1,6 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { deskShown, isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotDesk, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink, type TaskUpdate } from "@/lib/botTasks";
 import { elapsed } from "../elapsed";
+import { formAsk } from "../formAsk";
 import { isQuestionRow, isStepAsk, needsTopic, questionTopic } from "../questions";
 import { stageText, stageTitle } from "../stage";
 import { shortAgo } from "../time";
@@ -55,6 +56,8 @@ function idleWait(task: BotTaskRow, bot: BotTasksBot, snapshot: WorkerSnapshot, 
 }
 
 function taskTitle(task: BotTaskRow): string {
+  const form = formAsk(task.needs?.question);
+  if (form) return isQuestionRow(task) ? questionTopic(form.headline) : stageTitle(task.title, task.outcome);
   if (task.displayState === "needs" && task.needs?.question && /\?/.test(task.needs.question)) return needsTopic(task.needs.question, stageTitle(task.title, task.outcome));
   if (isQuestionRow(task)) return questionTopic(task.needs?.question ?? task.title);
   return stageTitle(task.title, task.outcome);

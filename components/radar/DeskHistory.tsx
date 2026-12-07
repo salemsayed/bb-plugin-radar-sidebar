@@ -2,6 +2,7 @@ import { useState } from "react";
 import { experimental_useRpcQuery } from "@get-bb/plugin-sdk/app";
 import { z } from "zod";
 import { matchesSearch } from "@/lib/arabicSearch";
+import type { BotTasksBot, CanonicalDeskLink } from "@/lib/botTasks";
 
 const contract = {
   bot_desk_history: {
@@ -13,6 +14,10 @@ const contract = {
 };
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+export function usesDesks(bot: Pick<BotTasksBot, "desks" | "updates">, canonicalLinks?: readonly CanonicalDeskLink[]): boolean {
+  return bot.desks.length > 0 || (canonicalLinks?.length ?? 0) > 0 || bot.updates.some(update => update.key.startsWith("desk:"));
+}
 
 export function matchingThreads<T extends { title: string }>(rows: readonly T[], query: string): T[] {
   return rows.filter(row => matchesSearch([row.title], query));

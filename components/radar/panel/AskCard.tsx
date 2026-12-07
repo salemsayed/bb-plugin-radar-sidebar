@@ -13,6 +13,7 @@ import { answerHint } from "../answerHint";
 import { answerRow } from "../answerRow";
 import { ago } from "../elapsed";
 import { FitLines } from "../FitLines";
+import { formAsk } from "../formAsk";
 import { Isolated } from "../Isolated";
 import { askPlace, fitWhat, notNowLabel, oneForms } from "../NeedsSummary";
 import { isQuestionRow } from "../questions";
@@ -79,6 +80,7 @@ export function TaskAskCard({ item, bot, context, current, from = false, onNavig
   const untitled = whole.toLowerCase().startsWith(`${title.toLowerCase()} \u00b7 `) ? whole.slice(title.length + 3) : whole;
   const asked = options.length ? untitled.replace(OPTIONS_TAIL, "") : untitled;
   const named = !flat(asked).startsWith(flat(title.replace(/\u2026$/, ""))) && !isQuestionRow(task);
+  const form = formAsk(task.needs?.question);
   const askedAt = task.needs?.askedAt;
   const when = askedAt === undefined ? "" : `asked ${ago(askedAt, context.now)}`;
   const meta = [named ? title : "", named ? when : capitalFirst(when)].filter(Boolean);
@@ -131,7 +133,7 @@ export function TaskAskCard({ item, bot, context, current, from = false, onNavig
     onNavigate(bot.coordinatorThreadId);
   };
   return <AskShell itemKey={item.key} current={current} from={from} onOpen={go} spoken={`${title}. ${asked}`} meta={meta}
-    question={<FitLines className="panel-ask-fit" forms={oneForms(asked, QUESTION_FORMS, title, options.length)} />}
+    question={form ? <><span className="panel-ask-fit" dir="auto"><Isolated text={form.headline} /></span><span className="panel-ask-about" dir="auto"><Isolated text={form.summary} /></span></> : <FitLines className="panel-ask-fit" forms={oneForms(asked, QUESTION_FORMS, title, options.length)} />}
     foot={<>
       <div className="panel-ask-foot">
         {isQuestionRow(task) ? <span /> : <button type="button" className="panel-more" aria-expanded={open} onClick={() => setOpen(value => !value)}>Details<Icon name="ChevronDown" aria-hidden="true" /></button>}

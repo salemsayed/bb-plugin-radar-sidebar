@@ -34,7 +34,7 @@ export function rowId(q: Pick<Question, "id" | "needId">): string {
 export function questionRow(q: Question, observedAt: number) {
   const options = q.options ?? [];
   return {
-    id: rowId(q), bot: q.bot ?? "", title: q.question, displayState: q.state === "later" ? "waiting" as const : "needs" as const, line: q.question, waitFor: "you",
+    id: rowId(q), bot: q.bot ?? "", title: q.question.split("\n")[0]!.trim() || q.question, displayState: q.state === "later" ? "waiting" as const : "needs" as const, line: q.question, waitFor: "you",
     ...(q.state === "later" && q.wakeAt !== undefined ? { wakeAt: q.wakeAt } : {}),
     ageMs: Math.max(0, observedAt - q.askedAt), conversationThreadId: null,
     needs: { questionId: q.id, threadId: q.threadId, interactionId: q.interactionId ?? "", question: q.question, askedAt: q.askedAt,

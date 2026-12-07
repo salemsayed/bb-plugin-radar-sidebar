@@ -9,9 +9,9 @@ export function ReminderTimePicker({ now, busy = false, onChoose, onCancel }: {
   const [error, setError] = useState<string | null>(null);
   return <div className="radar-reminder-picker">
     <small>Times in Cairo</small>
-    {reminderChoices(now).map(choice => <button type="button" key={choice.label} disabled={busy || choice.disabled}
-      onClick={() => onChoose(choice.until)}>{choice.label}</button>)}
-    <button type="button" disabled={busy} aria-expanded={custom} onClick={() => setCustom(value => !value)}>Pick a date…</button>
+    {reminderChoices(now).map(choice => <button type="button" className="radar-reminder-choice" key={choice.label} aria-label={choice.label} disabled={busy || choice.disabled}
+      onClick={() => onChoose(choice.until)}><span>{choice.day}</span><span className="radar-reminder-time">{choice.time}</span></button>)}
+    <button type="button" className="radar-reminder-choice" disabled={busy} aria-expanded={custom} onClick={() => setCustom(value => !value)}><span>Pick a date…</span></button>
     {custom ? <form onSubmit={event => {
       event.preventDefault();
       try {

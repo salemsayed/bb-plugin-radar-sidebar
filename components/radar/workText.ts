@@ -1,4 +1,5 @@
 import { askKind, botWords, botWordsShown, keepsCase, requestsSomething, userWordsShown } from "./displayText";
+import { plainWake } from "./wakeText";
 
 const TECHNICAL_ID = /\s*\b(?:thr|env|proj|host|notif|auto|ptask|evt)_[a-z0-9_-]{6,}\b/gi;
 const HASH = "(?=[0-9a-f]*\\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}";
@@ -143,7 +144,7 @@ export function plainDates(text: string, now = Date.now()): string {
 }
 
 export function plainNote(text: string, keepNames = false): string {
-  return plainDates(plainText(botFiles(botWords(text), keepNames)));
+  return plainDates(plainText(botFiles(botWords(plainWake(text)), keepNames)));
 }
 
 const GITHUB_STATE: Record<string, string> = { MERGEABLE: "can merge", CONFLICTING: "has conflicts", UNSTABLE: "checks unstable", BEHIND: "behind the main branch" };
