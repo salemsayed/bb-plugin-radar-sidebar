@@ -120,13 +120,15 @@ async function scenariosOneToSix() {
   const reopened = row?.waitReason !== "Waiting on Sherif confirmation" && (row?.state === "active" && row.waitReason === null || row?.state === "waiting" && row.statusLine === STOPPED_LINE);
   check("2. Direct topic lifecycle", "Salem replying directly in topic transitions it back to active", reopened, `state=${row?.state}, status=${row?.statusLine}`);
 
-  const mainTurnsBeforeDone = iso.messages(erbareeq.coordinator).filter(m => m.from !== "bot").length;
+  const beforeDone = iso.lastSeq(erbareeq.coordinator, "client/turn/requested");
   iso.json(["saelmbot", "topics", "done", taskTopic.threadId, "--summary", "Deployed return 5454 fix and verified sync"]);
+  const reported = await iso.until("topic report in the bot chat", () => iso.requested(erbareeq.coordinator, beforeDone, "Fix return 5454 sync · topic finished"), 45_000).catch(() => 0);
   await sleep(1500);
   row = iso.rpc("orchestrator-mode", "topic_list", { bot: "erbareeq" }).topics.find(t => t.threadId === taskTopic.threadId);
-  const mainTurnsAfterDone = iso.messages(erbareeq.coordinator).filter(m => m.from !== "bot").length;
+  const doneNotes = iso.messages(erbareeq.coordinator, beforeDone).filter(m => m.from !== "bot");
   const holds = iso.coreQuery("SELECT COUNT(*) AS n FROM task_completion_decisions WHERE thread_id=?", taskTopic.threadId)[0]?.n ?? 0;
-  check("2. Direct topic lifecycle", "topic_done settles immediately with 0 completion holds and 0 main-chat receipts", row?.state === "done" && holds === 0 && mainTurnsAfterDone === mainTurnsBeforeDone, `state=${row?.state}, holds=${holds}, mainDelta=${mainTurnsAfterDone - mainTurnsBeforeDone}`);
+  check("2. Direct topic lifecycle", "topic_done settles at once with 0 completion holds and exactly one topic report to the bot", row?.state === "done" && holds === 0 && !!reported && doneNotes.length === 1 && doneNotes[0].hidden,
+    `state=${row?.state}, holds=${holds}, notes=${doneNotes.length}, label="${doneNotes[0]?.text ?? ""}"`);
 
   const mainTurnsBeforeAuto = iso.messages(erbareeq.coordinator).filter(m => m.from !== "bot").length;
   iso.rpc("saelmbot-automations", "harness_automation_notice", {
@@ -301,6 +303,22 @@ async function realCoordinatorDelegates() {
   const banned = tools.filter(tool => tool === "task_start" || tool === "auto_effort_spawn");
   check(S, "No task_start, no auto_effort_spawn and no legacy worker or task", tools.includes("open_topic") && !banned.length && !legacy.children.length && !legacy.tasks.length,
     `tools=${tools.join(",") || "none"}, children=${legacy.children.join(",") || "none"}, tasks=${legacy.tasks.length}`);
+  if (!opened) return;
+
+  await iso.idle(opened.threadId, 60_000).catch(error => log(`Real Bot topic still busy: ${error.message}`));
+  const beforeReport = iso.lastSeq(real.coordinator, "client/turn/requested");
+  const topicCount = topicsOf("realbot").length;
+  iso.json(["saelmbot", "topics", "done", opened.threadId, "--summary", "Invoice 54980 synced after fixing the tax-code mapping; ERP shows it"]);
+  const noteSeq = await iso.until("the finished topic's report reaching the real coordinator", () => iso.requested(real.coordinator, beforeReport, "· topic finished"), 60_000, 1_000).catch(() => 0);
+  await iso.idle(real.coordinator, REAL_DEADLINE_MS).catch(error => log(`Real Bot coordinator still busy after the report: ${error.message}`));
+  const replies = iso.messages(real.coordinator, noteSeq).filter(m => m.from === "bot" && m.text.trim());
+  const report = replies.map(m => m.text).join("\n");
+  const quiet = /^Nothing new/i.test(report.trim());
+  check(S, "When the topic finishes, the real coordinator writes Salem its own report in its chat", !!noteSeq && !!report && !quiet && /54980/.test(report) && report.includes(opened.threadId),
+    `note=${noteSeq ? "yes" : "no"}, reply="${report.replace(/\s+/g, " ").slice(0, 160)}"`);
+  const later = toolCalls(real.coordinator, noteSeq);
+  check(S, "Reporting the finished topic starts no new topic or worker", topicsOf("realbot").length === topicCount && !later.some(tool => ["open_topic", "task_start", "auto_effort_spawn"].includes(tool)),
+    `topics=${topicsOf("realbot").length - topicCount} new, tools=${later.join(",") || "none"}`);
 }
 
 async function deskBackfill() {
