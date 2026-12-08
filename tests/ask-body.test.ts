@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askBody } from "../components/radar/askBody";
+import { askBody, shortAsk } from "../components/radar/askBody";
 
 const STORE = "Item 15 is live: the footer shows the policy links once.\n\nAudit item 16 of 17 (P2): company name. True, two names on the site:\n- Footer and privacy policy: «احمد وشريف مهدي وشركاهم (الربيع للأدوات الكهربائية)». It's also the legal name on our Meta business verification.\n- About page: «أحمد سيد عبدالجواد وشركاه للربيع للأدوات الكهربائية».\nMy recommendation: use the footer name on the About page too (only the name changes, twice). The audit's full About page rewrite with showroom photos is a separate, bigger job, so skip it unless you want it.\nWhich is the legal company name?";
 
@@ -27,4 +27,15 @@ test("a distinct title stays, numbered lists keep their numbers, and only a clos
   assert.equal(listed.asking, null, "a question followed by its choices stays in place");
   assert.deepEqual(listed.blocks.map(b => b.kind), ["text", "list"]);
   assert.deepEqual(askBody("Path: /home/x\n-5% is the cap\nOK to go ahead.").blocks.map(b => b.kind), ["text", "text", "text"], "a dash without a space is not a list");
+});
+
+test("a long single paragraph gets the readable layout and its closing question sentence is held apart, while a short ask stays one line", () => {
+  assert.equal(shortAsk("Send the draft to Sherif as written?"), true);
+  const long = "Ads audit 1 of 8, the factory (biggest money item). Today's runs passed 0 of 36, 4 of 54, 10 of 48. My fix: drop layout A and cap tries at 6 per product a day. Apply it as recommended?";
+  assert.equal(shortAsk(long), false);
+  const body = askBody(long);
+  assert.equal(body.asking, "Apply it as recommended?");
+  assert.deepEqual(body.blocks, [{ kind: "text", text: "Ads audit 1 of 8, the factory (biggest money item). Today's runs passed 0 of 36, 4 of 54, 10 of 48. My fix: drop layout A and cap tries at 6 per product a day." }]);
+  assert.equal(askBody("Totals are EGP 1,039.5 and 2.5 kg per box. Order 10 now?").asking, "Order 10 now?", "decimals do not split sentences");
+  assert.equal(askBody("المخزن جاهز. هل أطبع الملصقات؟").asking, "هل أطبع الملصقات؟");
 });
