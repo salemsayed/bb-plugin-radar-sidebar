@@ -396,6 +396,12 @@ function personWait(line: string): string {
 const BOT_DOER = /^(Lab|Home|Bricks|Work|ERBareeq|Security|Personal)(?: Bot)?(?:'s)?\s+(?:bot\s+)?[a-z]+s?\b/;
 const BOT_ASKER = /^\W{0,3}(Lab|Home|Bricks|Work|ERBareeq|Security|Personal) Bot (?:asks|handed|relayed|requests)\b/;
 
+export function holderName(holder: string | undefined): string {
+  const name = holder?.trim() ?? "";
+  if (!name) return "";
+  return /^salem$/i.test(name) ? "You" : capitalFirst(name);
+}
+
 export function waitingOn(line: string, outcome = "", asked = ""): string {
   const reason = line.replace(/^Waiting for [^:]{1,30}:\s*/, "");
   const person = personWait(reason);

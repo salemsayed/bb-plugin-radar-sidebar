@@ -32,7 +32,7 @@ export const taskSchema = z.object({
   needs: z.object({ questionId: z.string().optional(), threadId: z.string(), interactionId: z.string(), question: z.string(), options: z.array(z.string()).optional(), askedAt: z.number().optional(), messageSeq: z.number().optional(), consequence: z.string().optional(), recommended: z.string().optional() }).optional(),
   later: z.object({ reason: z.enum(["answered", "not-now"]).catch("not-now"), at: z.number(), threadId: z.string().optional(), messageSeq: z.number().optional(), questionId: z.string().optional() }).optional(),
   laterNote: z.object({ at: z.number(), text: z.string() }).optional(),
-  waitOn: z.string().optional(),
+  holder: z.string().optional(),
   runningForMs: z.number().optional(),
   progress: z.object({ done: z.string(), now: z.string(), forMs: z.number() }).optional().catch(undefined),
   alert: z.object({ kind: z.enum(["quiet", "stuck"]), forMs: z.number() }).optional().catch(undefined),

@@ -3,9 +3,9 @@ import { clearsLine } from "../taskLines";
 import { ago, elapsed } from "../elapsed";
 import { deskNeedLine, laterNoteHead } from "../stage";
 import { deskLabel, deskParts } from "./deskPresentation";
-import { cardStatus, checksLine, dayAndTime, type IdleWait } from "./taskWords";
+import { cardStatus, checksLine, dayAndTime, waitReason, type IdleWait } from "./taskWords";
 
-export type Group = "needs" | "stuck" | "working" | "waiting" | "desks" | "later" | "done";
+export type Group = "needs" | "stuck" | "working" | "waiting" | "people" | "followUps" | "desks" | "later" | "done";
 export type Mark = "ask" | "ready" | "stuck" | "working" | "waiting" | "queued" | "later" | "info" | "done" | "ended";
 
 export interface Status {
@@ -16,7 +16,7 @@ export interface Status {
   tone?: DeskTone;
 }
 
-export const GROUP_TITLE: Record<Group, string> = { needs: "Needs you", stuck: "Stuck", working: "Working", waiting: "Waiting", desks: "Open desks", later: "Later", done: "Done" };
+export const GROUP_TITLE: Record<Group, string> = { needs: "Needs you", stuck: "Stuck", working: "Working", waiting: "Waiting", people: "Waiting on people", followUps: "The bot follows up", desks: "Open desks", later: "Later", done: "Done" };
 
 const QUEUED = "Queued for a free worker";
 
@@ -59,7 +59,8 @@ export function taskStatus({ task, running, now, waitsOn, botName }: TaskStatusI
   if (/^Queued/.test(line) || state === "queued") return { group: "waiting", mark: "queued", words: QUEUED, note: task.retryAt !== undefined && task.retryAt > now ? checksLine(task.retryAt, now).replace(/^next check/, "next try") : "starting soon" };
   if (/^Filed\. Not started/.test(line) || state === "ready") return { group: "waiting", mark: "queued", words: "Not started", note: "" };
   if (task.laterNote) return { group: "waiting", mark: "waiting", words: laterNoteHead(task.laterNote.text), note: dayAndTime(task.laterNote.at, now) };
-  return { group: "waiting", mark: "waiting", ...said };
+  const reason = waitReason(task);
+  return { group: "waiting", mark: "waiting", ...(reason ? { words: reason, note: task.wakeAt !== undefined ? checksLine(task.wakeAt, now) : "" } : said) };
 }
 
 export { deskParts } from "./deskPresentation";

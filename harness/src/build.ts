@@ -63,7 +63,7 @@ export const tasks = {
   },
   waitingOnSomeone(common: Common, reason: string, on: string | undefined, wakeAt?: number): TaskInput {
     const wake = wakeAt !== undefined ? ` · wakes ${clock(wakeAt)}` : " · no wake set";
-    return { ...base(common), displayState: "waiting", line: `Waiting for someone else: ${reason}${wake}`, waitFor: "someone else", ...(on ? { waitOn: on } : {}), ...(wakeAt !== undefined ? { wakeAt } : {}) };
+    return { ...base(common), displayState: "waiting", line: `Waiting for someone else: ${reason}${wake}`, waitFor: "someone else", ...(on ? { holder: on } : {}), ...(wakeAt !== undefined ? { wakeAt } : {}) };
   },
   waitingOnRun(common: Common, reason: string): TaskInput {
     return { ...base(common), displayState: "waiting", line: `Waiting for the bot: ${reason} · wakes on automation-run`, waitFor: "the bot" };

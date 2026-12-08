@@ -126,9 +126,9 @@ test("panelModel separates desks from working/waiting tasks and deduplicates des
     });
   }
 
-  // Waiting has ONLY the waiting task (not Sherif desk)
-  assert.equal(model.waiting.length, 1);
-  assert.equal(model.waiting[0]?.kind, "task");
+  assert.equal(model.people.length, 0);
+  assert.equal(model.followUps.length, 1);
+  assert.equal(model.followUps[0]?.kind, "task");
 
   // Active desks has ONLY Sherif (R-000287 was deduped onto t1; Feedback #38 is in deskAsks)
   assert.deepEqual(model.desks.map(d => d.desk.id), ["chat:sherif"]);
@@ -141,7 +141,7 @@ test("panelModel separates desks from working/waiting tasks and deduplicates des
     [
       ["needs", 1, "needs you"],
       ["working", 2, "working"],
-      ["waiting", 1, "waiting"],
+      ["followUps", 1, "bot follow-up"],
       ["desks", 1, "desk"],
     ],
   );
@@ -278,7 +278,8 @@ test("panelModel deduplicates waiting desks against waiting tasks by explicit de
         outcome: "Sherif approves the factory video tutorial",
         displayState: "waiting",
         line: "Waiting for someone else: The video is with Sherif; waiting for his comments or approval.",
-        waitOn: "Sherif's comments or approval",
+        waitFor: "someone else",
+        holder: "Sherif",
         wakeAt: tomorrow10,
         ageMs: 3_600_000,
         conversationThreadId: null,
@@ -291,7 +292,8 @@ test("panelModel deduplicates waiting desks against waiting tasks by explicit de
         title: "Credit note in ERP",
         displayState: "waiting",
         line: "Waiting on Mido",
-        waitOn: "Mido",
+        waitFor: "someone else",
+        holder: "Mido",
         wakeAt: tomorrow10 + 3_600_000,
         ageMs: 3_600_000,
         conversationThreadId: null,
@@ -361,9 +363,9 @@ test("panelModel deduplicates waiting desks against waiting tasks by explicit de
   };
 
   const model = panelModel({ bot, snapshot, now, yours: [] });
-  assert.equal(model.waiting.length, 2);
-  const video = model.waiting.find(i => i.kind === "task" && i.task.id === "t_video");
-  const tagged = model.waiting.find(i => i.kind === "task" && i.task.id === "t_tagged");
+  assert.deepEqual(model.people.map(i => [i.task.id, i.holder]), [["t_tagged", "Mido"], ["t_video", "Sherif"]]);
+  const video = model.people.find(i => i.task.id === "t_video");
+  const tagged = model.people.find(i => i.task.id === "t_tagged");
   assert.equal(video?.kind, "task");
   assert.equal(tagged?.kind, "task");
   if (video?.kind === "task") {

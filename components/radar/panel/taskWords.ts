@@ -1,8 +1,8 @@
 import { isClosed, STATE_LABEL, type Attempt, type BotTaskRow } from "@/lib/botTasks";
 import { clearsLine, clockFormatter, clearsWeekdayFormatter, rowDetail } from "../taskLines";
 import { elapsed } from "../elapsed";
-import { laterLine, runBeforeCheck, scheduledWait, taskAsk } from "../stage";
-import { plainQueue, waitingOn } from "../workText";
+import { awaitedPerson, laterLine, runBeforeCheck, scheduledWait, stageText, taskAsk } from "../stage";
+import { capitalFirst, plainQueue } from "../workText";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
 export function checksLine(at: number, now: number) {
@@ -55,7 +55,7 @@ export function cardStatus(task: BotTaskRow, running: Attempt[], now: number, wa
     const when = checksLine(task.wakeAt, now);
     const line = when.startsWith("next check ") ? `Next check ${when.slice(11)}${afterRun(task)}` : `Check ${when}`;
     if (task.waitFor !== "someone else") return line;
-    const who = task.waitOn ?? waitingOn(task.line, task.outcome, task.ask?.excerpt);
+    const who = awaitedPerson(task);
     return `${who ? `Waiting on ${who}` : "Waiting on someone else"} · ${line[0]!.toLowerCase()}${line.slice(1)}`;
   }
   const line = task.line;
@@ -75,11 +75,25 @@ export function cardStatus(task: BotTaskRow, running: Attempt[], now: number, wa
   const scheduled = scheduledWait(line);
   if (scheduled === IDLE_WAIT && !running.length && waitsOn) return waitsOn.running ? `Waits for the ${waitsOn.title} worker to finish` : `Its worker is idle${waitsOn.idleFor ? ` for ${waitsOn.idleFor}` : ""} · ${NO_CHECK}`;
   if (scheduled) return scheduled;
-  if (task.waitFor === "someone else") { const who = task.waitOn ?? waitingOn(task.line, task.outcome, task.ask?.excerpt); return `${who ? `Waiting on ${who}` : "Waiting on someone else"} · ${NO_CHECK}`; }
+  if (task.waitFor === "someone else") { const who = awaitedPerson(task); return `${who ? `Waiting on ${who}` : "Waiting on someone else"} · ${NO_CHECK}`; }
   if (state === "offline") return "Machine off";
   if (state === "queued") return "Queued";
   return `Waiting on ${task.waitFor === "you" ? "you" : "the bot"} · ${NO_CHECK}`;
 }
+export function detailReason(text: string): string {
+  return capitalFirst(plainQueue(text).replace(/^(?:You answered [^·]{1,40} · bot to follow up|Later \(you chose Not now [^()]{1,40}\)):\s*/i, "It asked you: ").replace(/^Waiting for (?:someone else|the bot|you|a worker):\s*/i, "").replace(/^You:\s+/i, "Your ask: ").replace(/(?:\s*·\s*(?:wakes?\b[^·]*|next check [^·]+|no wake set|untou\w*[^·]*|retry\b[^·]*))+\s*$/i, "").replace(/\s*·\s*$/, "").trim());
+}
+
+const WAIT_REASON = /^Waiting for (?:someone else|the bot|you):\s*\S/i;
+
+export function waitReason(task: Pick<BotTaskRow, "line">): string {
+  return WAIT_REASON.test(task.line) ? detailReason(stageText(task.line)) : "";
+}
+
+export function waitsOnPeople(task: Pick<BotTaskRow, "waitFor">): boolean {
+  return task.waitFor === "someone else" || task.waitFor === "you";
+}
+
 export function attemptStatus(attempt: Attempt, now: number): string {
   if (attempt.state === "running") return attempt.startedAt == null ? "working" : elapsed(attempt.startedAt, now) === "now" ? "just started" : `working for ${elapsed(attempt.startedAt, now)}`;
   if (attempt.state === "unknown") return "";

@@ -50,19 +50,23 @@ export function WorkRow({ item, bot, context, current, onNavigate, onOpenDesk, o
   };
   const detailsId = `panel-details-${task.id}`;
   const parked = task.later?.reason === "not-now";
+  const pill = !closed && !parked && (question || item.status.group === "stuck");
+  const continueLink = !closed && !parked && !pill;
   return <li className="panel-row" data-item={item.key} data-mark={item.status.mark} data-open={open || undefined}>
     <button type="button" className="panel-row-main" aria-current={current ? "page" : undefined} aria-expanded={open} aria-controls={open ? detailsId : undefined} aria-label={`${spoken}. ${open ? "Hide" : "Show"} details`} onClick={() => setOpen(value => !value)}>
       <StatusMark mark={item.status.mark} /><Copy item={item} />
     </button>
     <span className="panel-row-acts">
     {parked ? <ParkPill parked label={notNowLabel({ botName: bot.name, title, what: question ? task.needs?.question ?? title : title, options: task.needs?.options })} itemKey={task.later?.questionId ?? ""} hint="" onPark={onPark} /> : null}
-    {closed || parked ? null : <ContinuePill label={outside ? "Reply" : "Continue"} name={outside ? `Reply to ${title} in the bot's chat` : `Continue ${title}`} hint={outside ? "The bot asked this outside its chat; reply to it in its chat" : question ? "Answer in the bot's chat" : "Continue in the bot's chat"} onClick={proceed} />}
+    {pill ? <ContinuePill label={outside ? "Reply" : "Continue"} name={outside ? `Reply to ${title} in the bot's chat` : `Continue ${title}`} hint={outside ? "The bot asked this outside its chat; reply to it in its chat" : question ? "Answer in the bot's chat" : "Continue in the bot's chat"} onClick={proceed} />
+      : item.holder ? <span className="panel-row-holder" dir="auto" data-you={item.holder === "You" || undefined} title={`Waiting on ${item.holder === "You" ? "you" : item.holder}`}><Isolated text={item.holder} /></span> : null}
     </span>
     {open ? <div className="panel-details" id={detailsId}>
       <TaskDetails item={item} context={context} onOpen={onNavigate} />
       {item.sourceDesk ? <div className="panel-links"><button type="button" className="panel-link" onClick={() => (onOpenDesk ?? onNavigate)(item.sourceDesk!.threadId)}>Open source desk ({item.sourceDesk.label})</button></div> : null}
       {closed ? <div className="panel-links"><button type="button" className="panel-link" onClick={() => onNavigate(task.conversationThreadId ?? bot.coordinatorThreadId)}>Open the chat where this was done</button></div> : null}
       {parked ? <div className="panel-links"><button type="button" className="panel-link" onClick={proceed}>{task.later?.messageSeq !== undefined || task.needs?.messageSeq !== undefined ? "Open question in chat" : "Continue in chat"}</button></div> : null}
+      {continueLink ? <div className="panel-links"><button type="button" className="panel-link" onClick={proceed}>Continue in chat</button></div> : null}
     </div> : null}
   </li>;
 }

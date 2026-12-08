@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
@@ -17,12 +17,13 @@ import { usePanelWork } from "./usePanelWork";
 import { PanelActionsReady } from "./PanelActionsReady";
 import { DeskAskCard, TaskAskCard, type Navigate, type Park } from "./AskCard";
 import { DoneSection } from "./DoneSection";
+import { FollowUpsSection } from "./FollowUpsSection";
 import type { StaleNote } from "../NeedsSummary";
 import { StaleLine } from "../StaleLine";
 import { panelModel, panelTally, type WorkItem } from "./panelModel";
+import { PanelTally } from "./PanelTally";
 import { Section } from "./Section";
 import { GROUP_TITLE, type Group } from "./status";
-import { StatusMark } from "./StatusMark";
 import type { DetailContext } from "./taskDetail";
 import { WorkRow } from "./WorkRow";
 
@@ -32,7 +33,6 @@ const PANEL_WIDTH = 400;
 const EDGE = 12;
 const PREFERRED_PANEL = 760;
 const SETTLE_MS = 450;
-const TALLY_MARK = { needs: "ask", stuck: "stuck", working: "working", waiting: "waiting", desks: "info", later: "later", done: "done" } as const;
 
 function anchoredStyle(anchor: PanelAnchor): CSSProperties {
   const left = anchor.align === "end" ? anchor.x - PANEL_WIDTH : anchor.x;
@@ -66,6 +66,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
   const drag = useRef<number | null>(null);
   const openingUntil = useRef(isCompactViewport ? performance.now() + SETTLE_MS : 0);
   const parkUntil = useRef(0);
+  const [followUpsOpen, setFollowUpsOpen] = useState(false);
   useEffect(() => {
     if (document.activeElement !== panel.current && panel.current?.contains(document.activeElement)) return;
     const from = fromItem ? panel.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(fromItem)}"]`) : null;
@@ -106,7 +107,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
   const showTopics = hasTopics(bot) && (openTopicRows.length > 0 || (bot.archivedTopicsCount ?? 0) > 0);
   const tally = panelTally(model);
   const context: DetailContext = { now, botName: bot.name, askerOf, originalOf };
-  const openCount = model.asks.length + model.deskAsks.length + model.stuck.length + model.working.length + model.waiting.length + model.desks.length + model.later.length + model.yours.length + openTopicRows.length;
+  const openCount = model.asks.length + model.deskAsks.length + model.stuck.length + model.working.length + model.people.length + model.followUps.length + model.desks.length + model.later.length + model.yours.length + openTopicRows.length;
   const lastDone = model.doneToday[0] ?? model.doneEarlier[0];
   const park: Park = (from, act) => {
     const holder = from.closest<HTMLElement>("[data-item]");
@@ -117,7 +118,10 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
     void act();
     requestAnimationFrame(() => ((next?.isConnected ? next.querySelector<HTMLElement>("button") : null) ?? panel.current)?.focus({ preventScroll: false }));
   };
-  const jump = (group: Group) => body.current?.querySelector<HTMLElement>(`[data-group="${group}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const jump = (group: Group) => {
+    if (group === "followUps") setFollowUpsOpen(true);
+    requestAnimationFrame(() => body.current?.querySelector<HTMLElement>(`[data-group="${group}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   const isCurrent = (item: WorkItem) => !!activeThreadId && (item.kind === "task" ? item.task.conversationThreadId === activeThreadId : item.kind === "desk" ? item.desk.threadId === activeThreadId : item.threadId === activeThreadId);
   const deskNavigate = onOpenDesk ?? onNavigate;
   const rows = (items: readonly WorkItem[]) => <ul className="panel-rows">{items.map(item => <WorkRow key={item.key} item={item} bot={bot} context={context} current={isCurrent(item)} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}</ul>;
@@ -151,7 +155,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         <div><h2>{bot.name}</h2></div>
         <button className="dispatch-close" aria-label={`Close ${bot.name}`} onClick={onClose}><Icon name="X" aria-hidden="true" /></button>
       </header>
-      {tally.length ? <p className="panel-tally">{tally.map(part => <button key={part.group} type="button" className="panel-tally-part" data-group={part.group} title={`Jump to ${GROUP_TITLE[part.group]}`} onClick={() => jump(part.group)}><StatusMark mark={TALLY_MARK[part.group]} /><b>{part.count}</b> {part.label}</button>)}</p>
+      {tally.length ? <PanelTally tally={tally} onJump={jump} />
         : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : openTopicRows.length ? `${openTopicRows.length} ${openTopicRows.length === 1 ? "open topic" : "open topics"}` : "Nothing open"}</p>}
       {stale ? <StaleLine stale={stale} className="panel-stale" /> : null}
       <nav className="dispatch-panel-actions" aria-label={`${bot.name} actions`}>
@@ -168,7 +172,8 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
         </Section> : null}
         {model.stuck.length ? <Section group="stuck" title={GROUP_TITLE.stuck} aside={model.stuck.length}>{rows(model.stuck)}</Section> : null}
         {model.working.length ? <Section group="working" title={GROUP_TITLE.working} aside={workingAside}>{rows(model.working)}</Section> : null}
-        {model.waiting.length ? <Section group="waiting" title={GROUP_TITLE.waiting} aside={model.waiting.length}>{rows(model.waiting)}</Section> : null}
+        {model.people.length ? <Section group="people" title={GROUP_TITLE.people} aside={model.people.length}>{rows(model.people)}</Section> : null}
+        <FollowUpsSection items={model.followUps} open={followUpsOpen} now={now} onToggle={() => setFollowUpsOpen(value => !value)} renderRows={rows} />
         {model.desks.length ? <Section group="desks" title={GROUP_TITLE.desks} aside={model.desks.length}>{rows(model.desks)}</Section> : null}
         {model.yours.length ? <Section group="yours" title="Started by you" aside={model.yours.length}>{rows(model.yours)}</Section> : null}
         {model.later.length ? <Section group="later" title={GROUP_TITLE.later} aside={model.later.length}>{rows(model.later)}</Section> : null}

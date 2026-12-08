@@ -1,7 +1,7 @@
 import { answerOptions, deskTitle, isClosed, isSameLocalDay, needsYou, sortDesks, type BotDesk, type BotTaskRow, type BotTasksBot } from "@/lib/botTasks";
 import { asleep, topicLine, workerTopics } from "@/lib/botTopics";
 import { clockFormatter, clearsLine, clearsWeekdayFormatter } from "./taskLines";
-import { capitalFirst, cutAtWord, plainNote, plainWorkerTitle, readableCut, readerWords, taskHeadline, waitingOn, youWords } from "./workText";
+import { capitalFirst, cutAtWord, holderName, plainNote, plainWorkerTitle, readableCut, readerWords, taskHeadline, waitingOn, youWords } from "./workText";
 import type { StagePose } from "./StageFace";
 import { wholeTitle } from "./displayText";
 import { isQuestionRow, isStepAsk } from "./questions";
@@ -249,8 +249,10 @@ function noteLook(task: BotTaskRow): Pick<StageLook, "line" | "alts" | "whole"> 
 
 const PERSON = /^[A-Z][a-z]+(?: [A-Z][a-z]+)?$/;
 
-export function awaitedPerson(task: Pick<BotTaskRow, "waitFor" | "line" | "outcome">): string {
+export function awaitedPerson(task: Pick<BotTaskRow, "waitFor" | "line" | "outcome" | "holder">): string {
   if (task.waitFor !== "someone else") return "";
+  const held = holderName(task.holder);
+  if (held) return held === "You" ? "you" : held;
   const who = waitingOn(task.line, task.outcome);
   return PERSON.test(who) ? who : "";
 }
@@ -302,7 +304,7 @@ export function waitLine(task: BotTaskRow, now: number, botName = ""): string {
     return `${nextCheck(task.wakeAt, now)}${run ? `, after the ${run} run` : ""}`;
   }
   if (task.waitFor === "you") return "Waiting on you";
-  if (task.waitFor && task.waitFor !== "the bot") { const who = waitingOn(task.line, task.outcome, task.ask?.excerpt); return who ? `Waiting on ${who}` : "Waiting on someone else"; }
+  if (task.waitFor && task.waitFor !== "the bot") { const who = awaitedPerson(task); return who ? `Waiting on ${who}` : "Waiting on someone else"; }
   const scheduled = scheduledWait(task.line);
   if (scheduled) return scheduled;
   return "Waiting on the bot · no check scheduled";

@@ -6,12 +6,14 @@ import { isQuestionRow, isStepAsk, needsTopic, questionTopic } from "../question
 import { stageText, stageTitle } from "../stage";
 import { shortAgo } from "../time";
 import type { WorkerSnapshot } from "../useDispatchWorkers";
-import { capitalFirst, cardOrder, plainNote, plainQueue, plainWorkerTitle, taskHeadline } from "../workText";
+import { cardOrder, holderName, plainNote, plainWorkerTitle, taskHeadline } from "../workText";
 import { deskParts, deskStatus, taskStatus, type Group, type Status } from "./status";
-import type { IdleWait } from "./taskWords";
+import { detailReason, waitsOnPeople, type IdleWait } from "./taskWords";
+
+export { detailReason } from "./taskWords";
 
 export interface SourceDeskRef { threadId: string; label: string }
-export interface TaskItem { kind: "task"; key: string; title: string; status: Status; at: number; task: BotTaskRow; attempts: Attempt[]; running: Attempt[]; waitsOn: IdleWait | null; reason: string; ownsReason: boolean; sourceDesk?: SourceDeskRef }
+export interface TaskItem { kind: "task"; key: string; title: string; status: Status; at: number; task: BotTaskRow; attempts: Attempt[]; running: Attempt[]; waitsOn: IdleWait | null; reason: string; ownsReason: boolean; holder: string; sourceDesk?: SourceDeskRef }
 export interface DeskItem { kind: "desk"; key: string; title: string; status: Status; at: number; desk: BotDesk }
 export interface ThreadItem { kind: "thread"; key: string; title: string; status: Status; at: number; threadId: string }
 export type WorkItem = TaskItem | DeskItem | ThreadItem;
@@ -21,7 +23,8 @@ export interface PanelModel {
   deskAsks: DeskItem[];
   stuck: WorkItem[];
   working: WorkItem[];
-  waiting: WorkItem[];
+  people: TaskItem[];
+  followUps: TaskItem[];
   desks: DeskItem[];
   yours: ThreadItem[];
   later: WorkItem[];
@@ -35,9 +38,6 @@ export interface PanelModel {
 const TEST_TASK = /^TEST\b/;
 const TEST_OUTCOME = /^TEST fixture\b/i;
 
-export function detailReason(text: string): string {
-  return capitalFirst(plainQueue(text).replace(/^(?:You answered [^·]{1,40} · bot to follow up|Later \(you chose Not now [^()]{1,40}\)):\s*/i, "It asked you: ").replace(/^Waiting for (?:someone else|the bot|you|a worker):\s*/i, "").replace(/^You:\s+/i, "Your ask: ").replace(/(?:\s*·\s*(?:wakes?\b[^·]*|next check [^·]+|no wake set|untou\w*[^·]*|retry\b[^·]*))+\s*$/i, "").replace(/\s*·\s*$/, "").trim());
-}
 
 function idleWait(task: BotTaskRow, bot: BotTasksBot, snapshot: WorkerSnapshot, now: number): IdleWait | null {
   if (!/\bwakes on thread-idle\b/i.test(task.line)) return null;
@@ -82,6 +82,11 @@ function distinctTitles(items: TaskItem[]): void {
 function deskItem(desk: BotDesk, now: number): DeskItem {
   const { person, subject } = deskParts(desk);
   return { kind: "desk", key: `desk:${desk.id}`, title: person && !needsYou(desk) ? `${person} · ${subject}` : subject, status: deskStatus(desk, now), at: desk.updatedAt, desk };
+}
+
+function byHolder(a: TaskItem, b: TaskItem): number {
+  const rank = (item: TaskItem) => item.holder === "You" ? 0 : item.holder ? 1 : 2;
+  return rank(a) - rank(b) || a.holder.localeCompare(b.holder) || bySoonest(a, b);
 }
 
 function bySoonest(a: WorkItem, b: WorkItem): number {
@@ -180,7 +185,7 @@ function matchDeskToTask(desk: DeskItem, tasks: readonly TaskItem[], allowWaitin
   const deskText = normalizePhrase(`${desk.title} ${desk.desk.title} ${subject}`);
   const deskWake = desk.desk.wake?.state === "pending" ? desk.desk.wake.at : null;
   for (const task of tasks) {
-    const taskBlob = `${task.title} ${task.task.title} ${task.task.waitOn ?? ""} ${task.task.outcome ?? ""} ${task.task.line}`;
+    const taskBlob = `${task.title} ${task.task.title} ${task.task.holder ?? ""} ${task.task.outcome ?? ""} ${task.task.line}`;
     if (!personCandidates.some(p => containsWholeWord(taskBlob, p))) continue;
     const wakeMatches =
       deskWake !== null &&
@@ -210,7 +215,8 @@ export function panelModel({ bot, snapshot, now, yours, canonicalLinks }: PanelI
     const running = attempts.filter(a => a.state === "running" && a.threadId !== bot.coordinatorThreadId);
     const waitsOn = running.length ? null : idleWait(task, bot, snapshot, now);
     const reason = reasonOf(task);
-    return { kind: "task", key: `task:${task.id}`, title: taskTitle(task), status: taskStatus({ task, running, now, waitsOn, botName: bot.name }), at: task.completedAt ?? now - task.ageMs, task, attempts, running, waitsOn, reason, ownsReason: reasonOwner.get(reason) === task.id };
+    const holder = !waitsOnPeople(task) ? "" : task.waitFor === "you" ? "You" : holderName(task.holder);
+    return { kind: "task", key: `task:${task.id}`, title: taskTitle(task), status: taskStatus({ task, running, now, waitsOn, botName: bot.name }), at: task.completedAt ?? now - task.ageMs, task, attempts, running, waitsOn, reason, ownsReason: reasonOwner.get(reason) === task.id, holder };
   });
   distinctTitles(items);
   const asks = items.filter(item => item.status.group === "needs");
@@ -247,7 +253,8 @@ export function panelModel({ bot, snapshot, now, yours, canonicalLinks }: PanelI
     deskAsks: desks.filter(item => item.status.group === "needs"),
     stuck: [...taskGroup("stuck"), ...desks.filter(item => item.status.group === "stuck")],
     working: [...taskGroup("working"), ...workingDesks, ...unlinked],
-    waiting: waitingTasks.sort(bySoonest),
+    people: waitingTasks.filter(item => waitsOnPeople(item.task)).sort(byHolder),
+    followUps: waitingTasks.filter(item => !waitsOnPeople(item.task)).sort(bySoonest),
     desks: activeDesks,
     yours: yours.map((thread): ThreadItem => {
       const age = shortAgo(thread.latestAttentionAt, now);
@@ -270,7 +277,8 @@ export function panelTally(model: PanelModel): Tally[] {
     { group: "needs", count: freshAsks, label: model.stepsOnly ? (freshAsks === 1 ? "step for you" : "steps for you") : freshAsks === 1 ? "needs you" : "need you" },
     { group: "stuck", count: model.stuck.length, label: "stuck" },
     { group: "working", count: model.working.length, label: "working" },
-    { group: "waiting", count: model.waiting.length, label: "waiting" },
+    { group: "people", count: model.people.length, label: model.people.length === 1 ? "waits on someone" : "wait on people" },
+    { group: "followUps", count: model.followUps.length, label: model.followUps.length === 1 ? "bot follow-up" : "bot follow-ups" },
     { group: "desks", count: model.desks.length, label: model.desks.length === 1 ? "desk" : "desks" },
     { group: "later", count: model.later.length, label: "later" },
   ];

@@ -148,9 +148,11 @@ test("desk history only shows for bots that use desks", () => {
   assert.equal(usesDesks(withDesk), true);
 });
 
-test("the panel's latest note shows the plain wake reason whole", () => {
+test("a waiting row leads with the plain wait reason, and the details do not repeat it", () => {
   const held = task({ id: "held", title: "Hark notification sounds", displayState: "waiting", line: `Waiting for the bot: ${HELD} · wakes 08:30`, waitFor: "the bot", wakeAt: now + 3_600_000 });
   const model = panelModel({ bot: bot([held]), snapshot, now, yours: [] });
-  const detail = taskDetail(model.waiting[0] as never, { now, botName: "Lab Bot" });
-  assert.equal(detail.latest, "Needs proof for 2 requirements");
+  const item = model.followUps[0]!;
+  assert.equal(item.status.words, "Needs proof for 2 requirements");
+  assert.match(item.status.note, /^next check /);
+  assert.equal(taskDetail(item, { now, botName: "Lab Bot" }).latest, "");
 });

@@ -135,7 +135,7 @@ test("botTasksSchema parses snapshot tallies, canonicalLinks, and prefers open o
   const model = panelModel({ bot, snapshot, now, yours: [], canonicalLinks: links });
   assert.equal(model.desks.some(d => d.desk.id === "d_linked"), false);
   assert.equal(model.desks.some(d => d.desk.id === "d_deferred"), true);
-  assert.equal(model.waiting.find(w => w.kind === "task" && w.task.id === "t_wait")?.kind, "task");
+  assert.equal([...model.people, ...model.followUps].find(w => w.task.id === "t_wait")?.kind, "task");
 });
 
 test("createSharedRead discards out-of-order responses when isStale returns true", async () => {
