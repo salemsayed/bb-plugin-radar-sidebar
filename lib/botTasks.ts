@@ -40,6 +40,8 @@ export const taskSchema = z.object({
   origin: z.enum(["verified", "unverified", "imported"]).catch("unverified"),
   observedAt: z.number().optional(),
   movedAgoMs: z.number().nonnegative().optional(),
+  movedBy: z.enum(["salem", "worker", "bot"]).optional().catch(undefined),
+  result: z.object({ at: z.number(), ref: z.string(), delivered: z.enum(["bot", "code"]).nullable() }).optional().catch(undefined),
 }).transform(closedWhileRunning);
 
 const CLOSED_WHILE_RUNNING = /^(Done|Closed by Salem|Stopped) · its worker is still running$/;

@@ -6,6 +6,7 @@ import type { TaskItem } from "./panelModel";
 import { originalLookup, useRequestOriginals } from "../useRequestOriginals";
 import { quoteShown, taskDetail, type DetailContext } from "./taskDetail";
 import { attemptStatus, dayAndTime } from "./taskWords";
+import { lastChange, resultLink } from "./taskResult";
 
 const WORKERS_SHOWN = 5;
 
@@ -38,6 +39,12 @@ function WorkerList({ attempts, now, onOpen }: { attempts: readonly Attempt[]; n
       <span>{all ? foldWords(attempts, false) : foldWords(rest, running.length > 0)}</span><b>{all ? "Hide" : "Show"}</b>
     </button></li> : null}
   </ul>;
+}
+
+function ResultLink({ link, onOpen }: { link: NonNullable<ReturnType<typeof resultLink>>; onOpen: (threadId: string) => void }) {
+  return link.kind === "url"
+    ? <a className="panel-link" href={link.url} target="_blank" rel="noreferrer">Open the result</a>
+    : <button type="button" className="panel-link" onClick={() => onOpen(link.threadId)}>Open the result</button>;
 }
 
 function Fact({ label, text }: { label: string; text: string }) {
@@ -74,10 +81,12 @@ function Details({ item, context, onOpen }: TaskDetailsProps) {
     {detail.ask ? <Fact label={datedHead(detail.ask.head)} text={detail.ask.full || detail.ask.quote ? `“${mergeRequestWords(quoteShown(detail.ask.full || detail.ask.quote, detail.ask.excerpt))}”` : ""} /> : null}
     {detail.standing ? <Fact label="Your standing instruction" text={`“${detail.standing}”`} /> : null}
     {detail.goal ? <Fact label="Goal" text={detail.goal} /> : null}
+    {lastChange(task, context.now) ? <Fact label="Last change" text={lastChange(task, context.now)!} /> : null}
     {attempts.length ? <WorkerList attempts={attempts} now={context.now} onOpen={onOpen} /> : null}
     <div className="panel-links">
       {task.ask ? <button type="button" className="panel-link" onClick={() => onOpen(task.ask!.ref.threadId, task.ask!.ref.seq)}>{detail.ask?.excerpt ? "Read the whole message in chat" : "Open where you asked"}</button> : null}
       {elsewhere ? <button type="button" className="panel-link" onClick={() => onOpen(elsewhere)}>Open its thread</button> : null}
+      {resultLink(task) ? <ResultLink link={resultLink(task)!} onOpen={onOpen} /> : null}
     </div>
   </>;
 }

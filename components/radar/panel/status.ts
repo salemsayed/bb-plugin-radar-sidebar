@@ -52,6 +52,7 @@ export function taskStatus({ task, running, now, waitsOn, botName }: TaskStatusI
   if (/^Retrying/.test(line) || state === "retrying") return { group: "stuck", mark: "stuck", words: "Retrying after an error", note: "" };
   if (live && task.alert) return { group: "stuck", mark: "stuck", words: alertWords(task.alert), note: task.progress?.now ?? "" };
   if (live) return { group: "working", mark: "working", words: said.words, note: [said.note, task.progress?.now ?? ""].filter(Boolean).join(" · ") };
+  if (task.result && task.result.delivered === null) return { group: "working", mark: "ready", words: "Result ready", note: `from its worker ${ago(task.result.at, now)}` };
   if (/^Wake was due/.test(line) || state === "overdue") return { group: "stuck", mark: "stuck", words: "Check overdue", note: task.wakeAt !== undefined ? clearsLine(task.wakeAt, now).replace(/^overdue /, "") : "" };
   if (/^Its machine is off/.test(line) || state === "offline") return { group: "stuck", mark: "stuck", words: "Machine off", note: "resumes when it is back" };
   if (/^A check failed\b/i.test(line)) return { group: "stuck", mark: "stuck", words: "A check failed", note: "the bot has not acted on it" };
