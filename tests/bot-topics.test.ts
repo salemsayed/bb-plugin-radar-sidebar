@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { botTasksSchema, type BotTaskRow, type BotTasksBot } from "../lib/botTasks";
-import { archiveTopic, canArchive, hasTopics, listBotTopics, openTopic, openTopics, pastTopics, reopenTopic, sortTopics, topicLabel, topicListSchema, topicSchema, withoutListedDesks, workerTopics, type BotTopicView } from "../lib/botTopics";
+import { archiveTopic, asleep, canArchive, hasTopics, listBotTopics, openTopic, openTopics, pastTopics, reopenTopic, sidebarTopics, sortTopics, topicLabel, topicListSchema, topicSchema, WAKE_AHEAD_MS, withoutListedDesks, workerTopics, type BotTopicView } from "../lib/botTopics";
 import { needsCount, stageLook } from "../components/radar/stage";
-import { ArchivedRow, BotTopicList, TopicRow } from "../components/radar/BotTopicList";
+import { ArchivedRow, BotTopicList, TopicRow, topicPill } from "../components/radar/BotTopicList";
 import { createTopicActionStore, hideSettled, recentlyReopened, TOPIC_SETTLE_MS, type TopicActions } from "../components/radar/topicActions";
 import { toggledTopics, topicsExpanded } from "../components/radar/topicsCollapsed";
 import { ownerOf, topicOwner } from "../components/radar/threadOwner";
@@ -372,4 +372,28 @@ test("after a rollback (flag off) a bot that still returns open topics keeps sho
   assert.equal(hasTopics(historyOnly), true);
   assert.equal(hasTopics(parsedBot({ topicsEnabled: false })), false);
   assert.equal(hasTopics(parsedBot({})), false);
+});
+
+test("a topic waiting on a wake more than 6 hours away leaves the sidebar until 6 hours before it, unless it is the open thread", () => {
+  const far = topic({ threadId: "thr_far", state: "waiting", statusLine: "Codex spent until Thu", wakeAt: NOW + 2 * 86_400_000 });
+  const soon = topic({ threadId: "thr_soon", state: "waiting", wakeAt: NOW + WAKE_AHEAD_MS - 60_000 });
+  const someone = topic({ threadId: "thr_someone", state: "waiting", statusLine: "Waiting on Sherif" });
+  const busy = topic({ threadId: "thr_busy", state: "active", wakeAt: NOW + 2 * 86_400_000 });
+  const asking = topic({ threadId: "thr_ask", state: "needs_you", wakeAt: NOW + 2 * 86_400_000 });
+  assert.deepEqual([far, soon, someone, busy, asking].map(t => asleep(t, NOW)), [true, false, false, false, false]);
+  assert.deepEqual(sidebarTopics([far, soon, someone, busy, asking], NOW).map(t => t.threadId).sort(), ["thr_ask", "thr_busy", "thr_someone", "thr_soon"]);
+  assert.deepEqual(sidebarTopics([far], NOW, "thr_far").map(t => t.threadId), ["thr_far"], "the open topic stays so Salem sees where he is");
+  assert.deepEqual(sidebarTopics([far], (far.wakeAt as number) - WAKE_AHEAD_MS + 1).map(t => t.threadId), ["thr_far"], "it comes back 6 hours before its wake");
+});
+
+test("a topic asleep on a far wake does not set the bot row, and its row in the panels says when it wakes", () => {
+  const far = topic({ threadId: "thr_far", state: "waiting", statusLine: "Codex spent until Thu", wakeAt: NOW + 2 * 86_400_000 });
+  const row = look(parsedBot({ topicsEnabled: true, topics: [far] }));
+  assert.notEqual(row.pose, "waiting");
+  assert.doesNotMatch(row.line, /Codex/);
+  assert.equal(row.extra, "");
+  assert.equal(look(parsedBot({ topicsEnabled: true, topics: [{ ...far, wakeAt: NOW + 60 * 60_000 }] })).pose, "waiting", "a wake within 6 hours still shows");
+  assert.match(topicPill(far, NOW), /^Until \S+ \d{2}:\d{2}$/);
+  assert.equal(topicPill({ ...far, wakeAt: NOW - 60_000 }, NOW), "Waiting", "a passed wake reads as plain waiting");
+  assert.equal(topicPill({ ...far, wakeAt: null }, NOW), "Waiting");
 });

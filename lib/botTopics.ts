@@ -52,6 +52,16 @@ export function openTopics(topics: readonly BotTopicView[]): BotTopicView[] {
   return sortTopics(topics.filter(topic => topic.state !== "archived"));
 }
 
+export const WAKE_AHEAD_MS = 6 * 60 * 60_000;
+
+export function asleep(topic: Pick<BotTopicView, "state" | "wakeAt">, now: number): boolean {
+  return topic.state === "waiting" && topic.wakeAt != null && topic.wakeAt - now > WAKE_AHEAD_MS;
+}
+
+export function sidebarTopics(topics: readonly BotTopicView[], now: number, currentThreadId: string | null = null): BotTopicView[] {
+  return openTopics(topics).filter(topic => !asleep(topic, now) || topic.threadId === currentThreadId);
+}
+
 export function archivedTopics(topics: readonly BotTopicView[]): BotTopicView[] {
   return topics.filter(topic => topic.state === "archived" || topic.archivedAt != null)
     .sort((a, b) => (b.archivedAt ?? b.updatedAt) - (a.archivedAt ?? a.updatedAt));

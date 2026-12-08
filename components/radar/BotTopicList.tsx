@@ -3,6 +3,7 @@ import { Icon } from "@/components/ui/icon";
 import { archivedTopics, canArchive, openTopics, pastTopics, topicLabel, topicLine, topicTone, type BotTopicView } from "@/lib/botTopics";
 import { ago, elapsed } from "./elapsed";
 import { botStyle } from "./bots";
+import { clearsLine } from "./taskLines";
 import { recentlyReopened, type TopicActionState, type TopicActions } from "./topicActions";
 
 export interface TopicRowProps {
@@ -14,8 +15,12 @@ export interface TopicRowProps {
   onArchive: (topic: BotTopicView) => void;
 }
 
+export function topicPill(topic: Pick<BotTopicView, "kind" | "state" | "wakeAt">, now: number): string {
+  return topic.state === "waiting" && topic.wakeAt != null && topic.wakeAt > now ? `Until ${clearsLine(topic.wakeAt, now)}` : topicLabel(topic);
+}
+
 export function TopicRow({ topic, now, current, local, onOpen, onArchive }: TopicRowProps) {
-  const label = topicLabel(topic);
+  const label = topicPill(topic, now);
   const archiving = local?.action === "archive" && local.status === "pending";
   const failed = local?.action === "archive" && local.status === "failed";
   const line = failed ? "Couldn't archive. Try again." : topicLine(topic);

@@ -1,5 +1,5 @@
 import { answerOptions, deskTitle, isClosed, isSameLocalDay, needsYou, sortDesks, type BotDesk, type BotTaskRow, type BotTasksBot } from "@/lib/botTasks";
-import { topicLine, workerTopics } from "@/lib/botTopics";
+import { asleep, topicLine, workerTopics } from "@/lib/botTopics";
 import { clockFormatter, clearsLine, clearsWeekdayFormatter } from "./taskLines";
 import { capitalFirst, cutAtWord, plainNote, plainWorkerTitle, readableCut, readerWords, taskHeadline, waitingOn, youWords } from "./workText";
 import type { StagePose } from "./StageFace";
@@ -338,7 +338,7 @@ export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
   const open = bot.tasks.filter(task => !isClosed(task.displayState));
   const needs = open.filter(task => task.displayState === "needs");
   const desks = sortDesks(bot.desks.filter(needsYou));
-  const topics = workerTopics(bot.topics);
+  const topics = workerTopics(bot.topics).filter(topic => !asleep(topic, ctx.now));
   const topicAsks = topics.filter(topic => topic.state === "needs_you");
   if (needs.length || desks.length || topicAsks.length) {
     const first = needs[0];

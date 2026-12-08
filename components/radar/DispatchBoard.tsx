@@ -32,7 +32,7 @@ import { botOfThread, ownerOf } from "./threadOwner";
 import { BotTopicList } from "./BotTopicList";
 import { useTopicActions } from "./topicActions";
 import { useTopicsCollapsed } from "./topicsCollapsed";
-import { hasTopics, openTopic, openTopics, type BotTopicView } from "@/lib/botTopics";
+import { hasTopics, openTopic, sidebarTopics, type BotTopicView } from "@/lib/botTopics";
 
 const BotWorkPanel = experimental_lazy(() =>
   import("./panel/BotWorkPanel").then((module) => ({ default: module.BotWorkPanel })),
@@ -303,7 +303,7 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
   const staleNote = { asOf: asOf(data.observedAt, now), retrying, onRetry: retry };
   const armItem = (item: NeedItem) => armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
   const topicRows = new Map(data.bots.filter(hasTopics).map(b => {
-    const shown = openTopics(topicActions.visible(b.topics));
+    const shown = sidebarTopics(topicActions.visible(b.topics), now, activeThreadId);
     const archived = b.archivedTopicsCount ?? 0;
     const expanded = topicsFold.expanded(b.key, shown.length > 0);
     return [b.key, { shown, expanded, stage: shown.length || archived ? {
