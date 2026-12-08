@@ -3,7 +3,6 @@ import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/P
 import { panelItemKey } from "./panel/fromItem";
 import { useThreadClaims } from "./useThreadClaims";
 import { ThreadsSection, threadsSummary } from "./ThreadsSection";
-import { FleetStatus } from "./FleetStatus";
 import { useVisibleSurface } from "@/lib/useVisibleSurface";
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { experimental_lazy, experimental_useSidebarThreads, useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -371,7 +370,6 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
     })}
     </div>
     {data.notFiled.length ? <button className="dispatch-unfiled" onClick={onShowThreads}>{data.notFiled.length} not filed · All threads</button> : null}
-    <FleetStatus data={data} snapshot={snapshot} yours={claims.byBot} now={now} onShowWork={(key, from) => showPanel(key, false)(panelAnchor(from))} />
     <ThreadsSection activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} />
     <CollapsedBots root={root} scope={scope} onOpen={open} threads={collapsedThreads} bots={rows.map(({ bot: b, unread, look, current, here, needs }) => ({
       key: b.key, name: b.name, pose: look.pose, status: look.ask ?? [look.whole ?? look.line, look.extra].filter(Boolean).join(" · "), needs, unread, working: look.tone === "busy", current, here, threadId: b.coordinatorThreadId,
