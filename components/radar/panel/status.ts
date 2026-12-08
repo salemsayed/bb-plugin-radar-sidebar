@@ -1,12 +1,12 @@
-import { deskLater, deskWakeAt, isClosed, needsYou, type Attempt, type BotDesk, type BotTaskRow, type DeskTone, type TaskUpdateKind } from "@/lib/botTasks";
+import { deskLater, deskWakeAt, isClosed, needsYou, type Attempt, type BotDesk, type BotTaskRow, type DeskTone } from "@/lib/botTasks";
 import { clearsLine } from "../taskLines";
 import { ago, elapsed } from "../elapsed";
 import { deskNeedLine, laterNoteHead } from "../stage";
 import { deskLabel, deskParts } from "./deskPresentation";
 import { cardStatus, checksLine, dayAndTime, type IdleWait } from "./taskWords";
 
-export type Group = "needs" | "updates" | "stuck" | "working" | "waiting" | "desks" | "later" | "done";
-export type Mark = "ask" | "ready" | "update" | "stuck" | "working" | "waiting" | "queued" | "later" | "info" | "done" | "ended";
+export type Group = "needs" | "stuck" | "working" | "waiting" | "desks" | "later" | "done";
+export type Mark = "ask" | "ready" | "stuck" | "working" | "waiting" | "queued" | "later" | "info" | "done" | "ended";
 
 export interface Status {
   group: Group;
@@ -16,15 +16,7 @@ export interface Status {
   tone?: DeskTone;
 }
 
-export const GROUP_TITLE: Record<Group, string> = { needs: "Needs you", updates: "Unseen updates", stuck: "Stuck", working: "Working", waiting: "Waiting", desks: "Open desks", later: "Later", done: "Done" };
-
-export const UPDATE_KIND: Record<TaskUpdateKind, { mark: Mark; words: string }> = {
-  done: { mark: "done", words: "Done" },
-  blocked: { mark: "stuck", words: "Blocked" },
-  stopped: { mark: "ended", words: "Stopped" },
-  desk: { mark: "info", words: "Desk" },
-  waiting: { mark: "waiting", words: "Waiting" },
-};
+export const GROUP_TITLE: Record<Group, string> = { needs: "Needs you", stuck: "Stuck", working: "Working", waiting: "Waiting", desks: "Open desks", later: "Later", done: "Done" };
 
 const QUEUED = "Queued for a free worker";
 

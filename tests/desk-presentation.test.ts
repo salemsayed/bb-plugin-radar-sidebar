@@ -51,7 +51,7 @@ test("Radar keeps its groups: only an open question is Needs you, drafts sit in 
   assert.match(queued.words, /Queued/);
   const bot = {
     key: "erbareeq", name: "ERBareeq Bot", order: 0, coordinatorThreadId: "thr_coord", tasksV2: true,
-    summary: { needs: 0, working: 0, queued: 0, offline: 0, waiting: 0, done: 0, notStarted: 0 }, unlinked: [], updates: [], tasks: [],
+    summary: { needs: 0, working: 0, queued: 0, offline: 0, waiting: 0, done: 0, notStarted: 0 }, unlinked: [], tasks: [],
     desks: [desk({}), desk({ id: "chat:d2", threadId: "thr_d2", status: "blocked", title: "Chat · Hany Fawzy · Quote for 40 drums", label: "Chat", desk: "chat", question: { id: "q", state: "open" } })],
   } as unknown as BotTasksBot;
   const snapshot = { known: new Set(), byBot: {}, chat: new Set() } as unknown as WorkerSnapshot;

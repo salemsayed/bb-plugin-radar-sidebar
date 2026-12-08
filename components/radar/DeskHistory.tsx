@@ -15,8 +15,8 @@ const contract = {
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-export function usesDesks(bot: Pick<BotTasksBot, "desks" | "updates">, canonicalLinks?: readonly CanonicalDeskLink[]): boolean {
-  return bot.desks.length > 0 || (canonicalLinks?.length ?? 0) > 0 || bot.updates.some(update => update.key.startsWith("desk:"));
+export function usesDesks(bot: Pick<BotTasksBot, "desks">, canonicalLinks?: readonly CanonicalDeskLink[]): boolean {
+  return bot.desks.length > 0 || (canonicalLinks?.length ?? 0) > 0;
 }
 
 export function matchingThreads<T extends { title: string }>(rows: readonly T[], query: string): T[] {

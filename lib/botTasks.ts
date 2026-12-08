@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { BotTasks, BotTasksOutput, DisplayState, TaskRow, TaskUpdate, TaskUpdateKind } from "./tasks-v2-types";
+import type { BotTasks, BotTasksOutput, DisplayState, TaskRow } from "./tasks-v2-types";
 import { topicSchema, topicsSchema, type BotTopicView } from "./botTopics";
 import { QUESTION_TAG, deskDraft, isOwnQuestion, questionRow, questionSchema, type Question } from "./questionRecords";
 
@@ -118,19 +118,6 @@ export function deskTitle(desk: Pick<BotDesk, "label" | "title">): string {
   return `${label}${title.startsWith("#") ? " " : " · "}${title}`;
 }
 
-export const UPDATE_KINDS = ["done", "blocked", "stopped", "desk", "waiting"] as const satisfies readonly TaskUpdateKind[];
-
-export const updateSchema = z.object({
-  key: z.string().min(1),
-  kind: z.enum(UPDATE_KINDS),
-  title: z.string().default(""),
-  summary: z.string().default(""),
-  threadId: z.string().min(1),
-  messageSeq: z.number().int().nonnegative().optional().catch(undefined),
-  moveCount: z.number().int().nonnegative().catch(1).default(1),
-  updatedAt: z.number(),
-});
-
 const count = z.number().int().nonnegative().default(0);
 const botSchema = z.object({
   key: z.string(),
@@ -149,10 +136,6 @@ const botSchema = z.object({
   })),
   desks: z.array(deskSchema).optional().default([]),
   unlinked: z.array(z.object({ threadId: z.string(), title: z.string().default("") })).default([]),
-  updates: z.array(z.unknown()).catch([]).default([]).transform(rows => rows.flatMap(row => {
-    const parsed = updateSchema.safeParse(row);
-    return parsed.success ? [parsed.data] : [];
-  })),
   topicsEnabled: z.boolean().optional().catch(undefined),
   topics: topicsSchema.optional(),
   archivedTopicsCount: z.number().int().nonnegative().catch(0).default(0).optional(),
@@ -220,9 +203,9 @@ export type BotTaskRow = BotTasksBot["tasks"][number];
 
 // The parsed shapes are the shared contract types, with defaults filled in.
 type Assignable<A, B> = A extends B ? true : false;
-const contractCheck: [Assignable<BotTaskRow, Omit<TaskRow, "observedAt"> & { observedAt?: number }>, Assignable<keyof BotTasksOutput, keyof BotTasksData | "bots">, Assignable<z.infer<typeof updateSchema>, TaskUpdate>, Assignable<TaskUpdate, z.infer<typeof updateSchema>>, Assignable<z.infer<typeof topicSchema>, BotTopicView>, Assignable<BotTopicView, z.infer<typeof topicSchema>>] = [true, true, true, true, true, true];
+const contractCheck: [Assignable<BotTaskRow, Omit<TaskRow, "observedAt"> & { observedAt?: number }>, Assignable<keyof BotTasksOutput, keyof BotTasksData | "bots">, Assignable<z.infer<typeof topicSchema>, BotTopicView>, Assignable<BotTopicView, z.infer<typeof topicSchema>>] = [true, true, true, true];
 void contractCheck;
-export type { BotTasks, BotTopicView, TaskUpdate, TaskUpdateKind };
+export type { BotTasks, BotTopicView };
 
 export const STATE_LABEL: Record<DisplayState, string> = {
   needs: "Needs you",

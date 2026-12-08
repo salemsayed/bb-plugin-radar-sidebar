@@ -430,13 +430,6 @@ export function needsCount(bot: BotTasksBot, tallies?: { perBotNeeds?: Record<st
   return bot.tasks.filter(task => task.displayState === "needs").length + bot.desks.filter(needsYou).length + topicNeeds;
 }
 
-export function updatesLabel(count: number): string {
-  return `${count} ${count === 1 ? "update" : "updates"}`;
-}
-
-export function sidebarUpdates(bot: Pick<BotTasksBot, "updates">, needs: number): number {
-  return needs > 0 ? 0 : bot.updates.length;
-}
 
 export interface RowLook extends StageLook {
   kind: RowKind;

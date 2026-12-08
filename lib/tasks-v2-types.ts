@@ -1,15 +1,4 @@
 export type DisplayState = "needs" | "working" | "queued" | "offline" | "retrying" | "waiting" | "overdue" | "checking" | "ready" | "stopped" | "done" | "cancelled";
-export type TaskUpdateKind = "done" | "blocked" | "stopped" | "desk" | "waiting";
-export interface TaskUpdate {
-  key: string;
-  kind: TaskUpdateKind;
-  title: string;
-  summary: string;
-  threadId: string;
-  messageSeq?: number;
-  moveCount: number;
-  updatedAt: number;
-}
 export type MessageKind = "decision" | "question" | "info" | "steer" | "new-task" | "chat";
 export interface TaskRow {
   ask?: { excerpt: string; label: string; ref: { threadId: string; seq: number }; at?: number }; outcome?: string;
@@ -25,7 +14,6 @@ export interface BotTasks {
   /** notStarted: filed, not started and not queued (a "ready" task). */
   tasksV2: boolean; summary: { needs: number; working: number; queued: number; offline: number; waiting: number; done: number; notStarted: number };
   tasks: TaskRow[]; unlinked: { threadId: string; title: string }[];
-  updates?: TaskUpdate[];
   topicsEnabled?: boolean; topics?: BotTopicView[]; archivedTopicsCount?: number;
 }
 export type BotTopicKind = "task" | "desk" | "alert" | "repair";

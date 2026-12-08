@@ -8,7 +8,6 @@ import { usesDesks } from "../components/radar/DeskHistory";
 import { formAsk, formLine } from "../components/radar/formAsk";
 import { panelModel } from "../components/radar/panel/panelModel";
 import { taskDetail } from "../components/radar/panel/taskDetail";
-import { updateLine, updateMeta, updateSummary } from "../components/radar/panel/updateWords";
 import { laterLine, parkedLine, stageLook, taskAsk } from "../components/radar/stage";
 import { askMeta, taskReason, waitDetail, waitMeta } from "../components/radar/tabWords";
 import type { WorkerSnapshot } from "../components/radar/useDispatchWorkers";
@@ -86,19 +85,6 @@ test("a bot's own form question takes its headline as the title", () => {
   assert.equal(row.needs.question, FORM);
 });
 
-test("update summaries drop the internal audience lead", () => {
-  assert.equal(updateSummary("On the bot: Worker is building the Hark plugin"), "Worker is building the Hark plugin");
-  assert.equal(updateSummary("On you: release is live and checked"), "Release is live and checked");
-  assert.equal(updateSummary("on someone else: Sherif reviews the tables"), "Sherif reviews the tables");
-});
-
-test("update lines keep status, age and summary and never count moves", () => {
-  const update = { kind: "done" as const, summary: "On the bot: Worker is building the Hark plugin", updatedAt: now - 14 * 60_000 };
-  assert.deepEqual(updateLine(update, now), { words: "Done", summary: "Worker is building the Hark plugin", age: "14m ago" });
-  assert.equal(updateMeta({ ...update }, now), "Done · 14m ago · Worker is building the Hark plugin");
-  assert.doesNotMatch(updateMeta(update, now), /moves?/);
-});
-
 test("completion checker wake prompts read as plain words", () => {
   assert.equal(plainWake(HELD), "Needs proof for 2 requirements");
   assert.equal(plainNote("Morning review: the completion checker held this result twice on the same proof (missing proof for one requirement). Look again with fresh eyes: add..."), "Needs proof for one requirement");
@@ -158,7 +144,6 @@ test("desk history only shows for bots that use desks", () => {
   const plain = bot([]);
   assert.equal(usesDesks(plain), false);
   assert.equal(usesDesks(plain, [{ deskId: "d1", deskThreadId: null, taskId: "t1" } as never]), true);
-  assert.equal(usesDesks({ ...plain, updates: [{ key: "desk:wa-mona", kind: "desk", title: "", summary: "", threadId: "thr_d", moveCount: 1, updatedAt: now }] }), true);
   const withDesk = bot([], { desks: [{ id: "d1", desk: "chat", label: "Chat", key: "d1", threadId: "thr_d1", title: "Chat · Mona · Delivery", status: "working", updatedAt: now, quietSince: null, deadline: null, deferredReason: null, waitingOn: null }] });
   assert.equal(usesDesks(withDesk), true);
 });

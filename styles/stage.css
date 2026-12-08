@@ -114,29 +114,6 @@
 .stage-row[data-panel] .stage-more { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
 .stage-more:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, transparent); }
 .stage-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
-.stage-updates-room, .stage-updates { flex: none; box-sizing: border-box; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.stage-updates-room { visibility: hidden; }
-.stage-updates {
-  --stage-head-end: 34px;
-  position: relative;
-  grid-area: 1 / 1;
-  align-self: start;
-  justify-self: end;
-  z-index: 1;
-  margin-block-start: 9px;
-  margin-inline-end: var(--stage-head-end);
-  border: 0;
-  background: color-mix(in oklab, var(--foreground) 8%, transparent);
-  color: var(--muted-foreground);
-  font-family: inherit;
-  cursor: pointer;
-}
-.stage-updates:hover { background: color-mix(in oklab, var(--foreground) 13%, transparent); color: var(--foreground); }
-.stage-updates:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-@media (pointer: coarse) {
-  .stage-updates { --stage-head-end: var(--stage-aside); margin-block-start: 10px; }
-  .stage-updates::before { content: ""; position: absolute; inset: -12px -4px; }
-}
 .stage-aside { flex: none; display: inline-flex; align-items: center; gap: 6px; align-self: center; }
 .stage-unread-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--stage-news); }
 .stage-row[data-unread] .stage-head b { font-weight: 700; }
@@ -236,15 +213,6 @@ button.bot-item:hover { background: color-mix(in oklab, var(--foreground) 5%, tr
 .bot-item-continue:hover { background: color-mix(in oklab, var(--foreground) 5%, var(--background)); }
 .bot-item-continue:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (pointer: coarse) { .bot-item-continue { min-height: 44px; border-radius: 22px; padding: 0 16px; } }
-.bot-updates-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 10px 4px; }
-.bot-panel-body .bot-updates-head h3 { margin: 0; }
-.bot-updates-all { position: relative; padding: 0; border: 0; background: none; color: var(--muted-foreground); font: inherit; font-size: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.bot-updates-all:hover { color: var(--foreground); }
-.bot-updates-all:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
-@media (pointer: coarse) { .bot-updates-all::before { content: ""; position: absolute; inset: -12px -8px; } }
-.bot-item-wrap[data-aside] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 4px; }
-.bot-item-wrap[data-aside] > :not(.bot-item, .bot-update-seen) { grid-column: 1 / -1; }
-.bot-update-seen { margin-inline-end: 6px; }
 .bot-item-wrap[data-open] { border-radius: 10px; background: color-mix(in oklab, var(--foreground) 4%, transparent); }
 .bot-item-ask { background: light-dark(#fff4dc, #3a2d10); }
 .bot-item-wrap[data-ask] { border-radius: 10px; background: light-dark(#fff4dc, #3a2d10); }

@@ -20,15 +20,13 @@ import { CollapsedBots } from "./CollapsedBots";
 import { useRoving } from "./useRoving";
 import { StageFace } from "./StageFace";
 import { useRailHomeCurrent } from "./useRailHomeCurrent";
-import { needsCount, rowLook, sidebarUpdates, updatesLabel, type RowLook } from "./stage";
-import type { Group } from "./panel/status";
+import { needsCount, rowLook, type RowLook } from "./stage";
 import { fitWords } from "./FitLines";
 import { noteOutcome, requestFill } from "@/lib/composerFill";
 import { answerWorker } from "@/lib/workerAnswer";
 import { armAskStrip, clearAskStrip, currentAskStrip } from "@/lib/askStrip";
 import { refreshBotSidebar, type BotTasksState } from "./useBotTasks";
 import { applyNotNow, notNow, useNotNow } from "@/lib/notNow";
-import { applyUpdatesSeen, useUpdatesSeen } from "@/lib/updatesSeen";
 import { NotNowToastView } from "./NotNowToast";
 import { botOfThread, ownerOf } from "./threadOwner";
 import { BotTopicList } from "./BotTopicList";
@@ -64,9 +62,9 @@ interface StageTopics { count: number; asks: boolean; expanded: boolean; control
 const OPENING_TIMEOUT_MS = 8000;
 const STALE_AFTER_MS = 8000;
 
-function StageRow({ bot, look, current, here, marked, opening, unread, needs, updates, topics, onChat, onShowWork, onShowUpdates }: {
-  bot: BotTasksBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number; updates: number; topics?: StageTopics;
-  onChat: () => void; onShowWork: (anchor: PanelAnchor) => void; onShowUpdates: (anchor: PanelAnchor) => void;
+function StageRow({ bot, look, current, here, marked, opening, unread, needs, topics, onChat, onShowWork }: {
+  bot: BotTasksBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number; topics?: StageTopics;
+  onChat: () => void; onShowWork: (anchor: PanelAnchor) => void;
 }) {
   const panelOpen = useContext(SelectedPanel)?.key === bot.key;
   const press = useDeskPress();
@@ -74,13 +72,12 @@ function StageRow({ bot, look, current, here, marked, opening, unread, needs, up
   const needsLabel = needs ? look.pose === "asking" && / for you$/.test(look.line) ? look.line : `${needs} ${needs === 1 ? "question" : "questions"} for you` : "";
   const full = look.ask ?? [look.whole ?? look.line, look.extra].filter(Boolean).join(" · ");
   const when = look.time === "<1m" ? "last reply under a minute ago" : look.time ? `last reply ${look.time} ago` : "";
-  const updatesText = updates ? updatesLabel(updates) : "";
   const topicsText = topics?.count ? `${topics.count} open ${topics.count === 1 ? "topic" : "topics"}` : "";
-  const spoken = [needsLabel, updatesText, topicsText, unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
+  const spoken = [needsLabel, topicsText, unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
   const row = (element: Element) => element.closest<HTMLElement>(".stage-row") ?? (element as HTMLElement);
   const [hover, setHover] = useState(false);
   return <div className="stage-row" data-bot={bot.key} data-tone={look.tone} data-kind={look.kind} data-current={current || undefined} data-here={here && !current || undefined}
-      data-opening={opening || undefined} data-unread={unread || undefined} data-needs={needs || undefined} data-updates={updates || undefined} data-hover={hover || undefined} data-panel={panelOpen || undefined}
+      data-opening={opening || undefined} data-unread={unread || undefined} data-needs={needs || undefined} data-hover={hover || undefined} data-panel={panelOpen || undefined}
       data-topics={topics ? topics.expanded ? "open" : "closed" : undefined}
       style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties} {...press}
       onPointerEnter={event => { if (event.pointerType === "mouse") setHover(true); }}
@@ -108,10 +105,9 @@ function StageRow({ bot, look, current, here, marked, opening, unread, needs, up
             <b>{name}</b>
             {opening ? <span className="stage-opening" aria-hidden="true" />
               : <span className="stage-aside" aria-hidden="true">
-                {look.time && !updates ? <span className="stage-time" title={look.timeTitle}>{look.time}</span> : null}
+                {look.time ? <span className="stage-time" title={look.timeTitle}>{look.time}</span> : null}
                 {unread ? <span className="stage-unread-dot" title="New reply" /> : null}
               </span>}
-            {updates ? <span className="stage-updates-room" aria-hidden="true">{updatesText}</span> : null}
           </span>
           <FitLine look={look} />
         </span>
@@ -123,9 +119,6 @@ function StageRow({ bot, look, current, here, marked, opening, unread, needs, up
         onClick={event => { event.stopPropagation(); onShowWork(panelAnchor(row(event.currentTarget))); }}>
         <Icon name="MoreHorizontal" aria-hidden="true" />
       </button>
-      {updates ? <button type="button" className="stage-updates" tabIndex={-1} aria-haspopup="dialog" aria-label={`${name}: ${updatesText} you have not seen. Show them`} title="Show unseen updates"
-        onPointerDown={event => event.stopPropagation()}
-        onClick={event => { event.stopPropagation(); onShowUpdates(panelAnchor(row(event.currentTarget))); }}>{updatesText}</button> : null}
       {topics ? <button type="button" className="stage-topics" tabIndex={-1} aria-expanded={topics.expanded} aria-controls={topics.expanded ? topics.controls : undefined}
         data-asks={topics.asks || undefined}
         aria-label={`${name}: ${topicsText || "no open topics"}. ${topics.expanded ? "Hide" : "Show"} topics`} title={topics.expanded ? "Hide topics" : "Show topics"}
@@ -227,8 +220,7 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
   if (fresh) held.current = null;
   const later = useNotNow();
   const sdk = useSdk();
-  const seen = useUpdatesSeen(state.status === "ready" && !state.cached ? raw : null);
-  const data = applyUpdatesSeen(applyNotNow(held.current ?? raw, later), seen);
+  const data = applyNotNow(held.current ?? raw, later);
   const { threads } = experimental_useSidebarThreads();
   const byId = useMemo(() => new Map(threads.map(thread => [thread.id, thread])), [threads]);
   const visible = useVisibleSurface(root);
@@ -297,10 +289,10 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
     open(id, messageSeq);
   };
   const threadNeeds = outsideItems(data, byId);
-  const showPanel = (key: string, desks: boolean, from: string | null = null, group: Group | null = null) => (point: PanelAnchor) => {
+  const showPanel = (key: string, desks: boolean, from: string | null = null) => (point: PanelAnchor) => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
-    select({ key, anchor: point, focusNeeds: desks, focusGroup: group, fromItem: from, keyboard: !!opener?.matches(":focus-visible"), opener, scope });
+    select({ key, anchor: point, focusNeeds: desks, fromItem: from, keyboard: !!opener?.matches(":focus-visible"), opener, scope });
   };
   const currentKey = orderedBots(data).find(b => b.coordinatorThreadId === activeThreadId)?.key ?? null;
   const pageKey = useBotPage(!activeThreadId);
@@ -336,7 +328,7 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
     const look = rowLook(b, { running: workers.length, runningTitle: workers[0]?.title, failedChecks: snapshot.failedChecks, chatting: snapshot.chat.has(b.key), unread, now, lastReply: byId.get(b.coordinatorThreadId)?.latestAttentionAt });
     const current = opening ? opening === b.coordinatorThreadId : activeThreadId === b.coordinatorThreadId;
     const needs = needsCount(b, data.tallies);
-    return { bot: b, unread, look, current, here: !opening && hereKey === b.key, needs, updates: sidebarUpdates(b, needs) };
+    return { bot: b, unread, look, current, here: !opening && hereKey === b.key, needs };
   });
   return <div className="stage" ref={root}
     onPointerEnter={event => { if (event.pointerType === "mouse" && inside(event.target)) setPointerIn(true); }}
@@ -367,13 +359,12 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
       if (event.key === "ArrowUp" && above && event.target === first) { event.preventDefault(); above.focus(); return; }
       roving.onKeyDown(event);
     }}>
-    {rows.map(({ bot: b, unread, look, current, here, needs, updates }) => {
+    {rows.map(({ bot: b, unread, look, current, here, needs }) => {
       const topics = topicRows.get(b.key);
-      return <div role="listitem" key={b.key}><StageRow bot={b} look={look} current={current} here={here} marked={!needMarked && !activeTopic} opening={opening === b.coordinatorThreadId} unread={unread} needs={needs} updates={updates}
+      return <div role="listitem" key={b.key}><StageRow bot={b} look={look} current={current} here={here} marked={!needMarked && !activeTopic} opening={opening === b.coordinatorThreadId} unread={unread} needs={needs}
         topics={topics?.stage}
         onChat={() => open(b.coordinatorThreadId)}
-        onShowWork={showPanel(b.key, needs > 0)}
-        onShowUpdates={showPanel(b.key, false, null, "updates")} />
+        onShowWork={showPanel(b.key, needs > 0)} />
         {topics?.stage && topics.expanded ? <BotTopicList bot={b} topics={topics.shown} id={topics.stage.controls} activeThreadId={activeThreadId} now={now} actions={topicActions} onOpenTopic={onOpenTopic} /> : null}
       </div>;
     })}
@@ -405,7 +396,7 @@ function WorkPanel({ claimed, onNavigate, onOpenDesk, ...props }: Omit<Component
     selected.opener?.focus();
     navigate(id, seq);
   };
-  return <BotWorkPanel {...props} key={`${summary.key}:${selected.focusNeeds}:${selected.focusGroup ?? ""}`} summary={summary} scope={selected.scope} yours={claimed[summary.key] ?? []}
-    anchor={selected.anchor} focusNeeds={selected.focusNeeds} focusGroup={selected.focusGroup ?? null} fromItem={selected.fromItem} keyboard={selected.keyboard}
+  return <BotWorkPanel {...props} key={`${summary.key}:${selected.focusNeeds}`} summary={summary} scope={selected.scope} yours={claimed[summary.key] ?? []}
+    anchor={selected.anchor} focusNeeds={selected.focusNeeds} fromItem={selected.fromItem} keyboard={selected.keyboard}
     onClose={close} onNavigate={leave(onNavigate)} onOpenDesk={leave(onOpenDesk ?? onNavigate)} />;
 }

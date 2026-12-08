@@ -1,5 +1,5 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { deskShown, isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotDesk, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink, type TaskUpdate } from "@/lib/botTasks";
+import { deskShown, isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotDesk, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink } from "@/lib/botTasks";
 import { elapsed } from "../elapsed";
 import { formAsk } from "../formAsk";
 import { isQuestionRow, isStepAsk, needsTopic, questionTopic } from "../questions";
@@ -19,7 +19,6 @@ export type WorkItem = TaskItem | DeskItem | ThreadItem;
 export interface PanelModel {
   asks: TaskItem[];
   deskAsks: DeskItem[];
-  updates: TaskUpdate[];
   stuck: WorkItem[];
   working: WorkItem[];
   waiting: WorkItem[];
@@ -246,7 +245,6 @@ export function panelModel({ bot, snapshot, now, yours, canonicalLinks }: PanelI
   return {
     asks,
     deskAsks: desks.filter(item => item.status.group === "needs"),
-    updates: [...bot.updates].sort((a, b) => b.updatedAt - a.updatedAt),
     stuck: [...taskGroup("stuck"), ...desks.filter(item => item.status.group === "stuck")],
     working: [...taskGroup("working"), ...workingDesks, ...unlinked],
     waiting: waitingTasks.sort(bySoonest),
@@ -270,7 +268,6 @@ export function panelTally(model: PanelModel): Tally[] {
   const freshAsks = model.asks.length + model.deskAsks.length;
   const parts: Tally[] = [
     { group: "needs", count: freshAsks, label: model.stepsOnly ? (freshAsks === 1 ? "step for you" : "steps for you") : freshAsks === 1 ? "needs you" : "need you" },
-    { group: "updates", count: model.updates.length, label: model.updates.length === 1 ? "update" : "updates" },
     { group: "stuck", count: model.stuck.length, label: "stuck" },
     { group: "working", count: model.working.length, label: "working" },
     { group: "waiting", count: model.waiting.length, label: "waiting" },
