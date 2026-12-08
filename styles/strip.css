@@ -37,13 +37,19 @@ details.radar-ask-strip-question { display: block; -webkit-line-clamp: unset; li
 .radar-ask-strip-question[data-clamped] { cursor: pointer; }
 .radar-ask-strip-question[data-open] { display: block; -webkit-line-clamp: unset; line-clamp: none; max-height: var(--strip-question-cap); overflow-y: auto; overscroll-behavior: contain; }
 .radar-ask-strip-ask-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.radar-ask-strip-question-body { display: flex; flex-direction: column; gap: 6px; max-height: var(--strip-question-cap); overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 4px; font-size: 13px; font-weight: 400; line-height: 19px; color: color-mix(in oklab, var(--foreground) 78%, var(--muted-foreground)); overflow-wrap: anywhere; }
+.radar-ask-strip-question-body { display: flex; flex-direction: column; gap: 8px; max-height: var(--strip-question-cap); max-inline-size: 72ch; overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 4px; font-size: 13.5px; font-weight: 400; line-height: 20px; color: color-mix(in oklab, var(--foreground) 84%, var(--muted-foreground)); overflow-wrap: anywhere; }
 .radar-ask-strip-question-body > p { margin: 0; }
-.radar-ask-strip-list { display: flex; flex-direction: column; gap: 3px; margin: 0; padding-inline-start: 18px; list-style: disc outside; }
+.radar-ask-strip-question-body strong, .radar-ask-strip-requirement strong { font-weight: 600; color: var(--foreground); }
+.radar-ask-strip-list { display: flex; flex-direction: column; gap: 5px; margin: 0; padding-inline-start: 20px; list-style: disc outside; }
 ol.radar-ask-strip-list { list-style-type: decimal; }
+ol.radar-ask-strip-list[type="a"] { list-style-type: lower-alpha; }
 .radar-ask-strip-list > li { padding-inline-start: 2px; }
-.radar-ask-strip-list > li::marker { color: var(--strip-ask); }
-.radar-ask-strip-asking { margin: 0; padding-inline-end: 4px; color: var(--foreground); font-size: 13.5px; font-weight: 600; line-height: 19px; overflow-wrap: anywhere; }
+.radar-ask-strip-list > li::marker { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.radar-ask-strip-quote { margin: 0; padding: 6px 10px; border-inline-start: 2px solid color-mix(in oklab, var(--strip-ask) 60%, var(--border)); border-start-end-radius: 8px; border-end-end-radius: 8px; background: color-mix(in oklab, var(--background) 65%, transparent); line-height: 22px; color: var(--foreground); }
+.radar-ask-strip-quote:dir(rtl) { font-size: 15px; line-height: 24px; }
+.radar-ask-strip-asking { margin: 0; max-inline-size: 72ch; padding-inline-end: 4px; color: var(--foreground); font-size: 14.5px; font-weight: 650; line-height: 20px; overflow-wrap: anywhere; }
+.radar-ask-strip-requirement { margin: -4px 0 0; max-inline-size: 72ch; font-size: 12px; line-height: 16px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.radar-ask-strip-requirement strong { color: var(--muted-foreground); }
 .radar-ask-strip-topic > summary { cursor: pointer; }
 .radar-ask-strip-topic > .radar-ask-strip-ask-body { margin-top: 6px; }
 @property --strip-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
