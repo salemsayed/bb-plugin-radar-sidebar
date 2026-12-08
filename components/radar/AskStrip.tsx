@@ -11,6 +11,7 @@ import { plainNote } from "./workText";
 import { clockNow, since } from "./stage";
 import { answerHint, coarsePointer } from "./answerHint";
 import { StripQuestion } from "./StripQuestion";
+import { StripQuestionBody } from "./StripQuestionBody";
 import { AnswerLabel, AskImpact, answerName } from "./AnswerLabel";
 import { ComposerFill } from "./ComposerFill";
 import { focusPinned, pinnedHolds } from "@/lib/pinnedBanner";
@@ -189,7 +190,7 @@ export function AskStrip() {
       <button type="button" className="radar-ask-strip-close" aria-label="Hide this question" title="Hide (Esc)" onPointerDown={event => hideIntent.press(event.pointerType)} onPointerCancel={hideIntent.cancel}
         onClick={event => close(hideIntent.refocuses(event.nativeEvent, coarsePointer()))}><Icon name="X" aria-hidden="true" /></button>
     </header>
-    {entry.question.includes("\n") ? <details className="radar-ask-strip-question" open><summary>{entry.title || "Your questions"}</summary><div className="radar-ask-strip-question-body" dir="auto">{entry.question}</div></details> : <StripQuestion text={entry.question} />}
+    {entry.question.includes("\n") ? <StripQuestionBody question={entry.question} title={entry.title} /> : <StripQuestion text={entry.question} />}
     <AskImpact className="radar-ask-strip-impact" text={entry.consequence} growWithin={{ root: ".radar-ask-strip", share: 0.2 }} />
     {shown.length ? <div className="radar-ask-strip-options radar-answers" role="group" aria-label={`Answers to: ${entry.question}`} data-count={shown.length} ref={answerRow}>
       {shown.map(label => <button key={label} type="button" className="radar-ask-strip-option radar-answer" aria-pressed={picked === label} disabled={picked !== null && note === "Sending…"}

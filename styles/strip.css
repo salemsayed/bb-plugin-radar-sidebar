@@ -36,7 +36,21 @@ details.radar-ask-strip-question { display: block; -webkit-line-clamp: unset; li
 .radar-ask-strip-ask > .radar-ask-strip-question { align-self: stretch; -webkit-line-clamp: 5; line-clamp: 5; }
 .radar-ask-strip-question[data-clamped] { cursor: pointer; }
 .radar-ask-strip-question[data-open] { display: block; -webkit-line-clamp: unset; line-clamp: none; max-height: var(--strip-question-cap); overflow-y: auto; overscroll-behavior: contain; }
-.radar-ask-strip-question-body { max-height: var(--strip-question-cap); overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; }
+.radar-ask-strip-ask-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.radar-ask-strip-question-body { display: flex; flex-direction: column; gap: 6px; max-height: var(--strip-question-cap); overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 4px; font-size: 13px; font-weight: 400; line-height: 19px; color: color-mix(in oklab, var(--foreground) 78%, var(--muted-foreground)); overflow-wrap: anywhere; }
+.radar-ask-strip-question-body > p { margin: 0; }
+.radar-ask-strip-list { display: flex; flex-direction: column; gap: 3px; margin: 0; padding-inline-start: 18px; list-style: disc outside; }
+ol.radar-ask-strip-list { list-style-type: decimal; }
+.radar-ask-strip-list > li { padding-inline-start: 2px; }
+.radar-ask-strip-list > li::marker { color: var(--strip-ask); }
+.radar-ask-strip-asking { margin: 0; padding-inline-end: 4px; color: var(--foreground); font-size: 13.5px; font-weight: 600; line-height: 19px; overflow-wrap: anywhere; }
+.radar-ask-strip-topic > summary { cursor: pointer; }
+.radar-ask-strip-topic > .radar-ask-strip-ask-body { margin-top: 6px; }
+@property --strip-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes radar-strip-fade { from { --strip-fade: 24px; } to { --strip-fade: 0px; } }
+@supports (animation-timeline: scroll()) {
+  .radar-ask-strip-question-body { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--strip-fade)), transparent); animation: radar-strip-fade linear both; animation-timeline: scroll(self); }
+}
 .radar-ask-strip-more { padding: 2px 0; border: 0; border-radius: 4px; background: transparent; color: var(--strip-ask); font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; cursor: pointer; }
 @media (hover: hover) { .radar-ask-strip-more:hover { text-decoration: underline; } }
 .radar-ask-strip-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
