@@ -62,9 +62,9 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
   if (method === "desk_draft") return { messageSeq: 41 };
   if (method === "updates_seen") return { key: (input as { key: string }).key };
   if (method === "updates_seen_all") return { bot: (input as { bot: string }).bot, cleared: 0 };
-  if (method === "needs_not_now") {
-    const { key, on } = input as { key: string; on: boolean };
-    return { key, at: on ? state.now : null };
+  if (method === "needs_not_now" || method === "needs_done") {
+    const { id, on } = input as { id: string; on: boolean };
+    return { id, state: on ? method === "needs_done" ? "closed" : "later" : "open", at: on ? state.now : null };
   }
   throw new Error(`The harness has no answer for ${plugin}.${method}`);
 }

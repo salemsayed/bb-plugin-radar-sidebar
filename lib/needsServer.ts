@@ -1,7 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { rosterSchema, type RosterBot } from "../components/radar/bots";
-import { NEEDS_PLUGIN, needsListSchema, needsResultSchema, needsRpcContract, type NeedsItem } from "./needs";
+import { NEEDS_PLUGIN, needsListSchema, needsResultSchema, needsRpcContract, withDecisions, type NeedsItem } from "./needs";
 import { questionSchema, type Question } from "./questionRecords";
 
 const ACTIVE = ["open", "snoozed", "reminded"] as const;
@@ -51,7 +51,10 @@ export function createNeedsServer(bb: BbPluginApi) {
     },
     handlers: {
       async crew_needs_list(): Promise<{ items: NeedsItem[] | null }> {
-        try { return { items: (await list()).items }; } catch { return { items: null }; }
+        try {
+          const [{ items }, { questions: asked }] = await Promise.all([list(), questions()]);
+          return { items: withDecisions(items, asked) };
+        } catch { return { items: null }; }
       },
       crew_needs_update: (input: z.infer<typeof needsRpcContract.crew_needs_update.input>) => update(input),
       async crew_remind(input: { threadId: string; messageId: string; text: string; until: string }) {

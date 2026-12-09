@@ -188,7 +188,8 @@ function sidebarThread(fields: Pick<PluginSidebarThread, "id" | "projectId" | "d
 }
 
 export function need(bot: BotKey, text: string, askedAt: number, extra: Partial<NeedsInput> = {}): NeedsInput {
-  return { id: nextId("need"), bot, kind: "decision", text, due: null, state: "open", snoozeUntil: null, source: { threadId: coordinator(bot) }, key: null, createdAt: new Date(askedAt).toISOString(), closedAt: null, reminders: 0, ...extra };
+  const id = nextId("need");
+  return { id, questionId: `q_${id}`, bot, kind: "decision", text, due: null, state: "open", snoozeUntil: null, source: { threadId: coordinator(bot) }, key: null, createdAt: new Date(askedAt).toISOString(), closedAt: null, reminders: 0, ...extra };
 }
 
 export function buildWorld(sketch: Sketch): World {

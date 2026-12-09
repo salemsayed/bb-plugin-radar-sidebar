@@ -32,7 +32,7 @@ import type { RadarThreadActions } from "./threadActions";
 import { botActivity, botActivityText, botRailState } from "./botScope";
 import { RadarBotCard, RadarMissingBotCard } from "./RadarBotCard";
 import { botState, botStyle, crewDigest, shortBotName, type Pulse, type RosterBot } from "./bots";
-import type { NeedsItem } from "@/lib/needs";
+import type { NeedsItem, UpdateNeed } from "@/lib/needs";
 import { NeedsYouLane } from "./NeedsYouList";
 import type { useVisibleBots } from "./botVisibility";
 import { activityTime, effectiveIndicator, isRunningThread, timeAgo } from "./time";
@@ -332,11 +332,7 @@ export function RadarGroupList({
   needsItems: readonly NeedsItem[] | null;
   /** The lane's items: a selected bot's own, otherwise everyone's. */
   laneItems: readonly NeedsItem[] | null;
-  onUpdateNeed: (
-    id: string,
-    action: "done" | "snooze" | "reopen",
-    until?: string,
-  ) => Promise<void>;
+  onUpdateNeed: UpdateNeed;
   onOpenNeed: (threadId: string) => void;
   onReplyToNeed: (threadId: string, text: string) => void;
   visible: VisibleBots;

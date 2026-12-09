@@ -2,10 +2,10 @@ import { useSyncExternalStore } from "react";
 import { useSdk } from "@get-bb/plugin-sdk/app";
 import { z } from "zod";
 import { needsChanged } from "./needsClient";
+import { questionStateSchema } from "./needs";
 import type { BotTasksData } from "./botTasks";
 
 export const NOT_NOW_PLUGIN = "orchestrator-mode";
-const resultSchema = z.object({ id: z.string(), state: z.enum(["open", "later", "closed"]), at: z.number().nullable() });
 const activeSchema = z.object({ questions: z.array(z.object({ id: z.string() })) });
 const UNDO_MS = 8_000;
 const SETTLE_MS = 20_000;
@@ -33,7 +33,7 @@ function scheduleToastEnd(toast: NotNowToast | null) {
 
 async function call(id: string, on: boolean) {
   if (!sdk) throw new Error("Not now is unavailable here");
-  return sdk.plugins.callRpc({ pluginId: NOT_NOW_PLUGIN, method: "needs_not_now", input: { id, on }, outputSchema: resultSchema });
+  return sdk.plugins.callRpc({ pluginId: NOT_NOW_PLUGIN, method: "needs_not_now", input: { id, on }, outputSchema: questionStateSchema });
 }
 
 async function stillActive(id: string): Promise<boolean | null> {

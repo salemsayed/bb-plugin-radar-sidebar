@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cairoInstant } from "./reminderTimes";
+import { isDecisionQuestion, rowId, type Question } from "./questionRecords";
 
 export const NEEDS_PLUGIN = "orchestrator-mode";
 export const needsItemSchema = z.object({
@@ -13,8 +14,12 @@ export const needsItemSchema = z.object({
   subject: z.string().nullable().optional(),
   source: z.object({ threadId: z.string().optional(), messageId: z.string().optional(), automationId: z.string().optional() }),
   key: z.string().nullable(), createdAt: z.string(), closedAt: z.string().nullable(), reminders: z.number(),
+  questionId: z.string().optional(),
 });
 export type NeedsItem = z.infer<typeof needsItemSchema>;
+export type NeedsAction = "done" | "snooze" | "reopen";
+export type UpdateNeed = (item: NeedsItem, action: NeedsAction, until?: string) => Promise<void>;
+export const questionStateSchema = z.object({ id: z.string(), state: z.enum(["open", "later", "closed"]), at: z.number().nullable() });
 export const needsListSchema = z.object({ items: z.array(needsItemSchema) });
 export const needsResultSchema = z.object({ item: needsItemSchema });
 export const needsUpdateSchema = z.object({
@@ -30,6 +35,21 @@ export const needsRpcContract = {
     output: needsResultSchema,
   },
 } as const;
+
+export function decisionItem(q: Question & { bot: string }): NeedsItem {
+  const later = q.state === "later";
+  return {
+    id: rowId(q), questionId: q.id, bot: q.bot, kind: "decision", text: q.question, due: null, state: later ? "snoozed" : "open",
+    snoozeUntil: later && q.wakeAt !== undefined ? new Date(q.wakeAt).toISOString() : null, recommend: q.recommend ?? null, subject: null,
+    source: { threadId: q.threadId }, key: null, createdAt: new Date(q.askedAt).toISOString(), closedAt: null, reminders: 0,
+  };
+}
+
+export function withDecisions(items: readonly NeedsItem[], questions: readonly Question[]): NeedsItem[] {
+  const ids = new Set(items.map(item => item.id));
+  const decisions = questions.filter((q): q is Question & { bot: string } => isDecisionQuestion(q) && q.bot !== null && !ids.has(rowId(q)));
+  return [...items, ...decisions.map(decisionItem)];
+}
 
 export function isDeskNeed(item: Pick<NeedsItem, "key">): boolean {
   return item.key?.startsWith("desk:") ?? false;

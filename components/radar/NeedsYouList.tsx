@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import { BotFace } from "./BotFace";
 import { shortBotName, type RosterBot } from "./bots";
-import { openNeeds, type NeedsItem } from "@/lib/needs";
+import { openNeeds, type NeedsAction, type NeedsItem, type UpdateNeed } from "@/lib/needs";
 import { CAIRO, cairoLocal, dueLabel, reminderChoices, snoozedLabel } from "@/lib/reminderTimes";
 import { shortAgo } from "./time";
 import type { SwipeActionView } from "@/lib/swipe";
@@ -18,7 +18,6 @@ const SEEN: SwipeActionView = { id: "done", label: "Seen", icon: "Check", remove
 const KIND: Record<NeedsItem["kind"], string> = { decision: "Decision", urgent: "Urgent", reminder: "Reminder", deadline: "Deadline", alert: "Alert" };
 /** The recommendation button shows about this much of the bot's suggested answer. */
 const RECOMMEND_CHARS = 24;
-type NeedsAction = "done" | "snooze" | "reopen";
 export function recommendLabel(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > RECOMMEND_CHARS ? `${flat.slice(0, RECOMMEND_CHARS - 1).trimEnd()}…` : flat;
@@ -31,8 +30,8 @@ export function notNowUntil(now: number): string {
 
 function NeedsRow({ item, roster, now, onUpdate, onOpen, onReply, onNotNow }: {
   item: NeedsItem; roster: readonly RosterBot[]; now: number;
-  onUpdate: (id: string, action: NeedsAction, until?: string) => Promise<void>;
-  onNotNow: (id: string) => Promise<void>;
+  onUpdate: UpdateNeed;
+  onNotNow: (item: NeedsItem) => Promise<void>;
   onOpen: (threadId: string) => void;
   onReply?: (threadId: string, text: string) => void;
 }) {
@@ -43,7 +42,7 @@ function NeedsRow({ item, roster, now, onUpdate, onOpen, onReply, onNotNow }: {
   const act = async (action: "done" | "snooze" | "later", until?: string) => {
     if (busy) return;
     setBusy(true); setRetry(null);
-    try { if (action === "later") await onNotNow(item.id); else await onUpdate(item.id, action, until); setSnooze(false); }
+    try { if (action === "later") await onNotNow(item); else await onUpdate(item, action, until); setSnooze(false); }
     catch { setRetry({ action, until }); }
     finally { setBusy(false); }
   };
@@ -101,7 +100,7 @@ function NeedsRow({ item, roster, now, onUpdate, onOpen, onReply, onNotNow }: {
 
 export function NeedsYouList({ items, roster, now, onUpdate, onOpen, onReply, heading = true, className }: {
   items: readonly NeedsItem[] | null; roster: readonly RosterBot[]; now: number;
-  onUpdate: (id: string, action: NeedsAction, until?: string) => Promise<void>;
+  onUpdate: UpdateNeed;
   onOpen: (threadId: string) => void;
   /** Opens a thread with the recommendation as its draft reply; without it the thread just opens. */
   onReply?: (threadId: string, text: string) => void;
@@ -118,22 +117,21 @@ export function NeedsYouList({ items, roster, now, onUpdate, onOpen, onReply, he
       Math.max(0, Math.min(...expiring.map(item => item.expiresAt)) - Date.now()));
     return () => clearTimeout(timer);
   }, [completed]);
-  const later = async (id: string) => {
-    const item = items?.find(item => item.id === id);
-    const position = ordered.findIndex(item => item.id === id);
-    await onUpdate(id, "snooze", notNowUntil(Date.now()));
-    if (item) setCompleted(previous => [...previous.filter(done => done.item.id !== id), { item, position: Math.max(0, position), expiresAt: Date.now() + UNDO_MS, busy: false, error: false, later: true }]);
+  const later = async (item: NeedsItem) => {
+    const position = ordered.findIndex(row => row.id === item.id);
+    await onUpdate(item, "snooze", notNowUntil(Date.now()));
+    setCompleted(previous => [...previous.filter(done => done.item.id !== item.id), { item, position: Math.max(0, position), expiresAt: Date.now() + UNDO_MS, busy: false, error: false, later: true }]);
   };
-  const update = async (id: string, action: NeedsAction, until?: string) => {
-    const item = items?.find(item => item.id === id);
-    const position = ordered.findIndex(item => item.id === id);
-    await onUpdate(id, action, until);
-    if (action === "done" && item) setCompleted(previous => [...previous.filter(done => done.item.id !== id), { item, position: Math.max(0, position), expiresAt: Date.now() + UNDO_MS, busy: false, error: false }]);
+  const update = async (item: NeedsItem, action: NeedsAction, until?: string) => {
+    const position = ordered.findIndex(row => row.id === item.id);
+    await onUpdate(item, action, until);
+    if (action === "done") setCompleted(previous => [...previous.filter(done => done.item.id !== item.id), { item, position: Math.max(0, position), expiresAt: Date.now() + UNDO_MS, busy: false, error: false }]);
   };
-  const undo = async (id: string) => {
+  const undo = async (item: NeedsItem) => {
+    const id = item.id;
     setCompleted(previous => previous.map(done => done.item.id === id ? { ...done, busy: true, error: false } : done));
     try {
-      await onUpdate(id, "reopen");
+      await onUpdate(item, "reopen");
       setCompleted(previous => previous.filter(done => done.item.id !== id));
     } catch {
       setCompleted(previous => previous.map(done => done.item.id === id ? { ...done, busy: false, error: true } : done));
@@ -148,7 +146,7 @@ export function NeedsYouList({ items, roster, now, onUpdate, onOpen, onReply, he
   const render = (item: NeedsItem) => {
     const done = completed.find(done => done.item.id === item.id);
     return done ? <li key={item.id} className="radar-needs-undo" role="status">
-      <Icon name={done.later ? "Clock" : "Check"} /><span>{done.later ? "Later (tomorrow 09:00)" : "Done"}: {done.item.text}</span><button type="button" disabled={done.busy} onClick={() => void undo(item.id)}>Undo</button>
+      <Icon name={done.later ? "Clock" : "Check"} /><span>{done.later ? "Later (tomorrow 09:00)" : "Done"}: {done.item.text}</span><button type="button" disabled={done.busy} onClick={() => void undo(done.item)}>Undo</button>
       {done.error ? <p role="alert">Couldn’t undo. Try again.</p> : <span key={done.expiresAt} className="radar-needs-undo-progress" aria-hidden="true" />}
     </li> : <NeedsRow key={item.id} item={item} roster={roster} now={now} onUpdate={update} onNotNow={later} onOpen={onOpen} onReply={onReply} />;
   };
@@ -174,7 +172,7 @@ export function NeedsYouLane({ items, waitingCount, waiting, open, onToggle, ...
   /** Waiting threads under the asks, and how many of them there are. */
   waitingCount: number; waiting?: ReactNode;
   open: boolean; onToggle: () => void;
-  onUpdate: (id: string, action: NeedsAction, until?: string) => Promise<void>;
+  onUpdate: UpdateNeed;
   onOpen: (threadId: string) => void;
   onReply?: (threadId: string, text: string) => void;
 }) {

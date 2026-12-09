@@ -17,6 +17,7 @@ void contractCheck;
 
 export const isTaskQuestion = (q: Pick<Question, "taskId">) => q.taskId !== undefined;
 export const isDeskQuestion = (q: Pick<Question, "deskId">) => q.deskId !== undefined;
+export const isDecisionQuestion = (q: Pick<Question, "source">) => q.source === "need";
 export const isOutsideQuestion = (q: Pick<Question, "bot">) => q.bot === null;
 export const isOwnQuestion = (q: Question) => !isTaskQuestion(q) && !isDeskQuestion(q) && !isOutsideQuestion(q);
 
