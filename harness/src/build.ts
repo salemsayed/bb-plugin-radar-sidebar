@@ -92,10 +92,10 @@ export const tasks = {
   checking(common: Common, passed: number, total: number): TaskInput {
     return { ...base(common), displayState: "waiting", line: `Checking ${passed} of ${total} criteria` };
   },
-  needs(common: Common, question: string, askedAt: number, extra: { options?: string[]; interactionId?: string; recommended?: string; consequence?: string; seq?: number } = {}): TaskInput {
+  needs(common: Common, question: string, askedAt: number, extra: { options?: string[]; interactionId?: string; recommended?: string; why?: string; seq?: number } = {}): TaskInput {
     const row = base(common);
     return { ...row, displayState: "needs", line: question, waitFor: "you",
-      needs: { threadId: extra.interactionId ? row.conversationThreadId ?? coordinator(common.bot) : coordinator(common.bot), interactionId: extra.interactionId ?? "", question, askedAt, ...(extra.seq !== undefined || !extra.interactionId ? { messageSeq: extra.seq ?? 2000 + serial } : {}), ...(extra.options ? { options: extra.options } : {}), ...(extra.recommended ? { recommended: extra.recommended } : {}), ...(extra.consequence ? { consequence: extra.consequence } : {}) } };
+      needs: { threadId: extra.interactionId ? row.conversationThreadId ?? coordinator(common.bot) : coordinator(common.bot), interactionId: extra.interactionId ?? "", question, askedAt, ...(extra.seq !== undefined || !extra.interactionId ? { messageSeq: extra.seq ?? 2000 + serial } : {}), ...(extra.options ? { options: extra.options } : {}), ...(extra.recommended ? { recommended: extra.recommended } : {}), ...(extra.why ? { why: extra.why } : {}) } };
   },
   notNow(common: Common, reason: string, parkedAt: number, wakeAt?: number): TaskInput {
     return { ...base(common), displayState: "waiting", line: `Later (you chose Not now ${stamp(parkedAt)}): ${reason}`, waitFor: "you", later: { reason: "not-now", at: parkedAt }, ...(wakeAt !== undefined ? { wakeAt } : {}) };

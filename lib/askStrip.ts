@@ -8,7 +8,7 @@ export interface AskStripEntry {
   options: string[];
   botName: string;
   askedAt?: number;
-  consequence?: string;
+  why?: string;
   recommended?: string;
 }
 

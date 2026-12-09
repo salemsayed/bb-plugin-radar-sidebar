@@ -86,7 +86,7 @@ export interface NeedItem {
   worker?: boolean;
   options?: string[];
   askedAt?: number;
-  consequence?: string;
+  why?: string;
   recommended?: string;
 }
 
@@ -116,7 +116,7 @@ export function needItems(data: BotTasksData): NeedItem[] {
       const what = recommended ? withoutMarks(question) : question;
       items.push({ id: `ask:${task.id}`, botKey: bot.key, botName: bot.name, what: what || "Has a question for you", kind: "ask", title, ...(options.length ? { options } : {}),
         ...(task.needs?.question.includes("\n") ? { fullQuestion: task.needs.question } : {}),
-        ...(task.needs?.consequence ? { consequence: task.needs.consequence } : {}), ...(recommended && options.includes(recommended) ? { recommended } : {}),
+        ...(task.needs?.why ? { why: task.needs.why } : {}), ...(recommended && options.includes(recommended) ? { recommended } : {}),
         ...askTime(task), ...place, ...(task.needs?.questionId ? { notNowKey: task.needs.questionId } : {}), ...(questionInPanel(task) ? { inPanel: true } : {}), ...(isWorkerAsk(task) ? { worker: true } : {}) });
     }
     for (const desk of sortDesks(bot.desks.filter(needsYou))) {
@@ -716,7 +716,7 @@ function NeedRow({ item, bot, now, current, offline, outcome, lined = false, lin
     onKeyDown={event => sideKeys(event, () => showMenu(event.currentTarget))}>
     <button type="button" ref={itemRef} className="stage-needs-item" data-lined={lined || undefined} data-kind={item.kind} data-state={item.state} title={`${item.botName}: ${what}`}
       aria-current={current ? "page" : undefined}
-      aria-label={`${item.botName}: ${what.replace(/[.\s]+$/, "")}${item.consequence && !item.state ? `. ${item.consequence.replace(/[.\s]+$/, "")}` : ""}${item.state === "gone" ? ", done" : item.state === "later" ? ", moved to Later" : sentAs ? `, you sent ${sentAs}` : ""}${asked ? `, ${asked}` : ""}. ${hint}${answers.length ? `. Answers: ${answers.join(" or ")}` : ""}${canPark ? ". Right arrow to move to Later" : ""}`} aria-keyshortcuts={canPark ? "ArrowRight" : undefined}
+      aria-label={`${item.botName}: ${what.replace(/[.\s]+$/, "")}${item.why && !item.state ? `. ${item.why.replace(/[.\s]+$/, "")}` : ""}${item.state === "gone" ? ", done" : item.state === "later" ? ", moved to Later" : sentAs ? `, you sent ${sentAs}` : ""}${asked ? `, ${asked}` : ""}. ${hint}${answers.length ? `. Answers: ${answers.join(" or ")}` : ""}${canPark ? ". Right arrow to move to Later" : ""}`} aria-keyshortcuts={canPark ? "ArrowRight" : undefined}
       aria-haspopup={item.inPanel && !folded && !lined ? "dialog" : undefined} aria-expanded={folded || lined ? false : undefined}
       onClick={event => { if (folded || lined) onUnfold?.(); else if (item.inPanel) onMenu(item, event.currentTarget.closest("li") ?? event.currentTarget); else onOpen(item.threadId, item.messageSeq, item); }}>
       {bot ? <BotTaskFace bot={bot} size={16} /> : <Icon name="MessageSquare" aria-hidden="true" className="stage-needs-thread-icon" />}
@@ -724,7 +724,7 @@ function NeedRow({ item, bot, now, current, offline, outcome, lined = false, lin
         <span className="stage-needs-who"><b>{shortName}</b><span className="stage-needs-status" aria-hidden="true">{headStatus}</span></span>
         <NeedQuestion what={what} title={item.title} count={count} lined={lined} lines={lines} name={shortName}
           age={item.state === "later" ? "Later" : item.state ? item.state === "answered" ? "Answered" : "Done" : ageText} />
-        {!folded && !lined && !item.state ? <AskImpact className="stage-needs-impact" text={item.consequence} /> : null}
+        {!folded && !lined && !item.state ? <AskImpact className="stage-needs-impact" text={item.why} /> : null}
         {folded ? <span className="stage-needs-unfold" aria-hidden="true">{`${boxAnswers(item).length} answers`}<Icon name="ChevronDown" aria-hidden="true" /></span> : null}
       </span>
     </button>

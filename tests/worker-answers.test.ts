@@ -27,3 +27,10 @@ test("answering a worker's question calls core's banner answer, not the bot chat
   assert.deepEqual(out, { id: "q_1", threadId: "thr_worker" });
   assert.deepEqual((calls[0] as { pluginId: string; method: string; input: unknown }), { ...(calls[0] as object), pluginId: "orchestrator-mode", method: "needs_answer", input: { id: "q_1", text: "Now" } });
 });
+
+test("the bot's why for its recommendation rides on the ask, and only with that recommendation", () => {
+  const row = questionRow({ ...base, source: "card", recommend: "Later", why: "The plan changes the section" }, 2_000);
+  assert.equal(row.needs.recommended, "Later");
+  assert.equal(row.needs.why, "The plan changes the section");
+  assert.equal(questionRow({ ...base, source: "card", why: "No recommendation to explain" }, 2_000).needs.why, undefined);
+});

@@ -15,7 +15,7 @@ export const asks: Scenario[] = [
           tasks: [
             tasks.needs({ bot: "erbareeq", title: "Invoice 54105 scan", outcome: "Invoice 54105 can leave today with the carton the warehouse has now, with its warranty under the right customer", asked: { text: "وده كود الكرتونه", at: ago(38 * MINUTE) } },
               "Send invoice 54105 with the carton the warehouse scanned, or hold it until the scanner fix is live?", ago(2 * MINUTE),
-              { options: ["Send it now", "Hold until the fix"], recommended: "Send it now", consequence: "The truck leaves at 15:00; after that the invoice ships tomorrow." }),
+              { options: ["Send it now", "Hold until the fix"], recommended: "Send it now", why: "The truck leaves at 15:00; after that the invoice ships tomorrow." }),
             tasks.working({ bot: "erbareeq", title: "Desktop profile photos", outcome: "The desktop chat app shows real profile photos wherever the web chat does", asked: { text: "rune desktop app is not showing profile photos", at: ago(26 * MINUTE) } },
               "Worker adds photos and sturdier image loading, then releases 0.6.2", { runningFor: 24 * MINUTE, progress: { done: "The old version's missing photos are reproduced.", now: "Writing the code that loads and shows profile photos." } }),
             tasks.done({ bot: "erbareeq", title: "U-01 missed message" }, ago(70 * MINUTE)),
@@ -80,7 +80,7 @@ export const asks: Scenario[] = [
           lastReply: ago(3 * HOUR),
           tasks: [
             tasks.needs({ bot: "work", title: "Office VPN certificate", outcome: "The office VPN certificate is renewed before it expires on 14 Nov", asked: { text: "vpn cert expires this week", at: ago(50 * MINUTE) } },
-              "Renew the VPN certificate now? Everyone connected is dropped for about a minute.", ago(4 * MINUTE), { options: ["Renew now", "Tonight at 23:00"], recommended: "Tonight at 23:00", consequence: "It expires Saturday 09:00; after that nobody can connect." }),
+              "Renew the VPN certificate now? Everyone connected is dropped for about a minute.", ago(4 * MINUTE), { options: ["Renew now", "Tonight at 23:00"], recommended: "Tonight at 23:00", why: "It expires Saturday 09:00; after that nobody can connect." }),
             tasks.needs({ id: "t-form", bot: "work", title: "Payroll export format", outcome: "The November payroll export matches what the bank's portal accepts", asked: { text: "bank rejected the file again", at: ago(2 * HOUR) } },
               "Which layout does the bank want for the November file? Options: CSV, one row per employee / Fixed-width v2 / The portal's Excel template", ago(22 * MINUTE), { interactionId: "int_payroll_layout", options: ["CSV, one row per employee", "Fixed-width v2", "The portal's Excel template", "Ask the bank first"] }),
             tasks.needs({ bot: "work", title: "Router admin sign-in", outcome: "The EdgeRouter firmware is updated", asked: { text: "update the edgerouter", at: ago(5 * HOUR) } },
@@ -95,7 +95,7 @@ export const asks: Scenario[] = [
         },
       },
       needs: [
-        need("work", "Decision needed: the office NAS is 91% full. Delete the 2024 camera archive (frees 1.4 TB) or buy two more disks?", ago(9 * HOUR), { options: ["Delete the 2024 archive", "Buy two disks"], asked: "Delete the 2024 camera archive or buy two more disks for the office NAS?", consequence: "At this rate the NAS is full in about 9 days.", askSeq: 4410 }),
+        need("work", "Decision needed: the office NAS is 91% full. Delete the 2024 camera archive (frees 1.4 TB) or buy two more disks?", ago(9 * HOUR), { options: ["Delete the 2024 archive", "Buy two disks"], asked: "Delete the 2024 camera archive or buy two more disks for the office NAS?", why: "At this rate the NAS is full in about 9 days.", askSeq: 4410 }),
       ],
       workers: { "t-form": [{ title: "Payroll export format", state: "idle", started: 2 * HOUR, ended: 22 * MINUTE }] },
     },

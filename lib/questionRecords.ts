@@ -8,7 +8,7 @@ export const WORKER_ASK_TAG = "radar:worker-ask";
 export const questionSchema = z.object({
   id: z.string(), bot: z.string().nullable(), source: z.string(), state: z.enum(["open", "later"]), threadId: z.string(), askedAt: z.number(), question: z.string(),
   taskId: z.string().optional(), deskId: z.string().optional(), needId: z.string().optional(), interactionId: z.string().optional(), messageSeq: z.number().optional(),
-  wakeAt: z.number().optional(), laterAt: z.number().optional(), options: z.array(z.string()).optional(), recommend: z.string().optional(),
+  wakeAt: z.number().optional(), laterAt: z.number().optional(), options: z.array(z.string()).optional(), recommend: z.string().optional(), why: z.string().optional(),
 });
 export type Question = z.infer<typeof questionSchema>;
 
@@ -40,7 +40,7 @@ export function questionRow(q: Question, observedAt: number) {
     ageMs: Math.max(0, observedAt - q.askedAt), conversationThreadId: null,
     needs: { questionId: q.id, threadId: q.threadId, interactionId: q.interactionId ?? "", question: q.question, askedAt: q.askedAt,
       ...(q.messageSeq !== undefined ? { messageSeq: q.messageSeq } : {}), ...(options.length ? { options } : {}),
-      ...(q.recommend && options.includes(q.recommend) ? { recommended: q.recommend } : {}) },
+      ...(q.recommend && options.includes(q.recommend) ? { recommended: q.recommend, ...(q.why ? { why: q.why } : {}) } : {}) },
     ...(q.state === "later" ? { later: { reason: "not-now" as const, at: q.laterAt ?? q.askedAt, questionId: q.id } } : {}),
     tags: q.source === "worker" ? [QUESTION_TAG, WORKER_ASK_TAG] : q.messageSeq === undefined ? [QUESTION_TAG, IN_PANEL_TAG] : [QUESTION_TAG], origin: "verified" as const, observedAt,
   };

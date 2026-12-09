@@ -31,7 +31,7 @@ export const crowded: Scenario[] = [
           ],
           tasks: [
             tasks.needs({ bot: "erbareeq", title: "Invoice 54105 scan", outcome: "Invoice 54105 can leave today", asked: { text: "وده كود الكرتونه", at: ago(38 * MINUTE) } },
-              "Send invoice 54105 with the carton the warehouse scanned, or hold it until the scanner fix is live?", ago(3 * MINUTE), { options: ["Send it now", "Hold until the fix"], recommended: "Send it now", consequence: "The truck leaves at 15:00; after that the invoice ships tomorrow." }),
+              "Send invoice 54105 with the carton the warehouse scanned, or hold it until the scanner fix is live?", ago(3 * MINUTE), { options: ["Send it now", "Hold until the fix"], recommended: "Send it now", why: "The truck leaves at 15:00; after that the invoice ships tomorrow." }),
             tasks.needs({ id: "t-refund", bot: "erbareeq", title: "Refund for order 8790", outcome: "Order 8790's refund is settled", asked: { text: "customer wants his money back", at: ago(2 * HOUR) } },
               "How should order 8790 be refunded?", ago(47 * MINUTE), { interactionId: "int_refund", options: ["Full refund to card", "Store credit", "Replace the lamps", "Ask the customer"] }),
             tasks.needs({ bot: "erbareeq", title: "Dealer discount tiers", outcome: "The new dealer tiers are live", asked: { text: "tiers need a refresh", at: cairo(-3, "10:00") } },

@@ -150,7 +150,7 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
   const hue = botStyle(bot.key, bot.name).hue;
   const askItems = new Map(needItems(one).map(item => [item.id, item]));
   const answer = (item: NeedItem, label: string) => {
-    armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
+    armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.why ? { why: item.why } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
     requestFill(item.threadId, label, boxAnswers(item), true, item.id);
     go(item.threadId, item.messageSeq);
   };
@@ -176,7 +176,7 @@ function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; cano
       {asks.length || deskAsks.length ? <section aria-label="Needs you">
         <h3>Needs you</h3>
         <div role="list">
-          {asks.map(t => <Row key={t.id} ask title={oneForm(taskAsk(t), stageTitle(t.title), t.needs?.options?.length ?? 0)} meta={askMeta(t, now)} impact={t.needs?.consequence ?? ""} messageSeq={t.needs?.messageSeq} target={t.needs?.threadId ?? t.conversationThreadId ?? null} here={here} onOpen={go} after={answersFor(t)} />)}
+          {asks.map(t => <Row key={t.id} ask title={oneForm(taskAsk(t), stageTitle(t.title), t.needs?.options?.length ?? 0)} meta={askMeta(t, now)} impact={t.needs?.why ?? ""} messageSeq={t.needs?.messageSeq} target={t.needs?.threadId ?? t.conversationThreadId ?? null} here={here} onOpen={go} after={answersFor(t)} />)}
           {deskAsks.map(d => <Row key={`desk:${d.id}`} ask title={deskNeedLine(d)} meta={`${d.label} \u00b7 ${ago(d.updatedAt, now)}`} target={d.threadId ?? null} here={here} onOpen={openDeskOrThread} />)}
         </div>
       </section> : null}

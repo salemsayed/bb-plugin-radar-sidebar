@@ -301,7 +301,7 @@ function Board({ data: raw, state, activeThreadId, isCompactViewport, now, onOpe
   const unreachable = state.status === "error" || state.cached && state.status === "loading" && slow;
   const retry = () => { setRetrying(true); void refreshBotSidebar().finally(() => setRetrying(false)); };
   const staleNote = { asOf: asOf(data.observedAt, now), retrying, onRetry: retry };
-  const armItem = (item: NeedItem) => armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.consequence ? { consequence: item.consequence } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
+  const armItem = (item: NeedItem) => armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.why ? { why: item.why } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
   const topicRows = new Map(data.bots.filter(hasTopics).map(b => {
     const shown = sidebarTopics(topicActions.visible(b.topics), now, activeThreadId);
     const archived = b.archivedTopicsCount ?? 0;

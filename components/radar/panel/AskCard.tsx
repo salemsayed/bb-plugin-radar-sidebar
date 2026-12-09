@@ -75,7 +75,7 @@ export function TaskAskCard({ item, bot, context, current, from = false, onNavig
   const options = askOptions(task).slice(0, ANSWERS_SHOWN);
   const labels = options.map(option => plainNote(option));
   const recommended = task.needs?.recommended ?? recommendedOption(options, task.needs?.question ?? "");
-  const consequence = task.needs?.consequence;
+  const why = task.needs?.why;
   const whole = item.status.words;
   const untitled = whole.toLowerCase().startsWith(`${title.toLowerCase()} \u00b7 `) ? whole.slice(title.length + 3) : whole;
   const asked = options.length ? untitled.replace(OPTIONS_TAIL, "") : untitled;
@@ -86,7 +86,7 @@ export function TaskAskCard({ item, bot, context, current, from = false, onNavig
   const meta = [named ? title : "", named ? when : capitalFirst(when)].filter(Boolean);
   const arm = () => {
     const place = askPlace(task, bot.coordinatorThreadId);
-    armAskStrip({ key: `ask:${task.id}`, questionId: task.needs?.questionId, threadId: place.threadId, messageSeq: place.messageSeq, question: task.needs?.question ?? whole, title, options: askOptions(task), botName: bot.name, askedAt, ...(consequence ? { consequence } : {}), ...(recommended ? { recommended } : {}) });
+    armAskStrip({ key: `ask:${task.id}`, questionId: task.needs?.questionId, threadId: place.threadId, messageSeq: place.messageSeq, question: task.needs?.question ?? whole, title, options: askOptions(task), botName: bot.name, askedAt, ...(why ? { why } : {}), ...(recommended ? { recommended } : {}) });
     return place;
   };
   const go = () => { const place = arm(); onNavigate(place.threadId, place.messageSeq); };
@@ -144,7 +144,7 @@ export function TaskAskCard({ item, bot, context, current, from = false, onNavig
       </div>
       {open ? <div className="panel-details"><TaskDetails item={item} context={context} onOpen={onNavigate} /></div> : null}
     </>}>
-    {consequence ? <AskImpact className="dispatch-card-impact" text={consequence} /> : null}
+    {why ? <AskImpact className="dispatch-card-impact" text={why} /> : null}
     {answerState === "changed" ? <p role="status">This question changed. Open the chat for the latest update.</p> : null}
     {answerState === "failed" ? <p role="status">Couldn’t verify this question. Try again.</p> : null}
     {labels.length && answerState !== "changed" ? <div className="dispatch-options">
