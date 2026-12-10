@@ -372,7 +372,7 @@ One list, grouped by bot in the bots' order:
 - A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat.
 - An alert offers Done and Later, and Open when it carries a link. Swipe right for Done, left for Later.
 - A row the bot closed stays until Seen (or a swipe right), with Reopen.
-- A desk row opens that desk in the Desks panel (`/plugins/desks/<id>`). Radar never approves or sends a desk.
+- A desk row opens that desk in the Desks panel (`/plugins/desks/desks/<id>`). Radar never approves or sends a desk.
 - Threads waiting for input that no item or desk already covers come last, under Threads.
 - After an answer the row shows what was sent for three seconds, then leaves. Another tap while a write or that receipt is on screen sends nothing.
 - A private bot's text stays behind Show; its count still shows.

@@ -35,5 +35,5 @@ export function staleText(since: number | null, now: number): string {
 }
 
 export function deskHref(id: string): string {
-  return `/plugins/desks/${encodeURIComponent(id)}`;
+  return `/plugins/desks/desks/${encodeURIComponent(id)}`;
 }
