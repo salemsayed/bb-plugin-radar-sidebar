@@ -15,7 +15,9 @@ export interface BotTasks {
   tasksV2: boolean; summary: { needs: number; working: number; queued: number; offline: number; waiting: number; done: number; notStarted: number };
   tasks: TaskRow[]; unlinked: { threadId: string; title: string }[];
   topicsEnabled?: boolean; topics?: BotTopicView[]; archivedTopicsCount?: number;
+  waiting?: WaitingItem[];
 }
+export interface WaitingItem { id: string; kind: "task" | "desk" | "question"; questionId: string; threadId: string; askedAt: number }
 export type BotTopicKind = "task" | "desk" | "alert" | "repair";
 export type BotTopicState = "active" | "needs_you" | "waiting" | "done" | "archived";
 export interface BotTopicView {

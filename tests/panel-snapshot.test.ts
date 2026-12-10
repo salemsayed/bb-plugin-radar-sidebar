@@ -4,7 +4,7 @@ import { botTasksSchema, type CanonicalDeskLink } from "../lib/botTasks";
 import { applyNotNow, type NotNowView } from "../lib/notNow";
 import { createSharedRead } from "../lib/sharedRead";
 import { panelModel } from "../components/radar/panel/panelModel";
-import { needsCount } from "../components/radar/stage";
+import { owedCount } from "../lib/waitingOnYou";
 import type { WorkerSnapshot } from "../components/radar/useDispatchWorkers";
 
 test("botTasksSchema parses snapshot tallies, canonicalLinks, and prefers open over later desk questions", () => {
@@ -116,18 +116,15 @@ test("botTasksSchema parses snapshot tallies, canonicalLinks, and prefers open o
   const multiDesk = bot.desks.find(d => d.id === "d_multi")!;
   assert.equal(multiDesk.question?.id, "q_desk_b");
   assert.equal(multiDesk.question?.state, "open");
-  assert.equal(needsCount(bot, parsed.tallies), 2);
+  assert.equal(owedCount(bot), 2);
 
-  // Optimistic Not now updates tallies consistently
   const view: NotNowView = {
     toast: null,
     pending: id => (id === "q_task_1" || id === "q_outside" ? { on: true, at: now } : null),
   };
   const afterNotNow = applyNotNow(parsed, view);
-  assert.equal(afterNotNow.tallies?.perBotNeeds.erbareeq, 1);
-  assert.equal(afterNotNow.tallies?.outsideNeeds, 0);
-  assert.equal(afterNotNow.tallies?.globalNeedsWithOutside, 1);
-  assert.equal(needsCount(afterNotNow.bots[0]!, afterNotNow.tallies), 1);
+  assert.equal(owedCount(afterNotNow.bots[0]!), 1, "Not now takes the parked question off at once");
+  assert.equal(afterNotNow.questions.find(q => q.id === "q_outside")?.state, "later");
 
   // panelModel uses canonicalLinks to deduplicate d_linked while keeping d_deferred in Active desks
   const snapshot: WorkerSnapshot = { byTask: {}, byBot: {}, chat: new Set(), known: new Set(["erbareeq"]), failedChecks: new Set() };

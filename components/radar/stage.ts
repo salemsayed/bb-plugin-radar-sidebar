@@ -1,4 +1,4 @@
-import { answerOptions, deskTitle, isClosed, isSameLocalDay, needsYou, sortDesks, type BotDesk, type BotTaskRow, type BotTasksBot } from "@/lib/botTasks";
+import { answerOptions, deskTitle, isClosed, isSameLocalDay, type BotDesk, type BotTaskRow, type BotTasksBot } from "@/lib/botTasks";
 import { asleep, topicLine, workerTopics } from "@/lib/botTopics";
 import { clockFormatter, clearsLine, clearsWeekdayFormatter } from "./taskLines";
 import { capitalFirst, cutAtWord, holderName, plainNote, plainWorkerTitle, readableCut, readerWords, taskHeadline, waitingOn, youWords } from "./workText";
@@ -7,6 +7,7 @@ import { wholeTitle } from "./displayText";
 import { isQuestionRow, isStepAsk } from "./questions";
 import { withoutMarks } from "./recommend";
 import { formLine } from "./formAsk";
+import { owed } from "@/lib/waitingOnYou";
 
 export function taskAsk(task: Pick<BotTaskRow, "needs" | "line" | "title" | "outcome" | "tags">): string {
   if (task.needs?.question.includes("\n")) return formLine(task.needs.question);
@@ -338,15 +339,13 @@ function fitted(lead: string, title: string, tail = "", shorter: readonly string
 
 export function stageLook(bot: BotTasksBot, ctx: StageContext): StageLook {
   const open = bot.tasks.filter(task => !isClosed(task.displayState));
-  const needs = open.filter(task => task.displayState === "needs");
-  const desks = sortDesks(bot.desks.filter(needsYou));
   const topics = workerTopics(bot.topics).filter(topic => !asleep(topic, ctx.now));
-  const topicAsks = topics.filter(topic => topic.state === "needs_you");
-  if (needs.length || desks.length || topicAsks.length) {
-    const first = needs[0];
-    const ask = first ? taskAsk(first) || "Has a question for you" : desks[0] ? deskNeedLine(desks[0]) : topicLine(topicAsks[0]!) || "Has a question for you";
-    const steps = !desks.length && !topicAsks.length && needs.every(isStepAsk);
-    return { pose: "asking", line: `${plural(needs.length + desks.length + topicAsks.length, steps ? "step" : "question", steps ? "steps" : "questions")} for you`, ask, extra: "", tone: "ask", quiet: false };
+  const owes = owed(bot);
+  if (owes.length) {
+    const first = owes[0]!;
+    const ask = first.kind === "task" ? taskAsk(first.task) || "Has a question for you" : deskNeedLine(first.desk);
+    const steps = owes.every(item => item.kind === "task" && isStepAsk(item.task));
+    return { pose: "asking", line: `${plural(owes.length, steps ? "step" : "question", steps ? "steps" : "questions")} for you`, ask, extra: "", tone: "ask", quiet: false };
   }
   const topicCount = topics.length ? plural(topics.length, "open topic", "open topics") : "";
   const blocked = open.find(task => BLOCKED.has(task.displayState));
@@ -425,12 +424,6 @@ export function deskNeedLine(desk: Pick<BotDesk, "status" | "label" | "title"> &
   return desk.status === "draft" ? `Approve ${lowerFirst(rest)}?` : `${rest} · needs your answer`;
 }
 
-export function needsCount(bot: BotTasksBot, tallies?: { perBotNeeds?: Record<string, number> }): number {
-  const fromSnapshot = tallies?.perBotNeeds?.[bot.key];
-  if (typeof fromSnapshot === "number") return fromSnapshot;
-  const topicNeeds = workerTopics(bot.topics).filter(topic => topic.state === "needs_you").length;
-  return bot.tasks.filter(task => task.displayState === "needs").length + bot.desks.filter(needsYou).length + topicNeeds;
-}
 
 
 export interface RowLook extends StageLook {

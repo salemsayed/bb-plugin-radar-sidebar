@@ -121,6 +121,7 @@ export function deskTitle(desk: Pick<BotDesk, "label" | "title">): string {
 }
 
 const count = z.number().int().nonnegative().default(0);
+const waitingItemSchema = z.object({ id: z.string(), kind: z.enum(["task", "desk", "question"]), questionId: z.string(), threadId: z.string(), askedAt: z.number() });
 const botSchema = z.object({
   key: z.string(),
   name: z.string(),
@@ -141,6 +142,10 @@ const botSchema = z.object({
   topicsEnabled: z.boolean().optional().catch(undefined),
   topics: topicsSchema.optional(),
   archivedTopicsCount: z.number().int().nonnegative().catch(0).default(0).optional(),
+  waiting: z.array(z.unknown()).transform(rows => rows.flatMap(row => {
+    const parsed = waitingItemSchema.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  })).optional(),
 });
 
 const questionsSchema = z.array(z.unknown()).default([]).transform(rows => rows.flatMap(row => {

@@ -4,7 +4,8 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server";
 import { botTasksSchema, type BotTaskRow, type BotTasksBot } from "../lib/botTasks";
 import { archiveTopic, asleep, canArchive, hasTopics, listBotTopics, openTopic, openTopics, pastTopics, reopenTopic, sidebarTopics, sortTopics, topicLabel, topicListSchema, topicSchema, WAKE_AHEAD_MS, withoutListedDesks, workerTopics, type BotTopicView } from "../lib/botTopics";
-import { needsCount, stageLook } from "../components/radar/stage";
+import { stageLook } from "../components/radar/stage";
+import { owedCount } from "../lib/waitingOnYou";
 import { ArchivedRow, BotTopicList, TopicRow, topicPill } from "../components/radar/BotTopicList";
 import { createTopicActionStore, hideSettled, recentlyReopened, TOPIC_SETTLE_MS, type TopicActions } from "../components/radar/topicActions";
 import { toggledTopics, topicsExpanded } from "../components/radar/topicsCollapsed";
@@ -303,17 +304,25 @@ function deskRow(fields: Record<string, unknown>) {
 
 const look = (b: BotTasksBot) => stageLook(b, { running: 0, chatting: false, unread: false, now: NOW });
 
-test("a topic that needs Salem puts the bot row in asking, above working and done tasks", () => {
+test("a topic's open question puts the bot row in asking once, above working and done tasks; the topic itself never adds to the count", () => {
   const asking = topic({ threadId: "thr_ask", state: "needs_you", statusLine: "Send return 5461 to repair?" });
-  const b = parsedBot({ tasks: [
+  const tasks = [
     task({ id: "w", title: "Payroll sheets", displayState: "working", line: "Working" }),
     task({ id: "d", title: "Shipped fix", displayState: "done", line: "Done", completedAt: NOW - 60_000 }),
-  ], topicsEnabled: true, topics: [asking, topic({ threadId: "thr_busy" })] });
+  ];
+  const parsed = botTasksSchema.parse({ observedAt: NOW,
+    bots: [{ order: 0, tasksV2: true, ...bot({ tasks, topicsEnabled: true, topics: [asking, topic({ threadId: "thr_busy" })],
+      waiting: [{ id: "question:q_topic", kind: "question", questionId: "q_topic", threadId: "thr_ask", askedAt: NOW - 60_000 }] }) }],
+    questions: [{ id: "q_topic", bot: "erbareeq", source: "worker", state: "open", threadId: "thr_ask", askedAt: NOW - 60_000, question: "Send return 5461 to repair?" }] });
+  const b = parsed.bots[0]!;
   const row = look(b);
   assert.equal(row.pose, "asking");
   assert.equal(row.line, "1 question for you");
   assert.equal(row.ask, "Send return 5461 to repair?");
-  assert.equal(needsCount(b), 1);
+  assert.equal(owedCount(b), 1);
+  const stale = parsedBot({ tasks, topicsEnabled: true, topics: [asking, topic({ threadId: "thr_busy" })], waiting: [] });
+  assert.equal(owedCount(stale), 0, "a topic marked needs-you with no open question is not a question for him");
+  assert.equal(look(stale).pose, "working");
 });
 
 test("an active topic shows the bot working even with older waiting tasks or a task done today", () => {
@@ -342,9 +351,9 @@ test("desk topics never count twice: the desk itself carries its question and it
   const openQuestion = { id: "q1", state: "open" };
   const deskTopic = topic({ threadId: "thr_desk", kind: "desk", state: "needs_you", deskId: "desk_1" });
   const asking = parsedBot({ desks: [deskRow({ status: "blocked" })], topicsEnabled: true, topics: [deskTopic] });
-  assert.equal(needsCount(asking), 0, "the desk has no open question, so neither does its mirror");
+  assert.equal(owedCount(asking), 0, "the desk has no open question, so neither does its mirror");
   const withQuestion = { ...asking, desks: asking.desks.map(desk => ({ ...desk, question: openQuestion })) } as BotTasksBot;
-  assert.equal(needsCount(withQuestion), 1);
+  assert.equal(owedCount(withQuestion), 1);
   assert.equal(look(withQuestion).line, "1 question for you");
   const working = parsedBot({ desks: [deskRow({})], topicsEnabled: true, topics: [topic({ threadId: "thr_desk", kind: "desk", deskId: "desk_1" })] });
   assert.equal(look(working).pose, "idle", "a working desk topic is not worker activity");
@@ -363,8 +372,8 @@ test("after a rollback (flag off) a bot that still returns open topics keeps sho
   assert.equal(rolledBack.topicsEnabled, false);
   assert.deepEqual(rolledBack.topics?.map(t => t.threadId), ["thr_busy", "thr_ask"]);
   assert.equal(hasTopics(rolledBack), true);
-  assert.equal(look(rolledBack).pose, "asking");
-  assert.equal(needsCount(rolledBack), 1);
+  assert.equal(look(rolledBack).pose, "working", "a topic's own state is not a question; only its question record is");
+  assert.equal(owedCount(rolledBack), 0);
   const html = renderToStaticMarkup(createElement(BotTopicList, { bot: rolledBack, topics: rolledBack.topics!, activeThreadId: null, now: NOW, actions: actions(), onOpenTopic: () => {} }));
   assert.match(html, /thr_ask|Deploy now\?/);
   assert.match(html, /History \(2\)/);
