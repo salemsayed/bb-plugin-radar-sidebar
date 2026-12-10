@@ -245,3 +245,21 @@ test("startup tidy purges expired traces, drops retired tables and shrinks the f
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the old bots plugin's copies are dropped and everything else stays", async () => {
+  const { dropOldBotCaches } = await import("../components/storage");
+  const data = new Map([
+    ["radar-sidebar:needs-cache:v1", "[]"],
+    ["radar.botRoster.v1", "[]"],
+    ["radar.botTasks.v1.work", "[]"],
+    ["radar.workers.seed.v1", "{}"],
+    ["radar-sidebar:scroll:v1", "{}"],
+    ["radar.pins", "[]"],
+  ]);
+  dropOldBotCaches({
+    get length() { return data.size; },
+    key: (index: number) => [...data.keys()][index] ?? null,
+    removeItem: (key: string) => { data.delete(key); },
+  });
+  assert.deepEqual([...data.keys()], ["radar-sidebar:scroll:v1", "radar.pins"]);
+});

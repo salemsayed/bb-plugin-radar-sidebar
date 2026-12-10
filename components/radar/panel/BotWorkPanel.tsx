@@ -1,31 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "@/components/ui/icon";
-import type { BotTasksBot, BotTasksData } from "@/lib/botTasks";
-import { automationsHref } from "../automationsLink";
-import { BotMenu } from "../BotMenu";
-import { BotTopicList } from "../BotTopicList";
-import { useTopicActions } from "../topicActions";
-import { hasTopics, openTopic, openTopics, withoutListedDesks } from "@/lib/botTopics";
-import { DeskHistory, usesDesks } from "../DeskHistory";
-import { BotTaskFace } from "../BotsView";
-import { botStyle } from "../bots";
-import { ago } from "../elapsed";
-import type { WorkerSnapshot } from "../useDispatchWorkers";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { usePanelWork } from "./usePanelWork";
-import { PanelActionsReady } from "./PanelActionsReady";
-import { DeskAskCard, TaskAskCard, type Navigate, type Park } from "./AskCard";
-import { DoneSection } from "./DoneSection";
-import { FollowUpsSection } from "./FollowUpsSection";
-import type { StaleNote } from "../NeedsSummary";
-import { StaleLine } from "../StaleLine";
-import { panelModel, panelTally, type WorkItem } from "./panelModel";
-import { PanelTally } from "./PanelTally";
-import { Section } from "./Section";
-import { GROUP_TITLE, type Group } from "./status";
-import type { DetailContext } from "./taskDetail";
-import { WorkRow } from "./WorkRow";
+import { Icon } from "@/components/ui/icon";
+import { BotMenu } from "../BotMenu";
+import { BotFace } from "../BotFace";
+import { botStyle } from "../bots";
+import type { BoardRow } from "../board";
+import { BotWork } from "./BotWork";
 
 export interface PanelAnchor { x: number; y: number; rowCenter?: number; align?: "start" | "end" }
 
@@ -56,25 +37,20 @@ function trapTab(panel: HTMLElement, event: React.KeyboardEvent): void {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
 }
 
-export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focusNeeds = false, fromItem = null, keyboard = false, snapshot, activeThreadId, isCompactViewport, now, scope, stale = null, onNavigate, onOpenDesk, onClose, onShowThreads, askerOf }: {
-  summary: BotTasksBot; fleet: BotTasksData; sidebarReady: boolean; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; stale?: StaleNote | null; askerOf?: (threadId: string) => string | undefined; focusNeeds?: boolean; fromItem?: string | null; keyboard?: boolean; snapshot: WorkerSnapshot; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
-  onNavigate: Navigate; onOpenDesk?: Navigate; onClose: () => void; onShowThreads?: () => void;
+export function BotWorkPanel({ row, yours, anchor, keyboard = false, activeThreadId, isCompactViewport, now, scope, onNavigate, onClose, onShowThreads }: {
+  row: BoardRow; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; keyboard?: boolean; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
+  onNavigate: (threadId: string) => void; onClose: () => void; onShowThreads?: () => void;
 }) {
-  const { bot, canonicalLinks, detailStatus, retryDetail, actionsReady, originalOf } = usePanelWork(summary, fleet, sidebarReady);
+  const { bot } = row;
   const panel = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
   const drag = useRef<number | null>(null);
   const openingUntil = useRef(isCompactViewport ? performance.now() + SETTLE_MS : 0);
-  const parkUntil = useRef(0);
-  const [followUpsOpen, setFollowUpsOpen] = useState(false);
   useEffect(() => {
     if (document.activeElement !== panel.current && panel.current?.contains(document.activeElement)) return;
-    const from = fromItem ? panel.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(fromItem)}"]`) : null;
-    from?.scrollIntoView({ block: "nearest" });
-    const target = focusNeeds && keyboard ? (from ?? panel.current)?.querySelector<HTMLElement>(".panel-ask-question") : null;
-    if (target) (target as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
+    const first = keyboard ? panel.current?.querySelector<HTMLElement>(".rw-option, .rw-desk, .bot-item") : null;
+    if (first) (first as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
     else panel.current?.focus({ preventScroll: true });
-  }, [focusNeeds, fromItem, keyboard]);
+  }, [keyboard]);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -86,12 +62,7 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
       closeRef.current();
     };
     document.addEventListener("keydown", onKey);
-    const settle = window.setTimeout(() => {
-      const active = document.activeElement;
-      const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLElement && active.isContentEditable;
-      if (!active || active === document.body || !panel.current?.contains(active) && !typing) panel.current?.focus({ preventScroll: true });
-    }, SETTLE_MS + 50);
-    return () => { document.removeEventListener("keydown", onKey); window.clearTimeout(settle); };
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
   useEffect(() => {
     if (!isCompactViewport) return;
@@ -100,50 +71,17 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
     elements.forEach(node => { node.style.overflow = "hidden"; });
     return () => elements.forEach((node, i) => { node.style.overflow = previous[i]!; });
   }, [isCompactViewport]);
-
-  const model = panelModel({ bot, snapshot, now, yours, canonicalLinks });
-  const topicActions = useTopicActions();
-  const openTopicRows = openTopics(topicActions.visible(withoutListedDesks(bot.topics ?? [], bot.desks)));
-  const showTopics = hasTopics(bot) && (openTopicRows.length > 0 || (bot.archivedTopicsCount ?? 0) > 0);
-  const tally = panelTally(model);
-  const context: DetailContext = { now, botName: bot.name, askerOf, originalOf };
-  const openCount = model.asks.length + model.deskAsks.length + model.stuck.length + model.working.length + model.people.length + model.followUps.length + model.desks.length + model.later.length + model.yours.length + openTopicRows.length;
-  const lastDone = model.doneToday[0] ?? model.doneEarlier[0];
-  const park: Park = (from, act) => {
-    const holder = from.closest<HTMLElement>("[data-item]");
-    const siblings = Array.from(holder?.parentElement?.querySelectorAll<HTMLElement>(":scope > [data-item]") ?? []);
-    const at = holder ? siblings.indexOf(holder) : -1;
-    const next = siblings[at + 1] ?? siblings[at - 1];
-    parkUntil.current = performance.now() + SETTLE_MS;
-    void act();
-    requestAnimationFrame(() => ((next?.isConnected ? next.querySelector<HTMLElement>("button") : null) ?? panel.current)?.focus({ preventScroll: false }));
-  };
-  const jump = (group: Group) => {
-    if (group === "followUps") setFollowUpsOpen(true);
-    requestAnimationFrame(() => body.current?.querySelector<HTMLElement>(`[data-group="${group}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
-  };
-  const isCurrent = (item: WorkItem) => !!activeThreadId && (item.kind === "task" ? item.task.conversationThreadId === activeThreadId : item.kind === "desk" ? item.desk.threadId === activeThreadId : item.threadId === activeThreadId);
-  const deskNavigate = onOpenDesk ?? onNavigate;
-  const rows = (items: readonly WorkItem[]) => <ul className="panel-rows">{items.map(item => <WorkRow key={item.key} item={item} bot={bot} context={context} current={isCurrent(item)} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}</ul>;
-  const workersNote = model.workers ? `${model.workers} ${model.workers === 1 ? "worker" : "workers"} running` : undefined;
-  const workingAside = model.working.some(item => item.kind !== "task") ? `${model.working.length} active` : workersNote ?? model.working.length;
-  const busy = (model.workers ?? 0) > 0 || model.chatting || model.working.length > 0;
   const anchored = anchor && !isCompactViewport;
-  const quietLine = model.chatting ? "Nothing else is open."
-    : lastDone ? `Last one finished ${ago(lastDone.at, now)}.`
-    : "Ask for something in its chat and it shows up here.";
-
   return createPortal(<div className={`dispatch-overlay${isCompactViewport ? " dispatch-phone" : ""}${anchored ? " dispatch-anchored" : ""}`} data-bb-portaled-overlay="" data-bb-plugin={scope}
     onPointerDownCapture={() => { openingUntil.current = 0; }}
     onClickCapture={event => {
-      const now = performance.now();
-      if (now < parkUntil.current || event.detail > 0 && now < openingUntil.current) {
+      if (event.detail > 0 && performance.now() < openingUntil.current) {
         event.preventDefault();
         event.stopPropagation();
       }
     }}
     onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="dispatch-panel" data-caret={anchored && anchor?.rowCenter !== undefined || undefined} style={{ "--bot-hue": botStyle(bot.key, bot.name).hue, ...(anchored ? anchoredStyle(anchor) : {}) } as CSSProperties} ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${bot.name}: tasks and desks`}
+    <div className="dispatch-panel" data-caret={anchored && anchor?.rowCenter !== undefined || undefined} style={{ "--bot-hue": botStyle(bot.key, bot.name).hue, ...(anchored ? anchoredStyle(anchor) : {}) } as CSSProperties} ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${bot.name}: work and desks`}
       onKeyDown={event => {
         if (!(event.target instanceof Node) || !panel.current?.contains(event.target)) return;
         if (event.key === "Escape") { event.stopPropagation(); onClose(); }
@@ -151,41 +89,17 @@ export function BotWorkPanel({ summary, fleet, sidebarReady, yours, anchor, focu
       }}>
       {isCompactViewport ? <button className="dispatch-grabber" aria-label="Close work panel" onClick={onClose} onPointerDown={event => { drag.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerUp={event => { if (drag.current !== null && event.clientY - drag.current > 50) onClose(); drag.current = null; }}><span /></button> : null}
       <header className="dispatch-panel-head">
-        <span className="dispatch-panel-face"><BotTaskFace bot={bot} size={40} state={model.stuck.length ? "failed" : busy ? "working" : undefined} /></span>
+        <span className="dispatch-panel-face"><BotFace botKey={bot.key} name={bot.name} size={40} state={row.look.kind === "live" ? "working" : undefined} /></span>
         <div><h2>{bot.name}</h2></div>
         <button className="dispatch-close" aria-label={`Close ${bot.name}`} onClick={onClose}><Icon name="X" aria-hidden="true" /></button>
       </header>
-      {tally.length ? <PanelTally tally={tally} onJump={jump} />
-        : <p className="panel-tally panel-tally-quiet">{model.chatting ? "Replying in chat" : openTopicRows.length ? `${openTopicRows.length} ${openTopicRows.length === 1 ? "open topic" : "open topics"}` : "Nothing open"}</p>}
-      {stale ? <StaleLine stale={stale} className="panel-stale" /> : null}
       <nav className="dispatch-panel-actions" aria-label={`${bot.name} actions`}>
-        {activeThreadId === bot.coordinatorThreadId ? null : <button className="dispatch-chat-pill" onClick={() => onNavigate(bot.coordinatorThreadId)}><Icon name="MessageSquare" aria-hidden="true" />Chat</button>}
-        <a className="dispatch-automations" href={automationsHref(bot.key)} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClose(); }}><Icon name="Clock" aria-hidden="true" />Automations</a>
-        <BotMenu thread={{ id: bot.coordinatorThreadId }} botName={bot.name} sheet={isCompactViewport} onShowThreads={() => { window.dispatchEvent(new Event("radar:show-all-threads")); onShowThreads?.(); }} onClose={onClose} />
+        {activeThreadId === bot.current ? null : <button className="dispatch-chat-pill" onClick={() => onNavigate(bot.current)}><Icon name="MessageSquare" aria-hidden="true" />Chat</button>}
+        <BotMenu thread={{ id: bot.current }} botName={bot.name} sheet={isCompactViewport} onShowThreads={() => { window.dispatchEvent(new Event("radar:show-all-threads")); onShowThreads?.(); }} onClose={onClose} />
       </nav>
-      <PanelActionsReady.Provider value={actionsReady}><div className="dispatch-panel-body" ref={body}>
-        {model.asks.length || model.deskAsks.length ? <Section group="needs" title={GROUP_TITLE.needs} aside={model.asks.length + model.deskAsks.length}>
-          <div className="panel-asks">
-            {model.asks.map(item => <TaskAskCard key={item.key} item={item} bot={bot} context={context} current={isCurrent(item)} from={item.key === fromItem} onNavigate={onNavigate} onPark={park} />)}
-            {model.deskAsks.map(item => <DeskAskCard key={item.key} item={item} botKey={bot.key} botName={bot.name} now={now} current={isCurrent(item)} from={item.key === fromItem} onNavigate={onNavigate} onOpenDesk={deskNavigate} onPark={park} />)}
-          </div>
-        </Section> : null}
-        {model.stuck.length ? <Section group="stuck" title={GROUP_TITLE.stuck} aside={model.stuck.length}>{rows(model.stuck)}</Section> : null}
-        {model.working.length ? <Section group="working" title={GROUP_TITLE.working} aside={workingAside}>{rows(model.working)}</Section> : null}
-        {model.people.length ? <Section group="people" title={GROUP_TITLE.people} aside={model.people.length}>{rows(model.people)}</Section> : null}
-        <FollowUpsSection items={model.followUps} open={followUpsOpen} now={now} onToggle={() => setFollowUpsOpen(value => !value)} renderRows={rows} />
-        {model.desks.length ? <Section group="desks" title={GROUP_TITLE.desks} aside={model.desks.length}>{rows(model.desks)}</Section> : null}
-        {model.yours.length ? <Section group="yours" title="Started by you" aside={model.yours.length}>{rows(model.yours)}</Section> : null}
-        {model.later.length ? <Section group="later" title={GROUP_TITLE.later} aside={model.later.length}>{rows(model.later)}</Section> : null}
-        {showTopics ? <Section group="topics" title="Topics" aside={openTopicRows.length || undefined}>
-          <BotTopicList bot={bot} topics={openTopicRows} id={`work-panel-topics-${bot.key}`} activeThreadId={activeThreadId} now={now} actions={topicActions} onOpenTopic={topic => openTopic(topic, { thread: onNavigate, desk: deskNavigate })} />
-        </Section> : null}
-        {usesDesks(bot, canonicalLinks) ? <DeskHistory key={bot.key} bot={bot.key} onOpen={deskNavigate} /> : null}
-        {openCount || detailStatus ? null : <p className="panel-quiet">{quietLine}</p>}
-        {detailStatus === "error" && <p role="status">Couldn’t load work details. <button type="button" onClick={retryDetail}>Try again</button></p>}
-        {detailStatus === "loading" && <p role="status">Loading work details…</p>}
-        {!detailStatus && <DoneSection today={model.doneToday} earlier={model.doneEarlier} now={now} renderRows={rows} />}
-      </div></PanelActionsReady.Provider>
+      <div className="dispatch-panel-body bot-work">
+        <BotWork bot={bot} running={row.running} chatting={row.chatting} yours={yours} here={activeThreadId} now={now} onOpen={onNavigate} />
+      </div>
     </div>
   </div>, document.body);
 }

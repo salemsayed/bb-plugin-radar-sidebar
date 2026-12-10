@@ -18,12 +18,13 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useRadarThreadActions } from "./threadActions";
-import { askPulse, shortBotName } from "./bots";
-import { botCoordinatorIds, botScopeIds, rosterRefreshKey } from "./botScope";
-import { needsKeyOf, useCrewJudgements, useNeedsYou } from "./useCrewData";
-import { NeedsYouLane } from "./NeedsYouList";
-import { useReplyPrefill } from "./useReplyPrefill";
-import { useBotRoster } from "./useBotRoster";
+import { shortBotName } from "./bots";
+import { botCoordinatorIds, botScopeIds } from "./botScope";
+import { NeedsYouLane } from "./needs/NeedsYouLane";
+import type { WaitsNavigation } from "./needs/WaitsList";
+import { useBotRoster, useBotsLive, useWaits } from "@/lib/bots/live";
+import { openRoute } from "@/lib/bots/route";
+import { deskHref } from "@/lib/bots/words";
 import { askingBotKeys, useHiddenBotKeys, useVisibleBots } from "./botVisibility";
 import { useThreadPulses } from "./useThreadPulses";
 import { mergeHiddenThreads, mergeActivityThreads, useThreadCensus } from "./hiddenThreads";
@@ -130,7 +131,7 @@ export function RadarThreadsList({
   // Shortcuts and deck share the list; only one bot control is shown.
   const deck = settings.botsDeck && !botRail;
   const tuckBots = settings.botsPage || everyThread;
-  const roster = useBotRoster(settings.botsDeck || botRail || tuckBots, rosterRefreshKey(feedThreads));
+  const roster = useBotRoster(settings.botsDeck || botRail || tuckBots);
   // Activity discovery is independent of row visibility. Hidden rows join the
   // displayed list only when requested; bot summaries always use the census.
   const hiddenProjectIds = useMemo(
@@ -153,8 +154,6 @@ export function RadarThreadsList({
     () => showHidden ? mergeHiddenThreads(feedThreads, hiddenRows) : feedThreads,
     [showHidden, feedThreads, hiddenRows],
   );
-  // Saved asks and alerts are rows in the Needs-you lane, so the lane alone is reason to load them.
-  const needs = useNeedsYou(!settings.botsPage && (settings.botsDeck || botRail || settings.needsYouLane));
   const railScope = useValidatedRailScope(roster, botRail);
   // Deck cards read the full roster's coordinators from the unfiltered list,
   // so a hidden bot's open ask can still protect it from hiding.
@@ -163,23 +162,12 @@ export function RadarThreadsList({
     [feedThreads, roster, deck, botRail, railScope],
   );
   const pulses = useThreadPulses(coordinatorRows, deck || botRail);
-  const judgements = useCrewJudgements(coordinatorRows, needsKeyOf(needs.items));
-  // The deck, the rail and Crew share the one ask record (askPulse): a judged
-  // plain-language ask lights Decision and a Done one does not.
-  const attentionPulses = useMemo(() => {
-    const result = new Map(pulses);
-    for (const thread of coordinatorRows) {
-      const pulse = askPulse(thread, pulses.get(thread.id) ?? null, judgements.get(thread.id));
-      if (pulse) result.set(thread.id, pulse);
-      else result.delete(thread.id);
-    }
-    return result;
-  }, [pulses, judgements, coordinatorRows]);
   const hiddenKeys = useHiddenBotKeys();
-  // Unknown saved-ask data must not hide something that might need Salem.
+  const { overview } = useBotsLive(deck || botRail);
+  const asksKnown = overview.data !== null;
   const asking = useMemo(
-    () => deck || botRail ? askingBotKeys(roster, coordinatorRows, pulses, judgements, needs.items, hiddenKeys) : new Set<string>(),
-    [deck, botRail, roster, coordinatorRows, pulses, judgements, needs.items, hiddenKeys],
+    () => deck || botRail ? askingBotKeys(roster, asksKnown ? null : hiddenKeys) : new Set<string>(),
+    [deck, botRail, roster, asksKnown, hiddenKeys],
   );
   // Hidden bots keep their families tucked away and keep their Needs items; only the deck tile goes.
   // Bot state reads the feed: the hidden-workers option changes rows, not how a bot looks.
@@ -188,11 +176,11 @@ export function RadarThreadsList({
   // Selecting a bot reveals the records that explain its saved-attention badge.
   // Only a scope change opens it; subsequent polling respects manual collapse.
   useEffect(() => {
-    if (railScope && roster.some(bot => bot.key === railScope && ((bot.unseenAttention ?? 0) > 0 || (bot.actionableNeeds ?? 0) > 0))) setNeedsLaneOpen(true);
+    if (railScope && roster.some(bot => bot.key === railScope && (bot.unseenAttention > 0 || bot.actionableNeeds > 0))) setNeedsLaneOpen(true);
   }, [railScope, setNeedsLaneOpen]);
 
   const scopeName = scopedBot?.name ?? "Bot";
-  const missingBots = deck ? visible.bots.filter(bot => bot.rolloverBlocked && !feedThreads.some(thread => thread.id === bot.current)) : [];
+  const live = useWaits({ enabled: !settings.botsPage && (settings.botsDeck || botRail || settings.needsYouLane), bot: scopedBot?.key ?? null, now });
   const threads = useMemo(() => {
     if (roster.length === 0) return allThreads;
     if (settings.botsPage || (tuckBots && !scopedBot)) {
@@ -307,10 +295,10 @@ export function RadarThreadsList({
   const needsYouGroup = useMemo(() => {
     const group = needsYouRegion[0];
     if (!group) return null;
-    const represented = new Set((needs.items ?? []).map(item => item.source.threadId).filter(Boolean));
+    const represented = new Set(live.waits.groups.flatMap(entry => entry.rows.map(row => row.kind === "item" ? row.item.asker : row.desk.thread ?? "")));
     const roots = group.roots.filter(thread => !represented.has(thread.id));
     return roots.length ? { ...group, roots } : null;
-  }, [needsYouRegion, needs.items]);
+  }, [needsYouRegion, live.waits]);
   const pinnedGroup = pinnedRegion[0] ?? null;
   const workingGroup = workingRegion[0] ?? null;
   const shownChildren = shownLayout.children;
@@ -323,12 +311,6 @@ export function RadarThreadsList({
     open: needsLaneOpen,
     toggle: () => setNeedsLaneOpen(value => !value),
   }), [needsLaneOpen, setNeedsLaneOpen]);
-  // A bot's view shows that bot's items, matched by key so a rollover's new
-  // coordinator or a bot without waiting threads changes nothing.
-  const laneItems = useMemo(
-    () => scopedBot && needs.items ? needs.items.filter(item => item.bot === scopedBot.key) : needs.items,
-    [scopedBot, needs.items],
-  );
   const keyboardGroupIds = useMemo(
     () => needsYouGroup && !needsLane.open ? new Set([...collapsedGroupIds, needsYouGroup.id]) : collapsedGroupIds,
     [needsYouGroup, needsLane.open, collapsedGroupIds],
@@ -470,9 +452,10 @@ export function RadarThreadsList({
     actions.open(scopedBot.current);
     onNavigate();
   };
-  // A Needs row opens its source thread; a recommendation also seeds that thread's reply.
-  const openNeed = useCallback((threadId: string) => { actions.open(threadId); onNavigate(); }, [actions, onNavigate]);
-  const replyToNeed = useReplyPrefill(openNeed);
+  const needsNav = useMemo<WaitsNavigation>(() => ({
+    openThread: (threadId: string) => { actions.open(threadId); onNavigate(); },
+    openDesk: desk => { openRoute(deskHref(desk.id)); onNavigate(); },
+  }), [actions, onNavigate]);
 
   return (
     <div
@@ -504,7 +487,7 @@ export function RadarThreadsList({
         bots={visible.bots}
         allThreads={activityThreads}
         activityCoverage={activityCoverage}
-        attentionPulses={attentionPulses}
+        attentionPulses={pulses}
         railScope={railScope}
         scopedBot={scopedBot}
         scopeName={scopeName}
@@ -524,25 +507,21 @@ export function RadarThreadsList({
         aria-busy={switchPending || undefined}
         onScroll={orderFreeze.onScroll}
       >
-        {settings.needsYouLane && needs.status === "unavailable" ? <p role="status" className="radar-needs-error">Saved attention unavailable. Retrying automatically.</p> : null}
         {status === "loading" ? (
           <RadarListLoading />
         ) : status === "error" ? (
           <RadarListError />
-        ) : shownTotal === 0 && !(deck && roster.length > 0) && missingBots.length === 0 && (grouping !== "section" || sections.length === 0) ? (
+        ) : shownTotal === 0 && !(deck && roster.length > 0) && (grouping !== "section" || sections.length === 0) ? (
           <>
             {/* A bot with no worker threads can still have asks waiting on Salem. */}
             {settings.needsYouLane ? (
               <NeedsYouLane
-                items={laneItems ?? []}
+                live={live}
                 waitingCount={0}
                 open={needsLane.open}
                 onToggle={needsLane.toggle}
-                roster={roster}
                 now={now}
-                onUpdate={needs.update}
-                onOpen={openNeed}
-                onReply={replyToNeed}
+                nav={needsNav}
               />
             ) : null}
             <RadarListEmpty
@@ -572,13 +551,9 @@ export function RadarThreadsList({
             roster={roster}
             botThreads={activityThreads}
             activityCoverage={activityCoverage}
-            missingBots={missingBots}
-            attentionPulses={attentionPulses}
-            needsItems={needs.items}
-            laneItems={laneItems}
-            onUpdateNeed={needs.update}
-            onOpenNeed={openNeed}
-            onReplyToNeed={replyToNeed}
+            attentionPulses={pulses}
+            live={live}
+            needsNav={needsNav}
             visible={visible}
             settings={settings}
             now={now}

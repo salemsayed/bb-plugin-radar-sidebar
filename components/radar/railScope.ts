@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { RosterBot } from "./bots";
+import type { RosterBot } from "@/lib/bots/roster";
 
 /** Bot identity shared between the shortcut row and list, remembered per client.
  * A new storage key intentionally ignores the retired project tile filter. */

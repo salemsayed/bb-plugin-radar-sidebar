@@ -1,34 +1,13 @@
-import { DeskHistory, usesDesks } from "./DeskHistory";
-import { useBotRoster } from "./useBotRoster";
-import { DeskThreads } from "./DeskThreads";
-import { Icon } from "@/components/ui/icon";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { experimental_useSidebarThreads, useBbNavigate } from "@get-bb/plugin-sdk/app";
+import { useBotRoster, useWaits } from "@/lib/bots/live";
+import type { RosterBot } from "@/lib/bots/roster";
 import { useThreadClaims } from "./useThreadClaims";
-import { useVisibleSurface } from "@/lib/useVisibleSurface";
-import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
-import { showMessage } from "@/lib/messageLink";
-import { useBbNavigate } from "@get-bb/plugin-sdk/app";
-import { isClosed, isSameLocalDay, needsYou, sortDesks, type Attempt, type BotTaskRow, type BotTasksBot, type CanonicalDeskLink } from "@/lib/botTasks";
-import { refreshBotTasks, useBotSidebar, useBotTasks } from "./useBotTasks";
-import { BotTopicList } from "./BotTopicList";
-import { useTopicActions } from "./topicActions";
-import { topicOwner } from "./threadOwner";
-import { hasTopics, openTopic, openTopics } from "@/lib/botTopics";
-import { StaleLine } from "./StaleLine";
-import { asOf } from "./taskLines";
-import { applyNotNow, useNotNow } from "@/lib/notNow";
-import { useBotWorkers } from "./useDispatchWorkers";
-import { ago } from "./elapsed";
-import { workerNames } from "./workText";
-import { askMeta, taskReason, waitDetail, waitMeta } from "./tabWords";
 import { StageFace } from "./StageFace";
-import { awaitedPerson, deskNeedLine, rowLook, stageText, stageTitle, taskAsk } from "./stage";
-import { boxAnswers, isRecommended, oneForm, type StaleNote } from "./NeedsSummary";
-import { needItems, type NeedItem } from "./needItems";
-import { AnswerLabel, answerName } from "./AnswerLabel";
-import { answerRow } from "./answerRow";
-import { requestFill } from "@/lib/composerFill";
-import { armAskStrip } from "@/lib/askStrip";
-import { botStyle, shortBotName } from "./bots";
+import { botStyle } from "./bots";
+import { boardRows } from "./board";
+import type { RowLook } from "./botLook";
+import { BotWork } from "./panel/BotWork";
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -40,181 +19,37 @@ function useNow(): number {
 }
 
 export function BotPanelTab({ threadId }: { threadId: string }) {
-  const rosterKey = useBotRoster(true).find(bot => bot.current === threadId)?.key;
-  const sidebar = useBotSidebar(!rosterKey).data;
-  const key = rosterKey ?? (sidebar ? topicOwner(threadId, sidebar) ?? undefined : undefined);
-  const { data: raw, status } = useBotTasks(!!key, key);
-  const later = useNotNow();
-  const now = useNow();
-  const [retrying, setRetrying] = useState(false);
-  const data = raw ? applyNotNow(raw, later) : raw;
-  const bot = data?.bots.find(b => b.coordinatorThreadId === threadId || b.topics?.some(topic => topic.threadId === threadId) || !rosterKey && b.key === key);
-  if (key && !data) return <p className="bot-panel-empty">{status === "loading" ? "Loading bot work…" : "Bot work is unavailable."}</p>;
-  if (!bot) return <p className="bot-panel-empty">This chat is not a bot's.</p>;
-  const stale = status === "error" && data ? { asOf: asOf(data.observedAt, now), retrying, onRetry: () => { setRetrying(true); void refreshBotTasks(key).finally(() => setRetrying(false)); } } : null;
-  return <BotPanel key={bot.key} bot={bot} canonicalLinks={data?.canonicalLinks?.[bot.key]} here={threadId} stale={stale} />;
+  const roster = useBotRoster(true);
+  const bot = roster.find(entry => entry.current === threadId);
+  if (!bot) return <p className="bot-panel-empty">{roster.length ? "This chat is not a bot's." : "Loading bot work…"}</p>;
+  return <BotPanel key={bot.key} bot={bot} here={threadId} />;
 }
 
-function statusWords(look: ReturnType<typeof rowLook>): string {
-  if (look.kind === "ask") return "Needs you";
-  if (look.pose === "blocked") return "Stuck";
-  if (look.kind === "live") return look.helpers ? `Working · ${look.helpers} ${look.helpers === 1 ? "worker" : "workers"} running` : look.pose === "checking" ? "Checking a result" : "Working";
-  if (look.pose === "offline") return "Machine off";
-  if (look.badge === "wait") return "Waiting";
-  return "Idle";
+function statusWords(look: RowLook): string {
+  if (look.kind === "ask") return look.line;
+  if (look.kind === "live") return look.helpers ? `Working · ${look.helpers} ${look.helpers === 1 ? "worker" : "workers"} running` : look.line;
+  return look.badge === "wait" ? look.line : "Idle";
 }
 
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" });
-function doneDay(at: number, now: number): string {
-  const day = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
-  return Math.round((day(now) - day(at)) / 86_400_000) === 1 ? "yesterday" : weekday.format(new Date(at));
-}
-
-function closedWord(task: BotTaskRow): string {
-  return /^Closed by (?:Salem|you)\b/i.test(task.line) ? "Closed by you" : "Done";
-}
-
-function busyWords(task: BotTaskRow, botName: string): string {
-  if (task.displayState === "checking") return "Checking the result";
-  if (task.displayState === "queued") return "Queued, starts soon";
-  if (task.displayState === "working") return `${botName} is working on it`;
-  return stageText(task.line) || "Stuck";
-}
-
-function Row({ title, meta, detail, impact, target, messageSeq, here, done, live, ask, after, onOpen, onContinue }: {
-  title: string; meta: string; detail?: string; impact?: string; target: string | null; messageSeq?: number; here: string; done?: boolean; live?: boolean; ask?: boolean; after?: ReactNode;
-  onOpen: (id: string, messageSeq?: number) => void; onContinue?: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const opens = !!target && (target !== here || messageSeq !== undefined);
-  const more = !opens && (!!detail || !!onContinue);
-  const cls = ["bot-item", done ? "bot-item-done" : "", ask ? "bot-item-ask" : "", opens ? "bot-item-opens" : ""].filter(Boolean).join(" ");
-  const body = <>
-    <span className="bot-item-title">{live ? <i className="bot-live-dot" aria-hidden="true" /> : null}<span dir="auto">{title}</span></span>
-    {impact ? <span className="bot-item-impact" dir="auto">{impact}</span> : null}
-    <span className={ask ? "bot-item-meta bot-item-kicker" : "bot-item-meta"} dir="auto">{meta}</span>
-    {opens || more ? <span className="bot-item-go" aria-hidden="true"><Icon name={opens ? "ArrowUpRight" : open ? "ChevronUp" : "ChevronDown"} aria-hidden="true" /></span> : null}
-  </>;
-  if (!opens && !more) return after ? <div className="bot-item-wrap" role="listitem" data-ask={ask || undefined}><div className={cls}>{body}</div>{after}</div> : <div className={cls} role="listitem">{body}</div>;
-  return <div className="bot-item-wrap" role="listitem" data-open={open || undefined} data-ask={ask && after ? "" : undefined}>
-    <button type="button" className={cls} aria-label={`${title}.${impact ? ` ${impact}` : ""} ${meta}.${opens ? " Open its chat" : open ? " Hide details" : " Show details"}`} aria-expanded={opens ? undefined : open}
-      onClick={() => opens ? onOpen(target!, messageSeq) : setOpen(value => !value)}>{body}</button>
-    {after}
-    {open ? <div className="bot-item-more">
-      {detail ? <p dir="auto">{detail}</p> : null}
-      {onContinue ? <button type="button" className="bot-item-continue" onClick={onContinue}>Continue in chat</button> : null}
-    </div> : null}
-  </div>;
-}
-
-function BotPanel({ bot, canonicalLinks, here, stale }: { bot: BotTasksBot; canonicalLinks?: readonly CanonicalDeskLink[]; here: string; stale: StaleNote | null }) {
+function BotPanel({ bot, here }: { bot: RosterBot; here: string }) {
   const now = useNow();
   const claims = useThreadClaims();
   const navigate = useBbNavigate();
-  const one = useMemo(() => ({ bots: [bot], questions: [], notFiled: [], observedAt: 0 }), [bot]);
-  const root = useRef<HTMLDivElement>(null);
-  const topicActions = useTopicActions();
-  const topics = openTopics(topicActions.visible(bot.topics));
-  const visible = useVisibleSurface(root);
-  const snapshot = useBotWorkers(one, visible);
-  const running = (snapshot.byBot[bot.key] ?? []).filter(a => a.threadId !== bot.coordinatorThreadId);
-  const look = rowLook(bot, { running: running.length, runningTitle: running[0]?.title, chatting: snapshot.chat.has(bot.key), unread: false, now });
-  const open = bot.tasks.filter(t => !isClosed(t.displayState));
-  const asks = open.filter(t => t.displayState === "needs");
-  const deskAsks = sortDesks(bot.desks.filter(needsYou));
-  const linkedDeskIds = new Set((canonicalLinks ?? []).map(link => link.deskId));
-  const panelDesks = bot.desks.filter(d => !needsYou(d) && !linkedDeskIds.has(d.id));
-  const names = workerNames(running, attempt => stageTitle(bot.tasks.find(t => (snapshot.byTask[t.id] ?? []).some(a => a.threadId === attempt.threadId))?.title || "Worker"));
-  const titleOf = (attempt: Attempt) => names.get(attempt.threadId) ?? "Worker";
-  const known = snapshot.known.has(bot.key);
-  const busyTasks = open.filter(t => (t.displayState === "working" || t.displayState === "queued" || t.displayState === "retrying" || t.displayState === "overdue" || t.displayState === "checking") && !(snapshot.byTask[t.id] ?? []).some(a => a.state === "running"));
-  const askTitles = new Set(asks.map(t => stageTitle(t.title).toLowerCase()));
-  const waiting = open.filter(t => (t.displayState === "waiting" || t.displayState === "ready" || t.displayState === "offline") && !askTitles.has(stageTitle(t.title).toLowerCase()))
-    .sort((a, b) => (a.wakeAt ?? Infinity) - (b.wakeAt ?? Infinity));
-  const closed = bot.tasks.filter(t => t.displayState === "done" && t.completedAt !== undefined).sort((a, b) => b.completedAt! - a.completedAt!);
-  const done = closed.filter(t => isSameLocalDay(t.completedAt!, now));
-  const awaited = [...new Set(waiting.map(awaitedPerson))];
-  const headerWords = statusWords(look) === "Waiting" && awaited.length === 1 && awaited[0] && waiting.every(t => t.waitFor === "someone else") ? `Waiting on ${awaited[0]}` : statusWords(look);
-  const earlier = closed.filter(t => !isSameLocalDay(t.completedAt!, now) && now - t.completedAt! < 7 * 86_400_000).slice(0, Math.max(3, 6 - done.length));
-  const go = (id: string, messageSeq?: number) => {
-    if (id !== here) navigate.toThread(id);
-    if (messageSeq !== undefined) showMessage(id, messageSeq);
-  };
-  const openDeskOrThread = (id: string, messageSeq?: number) => {
-    const detail = { threadId: id, handled: false };
-    window.dispatchEvent(new CustomEvent("bb:orchestrator-mode:open-desk", { detail }));
-    if (detail.handled) return;
-    go(id, messageSeq);
-  };
-  const shortName = shortBotName(bot.name);
-  const cont = (task: BotTaskRow) => () => window.dispatchEvent(new CustomEvent("bb:orchestrator-mode:continue-task", { detail: { threadId: bot.coordinatorThreadId, taskId: task.id, label: stageTitle(task.title).slice(0, 80) } }));
-  const hue = botStyle(bot.key, bot.name).hue;
-  const askItems = new Map(needItems(one).map(item => [item.id, item]));
-  const answer = (item: NeedItem, label: string) => {
-    armAskStrip({ key: item.id, questionId: item.notNowKey, threadId: item.threadId, messageSeq: item.messageSeq, question: item.fullQuestion ?? item.what, title: item.title, options: item.options ?? [], botName: item.botName, askedAt: item.at, ...(item.why ? { why: item.why } : {}), ...(item.recommended ? { recommended: item.recommended } : {}) });
-    requestFill(item.threadId, label, boxAnswers(item), true, item.id);
-    go(item.threadId, item.messageSeq);
-  };
-  const answersFor = (task: BotTaskRow) => {
-    const item = askItems.get(`ask:${task.id}`);
-    const labels = item ? boxAnswers(item) : [];
-    if (!item || !labels.length) return undefined;
-    return <div className="bot-item-answers radar-answers" role="group" aria-label={`Answers to: ${item.what}`} data-count={labels.length} ref={answerRow}>
-      {labels.map(label => <button key={label} type="button" className="bot-item-answer radar-answer" aria-label={`Send ${answerName(label, isRecommended(item, label))} to ${item.botName}`} title="Sends this reply in the chat"
-        onClick={() => answer(item, label)}><AnswerLabel label={label} all={labels} recommended={isRecommended(item, label)} /></button>)}
-    </div>;
-  };
-  return <div ref={root} className="bot-panel" data-kind={look.kind} style={{ "--bot-hue": hue } as CSSProperties}>
+  const { threads } = experimental_useSidebarThreads();
+  const live = useWaits({ bot: bot.key, now });
+  const row = useMemo(() => boardRows({ roster: [bot], waits: live.waits, threads, now, activeThreadId: here })[0]!, [bot, live.waits, threads, now, here]);
+  const look = row.look;
+  const go = (id: string) => { if (id !== here) navigate.toThread(id); };
+  return <div className="bot-panel" data-kind={look.kind} style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties}>
     <header className="bot-hero">
-      <StageFace botKey={bot.key} name={bot.name} pose={look.pose === "idle" && look.badge === "wait" ? "waiting" : look.pose} size={64} />
+      <StageFace botKey={bot.key} name={bot.name} pose={look.pose} size={64} />
       <div className="bot-hero-copy">
         <h2>{bot.name}</h2>
-        <p className="bot-status">{known || look.kind !== "live" ? headerWords : "\u00a0"}</p>
+        <p className="bot-status">{statusWords(look)}</p>
       </div>
     </header>
-    <div className="bot-panel-body">
-      {stale ? <StaleLine stale={stale} className="bot-panel-stale" /> : null}
-      {asks.length || deskAsks.length ? <section aria-label="Needs you">
-        <h3>Needs you</h3>
-        <div role="list">
-          {asks.map(t => <Row key={t.id} ask title={oneForm(taskAsk(t), stageTitle(t.title), t.needs?.options?.length ?? 0)} meta={askMeta(t, now)} impact={t.needs?.why ?? ""} messageSeq={t.needs?.messageSeq} target={t.needs?.threadId ?? t.conversationThreadId ?? null} here={here} onOpen={go} after={answersFor(t)} />)}
-          {deskAsks.map(d => <Row key={`desk:${d.id}`} ask title={deskNeedLine(d)} meta={`${d.label} \u00b7 ${ago(d.updatedAt, now)}`} target={d.threadId ?? null} here={here} onOpen={openDeskOrThread} />)}
-        </div>
-      </section> : null}
-      {hasTopics(bot) && (topics.length > 0 || (bot.archivedTopicsCount ?? 0) > 0) ? <section aria-label="Topics" className="bot-panel-topics">
-        <h3>Topics</h3>
-        <BotTopicList bot={bot} topics={topics} id={`bot-panel-topics-${bot.key}`} activeThreadId={here} now={now} actions={topicActions}
-          onOpenTopic={topic => openTopic(topic, { thread: id => go(id), desk: id => openDeskOrThread(id) })} />
-      </section> : null}
-      <section aria-label="Now">
-        <h3>Now</h3>
-        {!known && (busyTasks.length || look.kind === "live") ? <p className="bot-quiet" aria-busy="true">{"\u00a0"}</p> : running.length || busyTasks.length ? <div role="list">
-          {running.map(a => <Row key={a.threadId} live title={titleOf(a)} meta={a.startedAt != null ? `Started ${ago(a.startedAt, now)}` : "Worker"} target={a.threadId} here={here} onOpen={go} />)}
-          {busyTasks.map(t => <Row key={t.id} title={stageTitle(t.title)} meta={busyWords(t, shortName)} detail={taskReason(t)} target={t.conversationThreadId ?? null} here={here} onOpen={go} onContinue={cont(t)} />)}
-        </div> : <p className="bot-quiet">{snapshot.chat.has(bot.key) ? `${shortName} is replying in this chat.` : "Nothing running right now."}</p>}
-      </section>
-      {waiting.length ? <section aria-label="Waiting">
-        <h3>Waiting</h3>
-        <div role="list">{waiting.map(t => <Row key={t.id} title={stageTitle(t.title)} meta={waitMeta(t, now, bot.name)} detail={waitDetail(t, now, bot.name)} target={t.conversationThreadId ?? null} here={here} onOpen={go} onContinue={cont(t)} />)}</div>
-      </section> : null}
-      {usesDesks(bot, canonicalLinks) ? <DeskHistory key={bot.key} bot={bot.key} onOpen={openDeskOrThread} /> : null}
-      <DeskThreads desks={panelDesks} now={now} onOpen={openDeskOrThread} />
-      {(claims.byBot[bot.key] ?? []).length ? <section aria-label="Started by you">
-        <h3>Started by you</h3>
-        <div role="list">{(claims.byBot[bot.key] ?? []).map(thread => <Row key={thread.id} title={thread.displayTitle} meta={thread.latestAttentionAt ? `Your chat · active ${ago(thread.latestAttentionAt, now)}` : "Your chat"} target={thread.id} here={here} onOpen={go} />)}</div>
-      </section> : null}
-      {done.length ? <section aria-label="Done today">
-        <h3>Done today</h3>
-        <div role="list">
-          {done.map(t => <Row key={t.id} done title={stageTitle(t.title)} meta={`${closedWord(t)} ${ago(t.completedAt!, now)}`} detail={t.outcome ? stageText(t.outcome) : ""} target={t.conversationThreadId ?? null} here={here} onOpen={go} />)}
-        </div>
-      </section> : null}
-      {earlier.length ? <section aria-label="Earlier this week">
-        <h3>Earlier this week</h3>
-        <div role="list">
-          {earlier.map(t => <Row key={t.id} done title={stageTitle(t.title)} meta={`${closedWord(t)} ${doneDay(t.completedAt!, now)}`} detail={t.outcome ? stageText(t.outcome) : ""} target={t.conversationThreadId ?? null} here={here} onOpen={go} />)}
-        </div>
-      </section> : null}
+    <div className="bot-panel-body bot-work">
+      <BotWork bot={bot} running={row.running} chatting={row.chatting} yours={claims.byBot[bot.key] ?? []} here={here} now={now} onOpen={go} />
     </div>
   </div>;
 }

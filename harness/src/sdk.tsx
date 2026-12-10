@@ -9,16 +9,14 @@ const OWN_PLUGIN = "radar-sidebar";
 const sdk = {
   plugins: {
     async callRpc<T>({ pluginId, method, input, outputSchema }: RpcCall<T>): Promise<T> {
+      await new Promise(resolve => setTimeout(resolve, 20));
       const answer = answerRpc(pluginId, method, input);
       return outputSchema ? outputSchema.parse(answer) : answer as T;
     },
   },
   threads: {
-    async list({ threadIds }: { threadIds?: readonly string[] }) {
-      const world = currentWorld();
-      world.calls.push({ plugin: "bb", method: "threads.list", input: threadIds ?? null });
-      const rows = world.threadRows;
-      return threadIds ? rows.filter(row => threadIds.includes(row.id)) : rows;
+    async list() {
+      return [];
     },
   },
 };
@@ -60,7 +58,7 @@ export function experimental_Icon({ name, className }: { name: string; className
 export function experimental_ProviderIcon() { return null; }
 export function experimental_ThreadActionsMenu() { return null; }
 export function experimental_ThreadActionsContextMenu({ children }: { children?: ReactNode }) { return <>{children}</>; }
-export const experimental_THREAD_ACTION_GROUPS = { navigation: "navigation", organize: "organize", lifecycle: "lifecycle" };
+export const experimental_THREAD_ACTION_GROUPS = { navigation: "navigation", organize: "organize", lifecycle: "lifecycle", open: "open" };
 export function definePluginApp<T>(setup: T): T { return setup; }
 export function experimental_lazy<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
   const Lazy = lazy(load);

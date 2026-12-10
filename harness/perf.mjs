@@ -10,15 +10,15 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
 const SHORT_PHONE = { ...PHONE, viewport: { width: 390, height: 150 } };
 
 const SCENES = [
-  { id: "sidebar-desktop", what: "Sidebar with all ten bots, panel closed, 1440 px desktop", query: "s=busy-crew&view=desktop&panel=closed", device: DESKTOP },
-  { id: "panel-desktop", what: "Same sidebar with a working bot's panel open, 1440 px desktop", query: "s=busy-crew&view=desktop", device: DESKTOP },
-  { id: "tab-desktop", what: "Same sidebar beside a working bot's Bot tab with its large face, 1440 px desktop", query: "s=busy-crew&view=desktop&surface=tab", device: DESKTOP },
-  { id: "sidebar-phone", what: "Sidebar with all ten bots, panel closed, 390 px touch phone", query: "s=busy-crew&view=phone&panel=closed", device: PHONE },
+  { id: "sidebar-desktop", what: "Sidebar with all ten bots, panel closed, 1440 px desktop", query: "s=needs&view=desktop&panel=closed", device: DESKTOP },
+  { id: "panel-desktop", what: "Same sidebar with a working bot's panel open, 1440 px desktop", query: "s=needs&view=desktop&panel=open", device: DESKTOP },
+  { id: "tab-desktop", what: "Same sidebar beside a working bot's Bot tab with its large face, 1440 px desktop", query: "s=needs&view=desktop&surface=tab", device: DESKTOP },
+  { id: "sidebar-phone", what: "Sidebar with all ten bots, panel closed, 390 px touch phone", query: "s=needs&view=phone&panel=closed", device: PHONE },
 ];
 const PROBES = [
-  { id: "offscreen", what: "Phone sidebar scrolled so every working bot is out of view", query: "s=busy-crew&view=phone&panel=closed", device: SHORT_PHONE, prepare: "scroll-end" },
-  { id: "hidden-tab", what: "Desktop sidebar while another tab is in front", query: "s=busy-crew&view=desktop&panel=closed", device: DESKTOP, prepare: "hide" },
-  { id: "reduced-motion", what: "Desktop sidebar with prefers-reduced-motion: reduce", query: "s=busy-crew&view=desktop&panel=closed", device: DESKTOP, reducedMotion: "reduce" },
+  { id: "offscreen", what: "Phone sidebar scrolled so every working bot is out of view", query: "s=needs&view=phone&panel=closed", device: SHORT_PHONE, prepare: "scroll-end" },
+  { id: "hidden-tab", what: "Desktop sidebar while another tab is in front", query: "s=needs&view=desktop&panel=closed", device: DESKTOP, prepare: "hide" },
+  { id: "reduced-motion", what: "Desktop sidebar with prefers-reduced-motion: reduce", query: "s=needs&view=desktop&panel=closed", device: DESKTOP, reducedMotion: "reduce" },
 ];
 
 const LAYER_WAIT_MS = 6000;

@@ -1,6 +1,6 @@
-# Bot panel scenario harness
+# Needs-you scenario harness
 
-Renders Radar's real bot components (`BotsView`, the bot panel it opens, and the Bot tab) in a plain browser page, with fixture data shaped like core's live `bot_tasks`, so a change to the panel can be seen in every state before it ships.
+Renders Radar's real bot components (`BotsView` with its Needs-you list, the bot panel it opens, the Bot tab and the thread list's Needs-you lane) in a plain browser page, against a fake `bots` and `desks` plugin, so a change can be seen in every state before it ships.
 
 Nothing here is part of the plugin build: `harness/` has its own `package.json`, and `bb plugin build` never imports it.
 
@@ -9,7 +9,7 @@ Nothing here is part of the plugin build: `harness/` has its own `package.json`,
 ```sh
 cd harness
 npm install
-npm run serve        # http://127.0.0.1:4173 lists every scenario, with desktop, phone, dark and Bot tab links
+npm run serve        # http://127.0.0.1:4173 lists every scenario, with desktop, phone, dark, bot panel, Bot tab and lane links
 npm run shoot -- --out shots
 ```
 
@@ -17,8 +17,9 @@ npm run shoot -- --out shots
 
 ## How it works
 
-- `src/sdk.tsx` stands in for `@get-bb/plugin-sdk/app` (aliased in `build.mjs`). It answers the RPC calls and thread lists Radar makes from `src/world.ts`, which holds the current scenario.
-- `src/build.ts` has the fixture builders. Task lines are written the way core's `projection.ts` writes them, and the result is parsed by Radar's own `botTasksSchema`, so a fixture that drifts from the schema fails typecheck or parse.
-- `src/scenarios/` holds the scenarios. Each has an `id`, a title, one sentence on what to look for, and a sketch of the bot. Add one by adding an entry; it appears in the index and in `shoot`.
+- `src/sdk.tsx` stands in for `@get-bb/plugin-sdk/app` (aliased in `build.mjs`). Its `callRpc` goes to `src/world.ts`, which plays the `bots` plugin (`overview`, `overview.version`, `directory.list`, `item.*`, each write bumping the version) and the `desks` plugin (`queue`, `version`). A scenario with `desks: null` answers "Unknown plugin desks", like a server without it. `window.harnessCalls()` lists every call made.
+- `src/build.ts` has the fixture builders for items, desks and threads. The world is typed from Radar's own zod shapes (`lib/bots/shapes.ts`), so a fixture that drifts from them fails typecheck or parse.
+- `src/scenarios.ts` holds the scenarios (`needs`, `quiet`, `no-desks`, `rtl`). Each has an `id`, a title, one sentence on what to look for, and a sketch. Add one by adding an entry; it appears in the index and in `shoot`.
+- Query options: `view=phone|desktop`, `theme=dark`, `panel=open` opens the focus bot's work panel, `surface=tab` shows the Bot tab, `surface=lane` the thread list's lane.
 - The clock is frozen at Thu 12 Nov 2026, 13:40 Cairo (`src/clock.ts`), so screenshots are comparable between runs.
 - `theme/bb.css` is bb's own base layer, theme variables and Inter, captured from a running bb. After a bb update run `npm run theme` (reads `BB_SERVER_URL`, default `http://127.0.0.1:38886`; read-only).

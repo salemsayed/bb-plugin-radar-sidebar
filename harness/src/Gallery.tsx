@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { BotAvatar } from "@/components/radar/BotAvatar";
 import { BotFace } from "@/components/radar/BotFace";
-import { RemindMePanel } from "@/components/radar/RemindMePanel";
 import { StageFace, type StagePose } from "@/components/radar/StageFace";
-import { reminderText } from "@/lib/needs";
 import type { BotState } from "@/components/radar/bots";
 import { BOTS } from "./build";
 
@@ -38,14 +36,7 @@ function Avatars() {
   </section>;
 }
 
-const REMIND_MESSAGE = 'Release 0.6.4 is live on @thread:thr_coord_lab and checked on both machines. Salem can open the Bot tab to see it.\n::task{id="ptask_bc00370c-0f48-4055-8e90-5bd6943d8715"}\n\u21a9 your ask: ship the radar release';
-
-function Remind() {
-  return <div className="gallery-remind"><RemindMePanel threadId="thr_coord_lab" params={{ messageId: "msg_1", text: reminderText(REMIND_MESSAGE) }} /></div>;
-}
-
 export function Gallery({ part }: { part: string }) {
-  if (part === "remind") return <main className="gallery" data-bb-plugin="radar-sidebar"><Remind /></main>;
   if (part === "live") return <main className="gallery" data-bb-plugin="radar-sidebar"><Live /></main>;
   if (part === "avatars") return <main className="gallery" data-bb-plugin="radar-sidebar"><Avatars /></main>;
   return <main className="gallery" data-bb-plugin="radar-sidebar">

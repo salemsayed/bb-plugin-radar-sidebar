@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { BotAvatar } from "./BotAvatar";
 import { RadarBotHoverCard } from "./RadarBotHoverCard";
 import { botActivity, botActivityText, botAttention, botRailState, botWorkers } from "./botScope";
-import { botStyle, STATE_LABELS, type Pulse, type RosterBot } from "./bots";
+import { botStyle, STATE_LABELS, type Pulse } from "./bots";
+import type { RosterBot } from "@/lib/bots/roster";
 import { moveRailFocus, type RailTip } from "./railTooltip";
 
 /** Bot shortcuts belong to our thread list; BB owns the navigation rail. */
@@ -85,12 +86,12 @@ export function RadarBotSwitcher({ bots, threads, activityCoverage, pulses, scop
         aria-label="All threads" aria-pressed={scope === null} title="All threads: clear the bot filter"
         onClick={() => { close(); onClear(); }}>All</button>
       {bots.map(bot => {
-        const state = botRailState(threads, bot, pulses.get(bot.current) ?? null, activityCoverage);
+        const state = botRailState(threads, bot, activityCoverage);
         const label = STATE_LABELS[state];
         const { unread, updates } = botAttention(threads, bot);
-        const activity = botActivity(threads, bot, pulses.get(bot.current) ?? null, activityCoverage);
+        const activity = botActivity(threads, bot, activityCoverage);
         const releases = scope === bot.key && activeThreadId === bot.current;
-        const details = `${label.text}${unread ? " · Unread reply" : ""} · ${botActivityText(activity)}${bot.rolloverBlocked ? " · Handover blocked" : ""}`;
+        const details = `${label.text}${unread ? " · Unread reply" : ""} · ${botActivityText(activity)}`;
         return <button key={bot.key} type="button"
           className={cn("radar-bot-shortcut", scope === bot.key && "radar-bot-shortcut-selected", unread && "radar-bot-shortcut-unread")}
           style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties}
@@ -106,15 +107,14 @@ export function RadarBotSwitcher({ bots, threads, activityCoverage, pulses, scop
           onFocus={event => reveal(event.currentTarget, bot)}
           onBlur={event => { if (!(event.relatedTarget instanceof Node) || !document.querySelector("[data-radar-bot-hover]")?.contains(event.relatedTarget)) leave(); }}>
           <BotAvatar botKey={bot.key} name={bot.name} state={state} unread={unread} updates={updates} motion={motion} />
-          {bot.rolloverBlocked && activity.active > 0 ? <span className="radar-bot-active-count" aria-hidden="true" title={`${activity.active} active threads`}>{activity.active}</span> : null}
         </button>;
       })}
     </div>
     {tip && hovered ? createPortal(<div>
       <RadarBotHoverCard bot={hovered} coordinator={threads.find(thread => thread.id === hovered.current)}
         pulse={pulses.get(hovered.current) ?? null} workers={botWorkers(threads, hovered)}
-        activity={botActivity(threads, hovered, pulses.get(hovered.current) ?? null, activityCoverage)}
-        state={botRailState(threads, hovered, pulses.get(hovered.current) ?? null, activityCoverage)} tip={tip}
+        activity={botActivity(threads, hovered, activityCoverage)}
+        state={botRailState(threads, hovered, activityCoverage)} tip={tip}
         onKeepOpen={cancel} onLeave={leave} onClose={() => { close(); suppressFocus.current = true; trigger.current?.focus(); }}
         onNavigate={() => { close(); onNavigate(); }}
         onViewWorkers={() => { close(); onSelect(hovered); }} motion={motion} />

@@ -30,10 +30,12 @@ import { cn } from "@/lib/utils";
 import { RadarThreadRow } from "./RadarThreadRow";
 import type { RadarThreadActions } from "./threadActions";
 import { botActivity, botActivityText, botRailState } from "./botScope";
-import { RadarBotCard, RadarMissingBotCard } from "./RadarBotCard";
-import { botState, botStyle, crewDigest, shortBotName, type Pulse, type RosterBot } from "./bots";
-import type { NeedsItem, UpdateNeed } from "@/lib/needs";
-import { NeedsYouLane } from "./NeedsYouList";
+import { RadarBotCard } from "./RadarBotCard";
+import { botState, botStyle, crewDigest, shortBotName, type Pulse } from "./bots";
+import type { RosterBot } from "@/lib/bots/roster";
+import type { LiveWaits } from "@/lib/bots/live";
+import { NeedsYouLane } from "./needs/NeedsYouLane";
+import type { WaitsNavigation } from "./needs/WaitsList";
 import type { useVisibleBots } from "./botVisibility";
 import { activityTime, effectiveIndicator, isRunningThread, timeAgo } from "./time";
 import { GroupHeader, SortableGroupSection } from "./RadarGroupHeader";
@@ -285,13 +287,9 @@ export function RadarGroupList({
   roster,
   botThreads,
   activityCoverage,
-  missingBots = [],
   attentionPulses,
-  needsItems,
-  laneItems,
-  onUpdateNeed,
-  onOpenNeed,
-  onReplyToNeed,
+  live,
+  needsNav,
   visible,
   settings,
   now,
@@ -326,15 +324,9 @@ export function RadarGroupList({
   roster: readonly RosterBot[];
   botThreads: readonly PluginSidebarThread[];
   activityCoverage?: ActivityCoverage;
-  missingBots?: readonly RosterBot[];
   attentionPulses: ReadonlyMap<string, Pulse>;
-  /** Every bot's items for the Crew digest. */
-  needsItems: readonly NeedsItem[] | null;
-  /** The lane's items: a selected bot's own, otherwise everyone's. */
-  laneItems: readonly NeedsItem[] | null;
-  onUpdateNeed: UpdateNeed;
-  onOpenNeed: (threadId: string) => void;
-  onReplyToNeed: (threadId: string, text: string) => void;
+  live: LiveWaits;
+  needsNav: WaitsNavigation;
   visible: VisibleBots;
   settings: ListSettings;
   now: number;
@@ -567,14 +559,11 @@ export function RadarGroupList({
 
   const lane = settings.needsYouLane ? (
     <NeedsYouLane
-      items={laneItems ?? []}
-      roster={roster}
+      live={live}
       now={now}
+      nav={needsNav}
       open={needsLane.open}
       onToggle={needsLane.toggle}
-      onUpdate={onUpdateNeed}
-      onOpen={onOpenNeed}
-      onReply={onReplyToNeed}
       waitingCount={needsYouGroup?.roots.length ?? 0}
       waiting={
         needsYouGroup ? (
@@ -601,12 +590,7 @@ export function RadarGroupList({
   const crewBots = settings.botsDeck && !settings.botRail ? roster : [];
   const crewSummary = summarizeCrewActivity(
     crewBots.map((bot) =>
-      botActivity(
-        botThreads,
-        bot,
-        attentionPulses.get(bot.current) ?? null,
-        activityCoverage,
-      ),
+      botActivity(botThreads, bot, activityCoverage),
     ),
   );
 
@@ -629,17 +613,7 @@ export function RadarGroupList({
         >
           <span className="radar-crew-label">Crew</span>
           <span className="radar-crew-digest">
-            {crewDigest(
-              crewBots.map((bot) =>
-                botRailState(
-                  botThreads,
-                  bot,
-                  attentionPulses.get(bot.current) ?? null,
-                  activityCoverage,
-                ),
-              ),
-              needsItems,
-            )}
+            {crewDigest(crewBots.map((bot) => botRailState(botThreads, bot, activityCoverage)))}
             {crewSummary ? ` · ${botActivityText(crewSummary)}` : null}
           </span>
           {visible.hiddenBots.map((bot) => (
@@ -655,19 +629,6 @@ export function RadarGroupList({
           ))}
         </div>
       ) : null}
-      {missingBots.map((bot) => (
-        <RadarMissingBotCard
-          key={bot.key}
-          bot={bot}
-          activity={botActivity(
-            botThreads,
-            bot,
-            attentionPulses.get(bot.current) ?? null,
-            activityCoverage,
-          )}
-          onNavigate={onNavigate}
-        />
-      ))}
       {botGroups.map((group) => {
         const root = group.roots[0]!;
         const bot = roster.find((entry) => entry.current === root.id);
@@ -704,14 +665,13 @@ export function RadarGroupList({
               motion={settings.motion}
               activity={
                 bot
-                  ? botActivity(botThreads, bot, pulse, activityCoverage)
+                  ? botActivity(botThreads, bot, activityCoverage)
                   : undefined
               }
-              rolloverBlocked={bot?.rolloverBlocked}
               state={
                 bot
-                  ? botRailState(botThreads, bot, pulse, activityCoverage)
-                  : botState(root, pulse, null, {
+                  ? botRailState(botThreads, bot, activityCoverage)
+                  : botState(root, {
                       live: group.live - (isRunningThread(root) ? 1 : 0),
                       needsUser: group.needsUser,
                       failed: group.failed,

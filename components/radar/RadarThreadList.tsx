@@ -1,5 +1,3 @@
-import { showMessage } from "@/lib/messageLink";
-import { ComposerFill } from "./ComposerFill";
 import {
   useCallback,
   useEffect,
@@ -7,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
 } from "react";
 import {
   experimental_lazy,
@@ -20,9 +17,8 @@ import { flushSync } from "react-dom";
 import { useRadarThreadActions } from "./threadActions";
 import { useListSettings } from "./useListSettings";
 import { BotsView } from "./BotsView";
-import { BotDeskMenu } from "./BotDeskMenu";
-import { useBotSidebar } from "./useBotTasks";
-import { CLOCK_STEP_MS, clockNow } from "./stage";
+import { CLOCK_STEP_MS, clockNow } from "./botLook";
+import { useBotRoster, useBotsLive, useWaits, waitingThreads } from "@/lib/bots/live";
 
 
 void preloadExtendedIcons().catch(() => undefined);
@@ -33,28 +29,30 @@ const RadarThreadsList = experimental_lazy(() =>
 
 export function RadarThreadList(props: PluginThreadListProps) {
   const { botsSwitch } = useListSettings();
-  return <><ComposerFill />{botsSwitch ? <RadarSwitchedList {...props} /> : <RadarThreadsList {...props} />}</>;
+  return botsSwitch ? <RadarSwitchedList {...props} /> : <RadarThreadsList {...props} />;
 }
 
 function RadarSwitchedList(props: PluginThreadListProps) {
   const { activeThreadId, isCompactViewport, onNavigate: hostOnNavigate } = props;
   const [mode, setMode] = useState<"bots" | "threads">("bots");
-  const tasks = useBotSidebar(mode === "bots");
   const sidebar = experimental_useSidebarThreads();
-  const unreadChats = useMemo(() => new Set(sidebar.threads.filter(thread => thread.isUnread).map(thread => thread.id)), [sidebar.threads]);
+  const bots = mode === "bots";
+  const roster = useBotRoster(bots);
+  const { overview } = useBotsLive(bots);
+  const waiting = useMemo(() => waitingThreads(sidebar.threads), [sidebar.threads]);
   const actions = useRadarThreadActions();
   const navigation = useRef(hostOnNavigate);
   useLayoutEffect(() => { navigation.current = hostOnNavigate; }, [hostOnNavigate]);
   const [now, setNow] = useState(clockNow);
+  const live = useWaits({ enabled: bots, threads: waiting, now });
   useEffect(() => {
     let timer = 0;
     const tick = () => { setNow(clockNow()); timer = window.setTimeout(tick, CLOCK_STEP_MS - Date.now() % CLOCK_STEP_MS + 20); };
     timer = window.setTimeout(tick, CLOCK_STEP_MS - Date.now() % CLOCK_STEP_MS + 20);
     return () => clearTimeout(timer);
   }, []);
-  const openThread = useCallback((threadId: string, messageSeq?: number) => {
+  const openThread = useCallback((threadId: string) => {
     actions.open(threadId);
-    if (messageSeq !== undefined) showMessage(threadId, messageSeq);
     navigation.current();
   }, [actions]);
   const backButton = useRef<HTMLButtonElement>(null);
@@ -84,16 +82,11 @@ function RadarSwitchedList(props: PluginThreadListProps) {
       ) : (
         <div className={cn("radar-list", "radar-bots-list", isCompactViewport && "radar-list-compact")}>
           <div className="radar-list-body">
-            <BotsPane state={tasks} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport}
-              now={now} onOpen={openThread} onShowThreads={showThreads} unreadChats={unreadChats} />
+            <BotsView roster={roster} live={live} status={overview.status} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport}
+              now={now} onOpen={openThread} onShowThreads={showThreads} />
           </div>
         </div>
       )}
     </div>
   );
-}
-
-function BotsPane(props: Omit<ComponentProps<typeof BotsView>, "deskMenu">) {
-  // Each desk wears bb's thread menu for its bot's coordinator: long-press, right-click or its "⋯".
-  return <BotsView {...props} deskMenu={BotDeskMenu} />;
 }
