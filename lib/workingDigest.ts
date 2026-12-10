@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { withoutChatDirectives } from "./chatDirectives";
 
 export const PHASES = ["thinking", "exploring", "editing", "testing", "building", "shipping", "researching", "delegating", "running"] as const;
 export type Phase = (typeof PHASES)[number];
@@ -95,10 +96,7 @@ function flatten(rows: readonly TimelineRowLike[]): TimelineRowLike[] {
 
 /** One line of plain text: no markdown marks, links reduced to their words. */
 export function oneLine(text: string, max = 180): string {
-  const plain = text
-    .replace(/```[\s\S]*?```/g, " ")
-    // BB chat directives such as ::browser-preview{session="…"} are not words.
-    .replace(/^\s*::[a-z][\w-]*\{[^}\n]*\}\s*$/gim, " ")
+  const plain = withoutChatDirectives(text.replace(/```[\s\S]*?```/g, " "))
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/[*_`#>|]+/g, "")
     .replace(/\s+/g, " ")

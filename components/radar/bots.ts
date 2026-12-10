@@ -1,4 +1,5 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { isChatDirective } from "@/lib/chatDirectives";
 import { crewHue, crewShape, type CrewShape } from "./crew/art";
 import { effectiveIndicator, isRunningThread } from "./time";
 
@@ -32,9 +33,16 @@ export const QUIET_LINE = /^nothing to do\.?$/i;
  * Coordinators end relays with exactly "Nothing to do." or "Decision needed: …"
  * (bb-salem-bots light policy). Everything else is treated as prose.
  */
+function proseLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map(cleanLine)
+    .filter((line) => line && !PROTOCOL_LINE.test(line) && !isChatDirective(line));
+}
+
 export function parsePulse(text: string | null | undefined): Pulse | null {
   if (!text) return null;
-  const lines = text.split(/\r?\n/).map(cleanLine).filter((line) => line && !PROTOCOL_LINE.test(line));
+  const lines = proseLines(text);
   if (lines.length === 0) return null;
   const decisionLine = [...lines].reverse().find((line) => /^decision needed:/i.test(line)) ?? null;
   const decision = decisionLine ? decisionLine.replace(/^decision needed:\s*/i, "").trim() : null;
@@ -49,7 +57,7 @@ export function parsePulse(text: string | null | undefined): Pulse | null {
 /** A longer hover excerpt, without protocol markers or a duplicate decision footer. */
 export function pulsePreview(text: string | null | undefined): string | null {
   if (!text) return null;
-  const lines = text.split(/\r?\n/).map(cleanLine).filter(line => line && !PROTOCOL_LINE.test(line) && !/^decision needed:/i.test(line));
+  const lines = proseLines(text).filter((line) => !/^decision needed:/i.test(line));
   const prose = lines.filter(line => !QUIET_LINE.test(line));
   const preview = (prose.length ? prose : lines).join(" ");
   if (!preview) return null;
