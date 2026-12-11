@@ -6,6 +6,7 @@ import { choicesOf, clock, direction, stacked } from "@/lib/bots/words";
 import type { SwipeActionView } from "@/lib/swipe";
 import { shortBotName } from "../bots";
 import { useRowSwipe } from "../useRowSwipe";
+import { LinkedText } from "./LinkedText";
 
 const LATER: SwipeActionView = { id: "snooze", label: "Later", icon: "Clock", removes: false };
 const DONE: SwipeActionView = { id: "done", label: "Done", icon: "Check", removes: false };
@@ -99,8 +100,8 @@ function OpenQuestion({ item, actions }: { item: Question; actions: CardActions 
   };
   return <>
     <div className="rw-body" dir="auto">
-      <p className="rw-question">{body.question}</p>
-      {body.why ? <p className="rw-why">{body.why}</p> : null}
+      <p className="rw-question"><LinkedText text={body.question} onOpen={actions.openThread} /></p>
+      {body.why ? <p className="rw-why"><LinkedText text={body.why} onOpen={actions.openThread} /></p> : null}
     </div>
     {body.fields.length > 0 ? <p className="rw-form-note">This question has a form. Open the chat to fill it in.</p> : <>
       {choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
@@ -125,8 +126,8 @@ function OpenAlert({ item, actions }: { item: Alert; actions: CardActions }) {
   const busy = actions.busy !== undefined;
   return <>
     <div className="rw-body" dir="auto">
-      <p className="rw-question">{body.title}</p>
-      {body.text ? <p className="rw-why">{body.text}</p> : null}
+      <p className="rw-question"><LinkedText text={body.title} onOpen={actions.openThread} /></p>
+      {body.text ? <p className="rw-why"><LinkedText text={body.text} onOpen={actions.openThread} /></p> : null}
     </div>
     <div className="rw-options">
       <button type="button" className="rw-option" data-suggested disabled={busy} aria-busy={actions.busy === "seen" || undefined} onClick={() => actions.run("seen")}>Done</button>

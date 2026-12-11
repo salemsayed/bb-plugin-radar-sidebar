@@ -96,6 +96,7 @@
 .rw-foot { display: flex; align-items: center; gap: 14px; min-block-size: 22px; }
 .rw-link { padding: 0; border: 0; background: transparent; color: var(--rw-ask-ink); font: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 35%, transparent); text-underline-offset: 3px; cursor: pointer; }
 .rw-link.rw-quiet { color: var(--muted-foreground); font-weight: 500; margin-inline-start: auto; }
+.rw-body .rw-link { font-size: inherit; }
 .rw-link:disabled { cursor: default; opacity: .5; }
 .rw-foot .rw-link, .rw-row .rw-link { flex: none; padding-block: 4px; }
 @media (pointer: coarse) { .rw-foot .rw-link, .rw-row .rw-link { padding-block: 10px; } }

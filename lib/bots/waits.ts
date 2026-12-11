@@ -1,4 +1,5 @@
 import { SALEM, type DeskRow, type Item, type Overview, type Queue } from "./shapes";
+import { plainText } from "./refs";
 import type { Hold } from "./writes";
 
 export interface BotRef { key: string; name: string; chat: string; private: boolean }
@@ -103,6 +104,6 @@ export function buildWaits({ overview, queue, threads = [], holds = new Map(), n
 
 export function headline(item: Item, max = 140): string {
   const whole = item.kind === "question" ? item.body.question : item.kind === "alert" ? item.body.title : item.body.request;
-  const line = whole.split("\n", 1)[0]?.trim() ?? "";
+  const line = plainText(whole.split("\n", 1)[0] ?? "").trim();
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
