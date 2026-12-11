@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import type { RosterBot } from "@/lib/bots/roster";
+import { coordinatorAsk, type Pulse, type RosterBot } from "./bots";
 import { botFamily } from "./botScope";
 import { effectiveIndicator } from "./time";
+import type { CrewJudgement } from "@/lib/crewAsk";
+import type { NeedsItem } from "@/lib/needs";
 
 /**
  * Bots the user hid from the rail, deck and crew, remembered per client like
@@ -74,15 +76,34 @@ export function useHiddenBotKeys(): ReadonlySet<string> {
  * failed worker could never be hidden.
  */
 export function botDemandsAttention(threads: readonly PluginSidebarThread[], bot: RosterBot): boolean {
-  return botFamily(threads, bot).some(t =>
+  return bot.rolloverBlocked === true || botFamily(threads, bot).some(t =>
     t.hasPendingInteraction || t.indicator === "waiting-for-input" ||
     (t.isUnread && (t.status === "error" || t.queuedWork === "failed" ||
       effectiveIndicator(t) === "unread-error" || t.indicator === "queued-failed")));
 }
 
-export function askingBotKeys(roster: readonly RosterBot[], whileUnknown: Iterable<string> | null): Set<string> {
-  const keys = new Set(roster.filter(bot => bot.actionableNeeds > 0).map(bot => bot.key));
-  for (const key of whileUnknown ?? []) keys.add(key);
+/**
+ * Bot keys with an open plain-language ask, for `useVisibleBots`: a saved
+ * Needs item that is still open, or the coordinator's single ask record
+ * (`coordinatorAsk`). While the saved-ask data is unavailable (`items` null)
+ * the keys in `whileUnknown` are protected too, so unknown data never hides
+ * something that might need Salem. The rail, the Crew view and the deck all
+ * build their set this way.
+ */
+export function askingBotKeys(
+  roster: readonly RosterBot[],
+  coordinators: readonly PluginSidebarThread[],
+  pulses: ReadonlyMap<string, Pulse>,
+  judgements: ReadonlyMap<string, CrewJudgement>,
+  items: readonly NeedsItem[] | null,
+  whileUnknown: Iterable<string> = [],
+): Set<string> {
+  const keys = new Set((items ?? []).filter(item => item.state !== "done" && item.state !== "dropped").map(item => item.bot));
+  for (const bot of roster) {
+    const thread = coordinators.find(thread => thread.id === bot.current);
+    if (thread && coordinatorAsk(thread, pulses.get(thread.id) ?? null, judgements.get(thread.id))) keys.add(bot.key);
+  }
+  if (items === null) for (const key of whileUnknown) keys.add(key);
   return keys;
 }
 

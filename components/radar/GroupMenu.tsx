@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import type { RosterBot } from "@/lib/bots/roster";
+import type { RosterBot } from "./bots";
 import type { useVisibleBots } from "./botVisibility";
 import type { GroupMenuAnchor } from "./groupHelpers";
 import { RadarMenu } from "./RadarMenu";

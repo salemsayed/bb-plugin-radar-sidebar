@@ -1,0 +1,43 @@
+import { forwardRef } from "react";
+import { deskFinished, deskShown, needsYou, sortDesks, type BotDesk } from "@/lib/botTasks";
+import { deskParts } from "./panel/deskPresentation";
+import { deskStatus } from "./panel/status";
+import { elapsed } from "./elapsed";
+import { Isolated } from "./Isolated";
+import { askedAgo } from "./NeedsSummary";
+
+export function deskHeadline(desks: readonly BotDesk[]): string {
+  const need = desks.filter(needsYou).length;
+  const working = desks.filter(desk => desk.status === "working").length;
+  const waiting = desks.filter(desk => desk.status === "waiting").length;
+  const parts = [need ? `${need} need you` : "", working ? `${working} working` : "", waiting ? `${waiting} waiting` : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : desks.length ? `${desks.length} open` : "";
+}
+
+export const DeskThreads = forwardRef<HTMLElement, { desks: readonly BotDesk[]; now: number; onOpen: (id: string) => void; bare?: boolean }>(function DeskThreads({ desks, now, onOpen, bare = false }, ref) {
+  const visible = desks.filter(desk => deskShown(desk, now));
+  const open = sortDesks(visible.filter(desk => !deskFinished(desk)));
+  const done = sortDesks(visible.filter(deskFinished));
+  const row = (desk: BotDesk) => {
+    const asking = needsYou(desk);
+    const { channel, person, subject } = deskParts(desk);
+    const title = person ? `${person} · ${subject}` : subject;
+    const status = deskStatus(desk, now);
+    return <button type="button" key={desk.id} className="radar-desk-row" data-status={desk.status} data-needs-you={asking || undefined}
+      disabled={!desk.threadId} onClick={() => desk.threadId && onOpen(desk.threadId)}>
+      <span aria-hidden="true" className="radar-desk-mark" data-status={desk.status} data-tone={status.tone} />
+      <span className="radar-desk-copy"><b dir="auto"><Isolated text={title} /></b>
+        {asking ? <small className="radar-desk-asked">{channel} · {askedAgo(elapsed(desk.updatedAt, now))}</small>
+          : <small title={desk.deferredReason ?? undefined}><span className="radar-desk-state">{status.words}</span>{status.note ? ` \u00b7 ${status.note}` : ""}</small>}
+      </span>
+    </button>;
+  };
+  if (!visible.length) return null;
+  const headline = deskHeadline(open);
+  if (bare) return <div className="radar-desks" ref={ref as React.Ref<HTMLDivElement>}>{open.map(row)}</div>;
+  return <section className="radar-desks" aria-label="Desks" ref={ref}>
+    <header className="dispatch-section-head"><h3>Desks</h3>{headline ? <span data-needs-you={open.some(needsYou) || undefined}>{headline}</span> : null}</header>
+    {open.map(row)}
+    {done.length ? <details className="radar-desks-done"><summary>{done.length} done this week</summary>{done.map(row)}</details> : null}
+  </section>;
+});

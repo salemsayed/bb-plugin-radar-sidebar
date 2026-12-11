@@ -193,7 +193,7 @@ results['originalSettings'] = original
 results.setdefault('installedRuns', []).append(json.loads(cli('plugin', 'list', '--json')))
 results.setdefault('installed', results['installedRuns'][-1])
 try:
-    natural_thread = json.loads(cli('bots','chat','lab','--json'))['chat'] if 9 in selected else None
+    natural_thread = json.loads(cli('saelmbot','bot','list','--json'))['lab']['current'] if 9 in selected else None
     results['naturalThreadId'] = natural_thread
     widths = [('phone', dict(width=390, height=844, isMobile=True, hasTouch=True)), ('desktop', dict(width=1280, height=900, isMobile=False, hasTouch=False))]
     if not args.preflight:

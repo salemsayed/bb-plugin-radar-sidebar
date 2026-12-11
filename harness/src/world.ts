@@ -1,20 +1,28 @@
 import type { z } from "zod";
 import type { PluginSidebarThread, PluginThreadActionEntry } from "@get-bb/plugin-sdk/app";
-import type { deskRow, directoryBot, item, overview } from "@/lib/bots/shapes";
+import type { botTasksSchema, taskDetailSchema } from "@/lib/botTasks";
+import type { needsItemSchema } from "@/lib/needs";
+import type { rosterSchema } from "@/components/radar/bots";
+import type { BotTopicView } from "@/lib/botTopics";
 
-export type ItemInput = z.input<typeof item>;
-export type OverviewInput = z.input<typeof overview>;
-export type DirectoryInput = z.input<typeof directoryBot>;
-export type DeskInput = z.input<typeof deskRow>;
+export type BotTasksInput = z.input<typeof botTasksSchema>;
+export type NeedsInput = z.input<typeof needsItemSchema> & { options?: string[]; asked?: string; why?: string; advice?: string; askSeq?: number };
+export type TaskDetailInput = z.input<typeof taskDetailSchema>;
+export type RosterInput = z.input<typeof rosterSchema>;
+
+export interface ThreadRow { id: string; title: string | null; status: string; createdAt: number; updatedAt: number }
 
 export interface World {
   now: number;
-  overview: OverviewInput;
-  directory: DirectoryInput[];
-  desks: DeskInput[] | null;
+  tasks: BotTasksInput;
+  needs: NeedsInput[];
+  roster: RosterInput;
   sidebarThreads: PluginSidebarThread[];
   projects: { id: string; name: string }[];
+  taskDetails: Record<string, TaskDetailInput>;
+  threadRows: ThreadRow[];
   threadActions: PluginThreadActionEntry[];
+  topicHistory: Record<string, BotTopicView[]>;
   calls: { plugin: string; method: string; input: unknown }[];
 }
 
@@ -29,48 +37,34 @@ export function currentWorld(): World {
   return world;
 }
 
-function findItem(state: World, id: string): { list: ItemInput[]; at: number; row: OverviewInput["bots"][number] } {
-  for (const row of state.overview.bots) {
-    for (const list of [row.open, row.later, row.closedUnseen] as ItemInput[][]) {
-      const at = list.findIndex(entry => entry.id === id);
-      if (at >= 0) return { list, at, row };
-    }
-  }
-  throw new Error(`No item ${id}`);
-}
-
-function write(state: World, method: string, input: { id: string; answer?: string }): { item: ItemInput } {
-  const { list, at, row } = findItem(state, input.id);
-  const current = list[at]!;
-  list.splice(at, 1);
-  state.overview.version += 1;
-  if (method === "item.answer") return { item: { ...current, state: "answered", answer: input.answer ?? "", closedBy: "card", closedAt: state.now } };
-  if (method === "item.later") {
-    const later = { ...current, state: "later" as const, laterUntil: state.now + 19 * 3_600_000 };
-    (row.later as ItemInput[]).push(later);
-    return { item: later };
-  }
-  if (method === "item.reopen") {
-    const open = { ...current, state: "open" as const, laterUntil: null };
-    (row.open as ItemInput[]).push(open);
-    return { item: open };
-  }
-  return { item: { ...current, state: current.state === "withdrawn" ? "withdrawn" : "answered", seenAt: state.now, closedAt: current.closedAt ?? state.now } };
-}
-
 export function answerRpc(plugin: string, method: string, input: unknown): unknown {
   const state = currentWorld();
   state.calls.push({ plugin, method, input });
-  if (plugin === "bots") {
-    if (method === "overview.version") return { version: state.overview.version };
-    if (method === "overview") return state.overview;
-    if (method === "directory.list") return { bots: state.directory };
-    if (method.startsWith("item.")) return write(state, method, input as { id: string; answer?: string });
+  if (method === "bot_tasks") return state.tasks;
+  if (method === "bot_roster") return state.roster;
+  if (method === "bots_version") return { version: 1 };
+  if (method === "crew_needs_list") return { items: state.needs };
+  if (method === "crew_answer_check") return { checks: [] };
+  if (method === "task_details") {
+    const ids = (input as { taskIds: string[] }).taskIds;
+    return { details: ids.map(id => state.taskDetails[id] ?? { taskId: id, workers: [] }) };
   }
-  if (plugin === "desks") {
-    if (!state.desks) throw new Error("Unknown plugin desks");
-    if (method === "version") return { version: 1 };
-    if (method === "queue") return { counts: {}, desks: state.desks, skipped: 0, skippedByRule: {} };
+  if (method === "task_detail") {
+    const id = (input as { taskId: string }).taskId;
+    return state.taskDetails[id] ?? { taskId: id, workers: [] };
+  }
+  if (method === "topic_list") {
+    const { bot, includeArchived } = input as { bot: string; includeArchived: boolean };
+    const open = state.tasks.bots.find(row => row.key === bot)?.topics ?? [];
+    return { topics: [...open, ...(includeArchived ? state.topicHistory[bot] ?? [] : [])] };
+  }
+  if (method === "topic_archive" || method === "topic_reopen") return { threadId: (input as { threadId: string }).threadId };
+  if (method === "desk_draft") return { messageSeq: 41 };
+  if (method === "updates_seen") return { key: (input as { key: string }).key };
+  if (method === "updates_seen_all") return { bot: (input as { bot: string }).bot, cleared: 0 };
+  if (method === "needs_not_now" || method === "needs_done") {
+    const { id, on } = input as { id: string; on: boolean };
+    return { id, state: on ? method === "needs_done" ? "closed" : "later" : "open", at: on ? state.now : null };
   }
   throw new Error(`The harness has no answer for ${plugin}.${method}`);
 }

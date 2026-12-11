@@ -368,9 +368,8 @@ a.radar-row-main:hover {
    under the badge. */
 .radar-row-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 1px 6px;
+  gap: 6px;
   min-width: 0;
   overflow: clip;
   font-size: 13px;
@@ -378,13 +377,15 @@ a.radar-row-main:hover {
   line-height: 1.35;
 }
 
+/* The title keeps a floor instead of shrinking to zero: it used to be the
+   only shrinkable item, so on badge rows at phone widths it vanished
+   entirely and left chip and time alone on the line. */
 .radar-row-title-text {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: 1 1 11.5em;
+  flex: 1;
   min-width: 40px;
-  max-width: max-content;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -462,26 +463,18 @@ a.radar-row-main:hover {
   margin-top: 1px;
 }
 
+/* Chip and time wrap as one unit in two-line mode. */
 .radar-row-meta {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  margin-inline-start: auto;
-}
-
-.radar-row-meta:has(.radar-row-project) {
-  align-self: center;
+  display: contents;
 }
 
 .radar-title-wrap .radar-row-meta {
+  display: flex;
   flex: none;
-  align-self: auto;
-  min-width: auto;
+  align-items: center;
+  gap: 6px;
   margin-top: 1px;
-  margin-inline-start: 0;
+  max-width: 100%;
 }
 
 /* Height estimates for rows not yet rendered. Rows now range from one title
@@ -548,7 +541,7 @@ a.radar-row-main:hover {
    of holding full width while the title collapses. */
 .radar-row-project {
   --radar-project-hue: 220;
-  flex: 0 1000 auto;
+  flex: 0 1 auto;
   min-width: 0;
   align-self: center;
   max-width: 110px;

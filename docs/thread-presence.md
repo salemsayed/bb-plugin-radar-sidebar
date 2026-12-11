@@ -35,7 +35,7 @@ Presence is queried immediately before delivery. An open destination consumes th
 
 Core reminder buzzes and Brrr's direct CLI/tool sends retain their presence checks. Critical baby delivery is unchanged. The plugin still refuses critical input.
 
-Enrollment status and its rollback belong to the bots plugin that sends these pushes; see that plugin's own documentation. Radar only answers the presence lookup.
+`bb saelmbot coordinator-pushes status` inspects enrollment snapshots. `bb saelmbot coordinator-pushes restore` explicitly pauses this delivery owner durably and restores saved own levels where the thread still has its managed `input-only` value. Later user changes are left alone. It never deletes the original snapshot. Failed/pending setup or restore rows remain visible for a later explicit retry. This is a rollback operation, not an operation on opening/closing a view. No restore command was run during implementation.
 
 ## Boundaries
 

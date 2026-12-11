@@ -1,0 +1,34 @@
+.radar-not-now { display: inline-grid; place-items: center; height: 24px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 11px; font-weight: 600; line-height: 24px; white-space: nowrap; cursor: pointer; }
+.radar-not-now-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 6px; border-radius: 12px; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.radar-not-now:hover { color: var(--foreground); }
+.radar-not-now:hover .radar-not-now-pill { background: color-mix(in oklab, var(--foreground) 12%, transparent); }
+.radar-not-now:focus-visible { outline: none; }
+.radar-not-now:focus-visible .radar-not-now-pill { outline: 2px solid var(--ring); outline-offset: 1px; }
+.stage-needs-later { flex: none; opacity: 0; }
+.stage-needs-later:focus-visible { opacity: 1; }
+.stage-needs li:is(:hover, :focus-within) .stage-needs-later { opacity: 1; }
+.stage-needs-later-mark { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.stage-needs-later-mark [data-icon-root], .stage-needs-later-mark svg { width: 12px; height: 12px; }
+@media (pointer: coarse) {
+  .radar-not-now { height: 44px; line-height: 28px; }
+  .radar-not-now-pill { height: 28px; }
+  .stage-needs-later { opacity: 1; }
+}
+.dispatch-panel button.dispatch-later-action { align-self: start; margin-top: 4px; }
+.dispatch-panel button.dispatch-later-action:focus-visible { outline: none; }
+.dispatch-panel button.dispatch-later-action:focus-visible .radar-not-now-pill { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.radar-later-toast { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 95; display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(420px, calc(100vw - 24px)); min-height: 40px; padding: 4px 4px 4px 12px; border-radius: 12px; background: var(--popover, var(--background)); color: var(--popover-foreground, var(--foreground)); box-shadow: 0 8px 28px rgb(0 0 0 / .18), 0 0 0 1px var(--border); font-size: 12.5px; }
+.radar-later-toast > [data-icon-root], .radar-later-toast > svg { flex: none; width: 15px; height: 15px; color: var(--muted-foreground); }
+.radar-later-toast[data-error] > [data-icon-root], .radar-later-toast[data-error] > svg { color: var(--destructive, #c0392b); }
+.radar-later-toast-text { flex: 1; min-width: 0; overflow-wrap: break-word; line-height: 1.35; }
+.radar-later-toast-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.radar-later-toast button { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); font: inherit; font-weight: 650; cursor: pointer; }
+.radar-later-toast button:hover { background: color-mix(in oklab, var(--foreground) 14%, transparent); }
+.radar-later-toast button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.radar-later-toast .radar-later-toast-close { display: grid; place-items: center; width: 32px; padding: 0; background: transparent; color: var(--muted-foreground); }
+.radar-later-toast .radar-later-toast-close [data-icon-root], .radar-later-toast .radar-later-toast-close svg { width: 14px; height: 14px; }
+@media (pointer: coarse) { .radar-later-toast { min-height: 52px; } .radar-later-toast button { height: 44px; } .radar-later-toast .radar-later-toast-close { width: 44px; } }
+.dispatch-panel button.radar-not-now { min-height: 0; min-width: 0; height: 44px; margin-top: 0; padding: 0; border-radius: 15px; background: transparent; color: var(--foreground); font-size: 12.5px; font-weight: 550; line-height: 30px; }
+.dispatch-panel button.radar-not-now .radar-not-now-pill { height: 30px; padding: 0 11px; border-radius: 15px; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.dispatch-panel button.radar-not-now:hover .radar-not-now-pill { background: color-mix(in oklab, var(--foreground) 12%, transparent); }
