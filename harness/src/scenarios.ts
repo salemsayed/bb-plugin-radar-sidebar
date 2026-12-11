@@ -1,4 +1,4 @@
-import { HOUR, MINUTE, ago, cairo } from "./clock";
+import { DAY, HOUR, MINUTE, ago, cairo } from "./clock";
 import { coordinator, items, type Sketch } from "./build";
 
 export interface Scenario { id: string; title: string; look: string; sketch: Sketch }
@@ -92,11 +92,50 @@ const crew: Sketch = {
   },
 };
 
+const pile: Sketch = {
+  focus: "store",
+  bots: {
+    personal: { open: [items.alert("personal", {
+      title: "Phone backup finished, but two apps could not be saved; the photo sync caught up; one person reports a Wi-Fi stall on the new router firmware.",
+      text: "From the nightly device check.",
+    }, { at: ago(5 * DAY) })] },
+    work: { open: [
+      items.alert("work", { title: "Customs declaration approved; fees of 41,200 EGP now wait for payment.", text: "From the customs watcher." }, { at: ago(3 * DAY) }),
+      items.question("work", {
+        question: "Pay the customs fees today from the main account, or wait for the supplier's credit note first?",
+        options: ["Pay today", "Wait for the credit note"],
+        recommend: "Pay today",
+        why: "Storage at the port is charged per day from Sunday.",
+      }, { at: ago(50 * MINUTE) }),
+    ] },
+    store: { open: [
+      items.alert("store", { title: "1 store chat needs you: a delivery question about a project quote" }, { at: ago(5 * DAY + HOUR) }),
+      items.alert("store", { title: "1 store chat was answered; a coordinator check is needed" }, { at: ago(4 * DAY) }),
+      items.alert("store", { title: "Store orders: 1 confirmed order went to the courier; 1 needs a person." }, { at: ago(3 * DAY + 2 * HOUR) }),
+      items.alert("store", { title: "1 store chat needs you: 1 draft to approve" }, { at: ago(2 * DAY) }),
+      items.alert("store", { title: "Retargeting test, week 1: 1,400 EGP spent, 2 traced orders, 700 EGP per order.", text: "Verdict: stop. 700 EGP per order is over the 300 EGP limit." }, { at: ago(2 * DAY - HOUR) }),
+      items.alert("store", { title: "2 buyer messages are open for over an hour with no reply seen." }, { at: ago(DAY) }),
+      items.alert("store", { title: "1 store chat needs you: 1 exchange draft to approve" }, { at: ago(18 * HOUR) }),
+      items.question("store", {
+        question: "Refund order 1182 in full, or offer the buyer an exchange first?",
+        options: ["Refund in full", "Offer an exchange"],
+        recommend: "Offer an exchange",
+        why: "The buyer asked for a different size and it is in stock.",
+      }, { at: ago(20 * MINUTE) }),
+    ] },
+    security: { open: [items.alert("security", {
+      title: "The home server needs a restart to finish a kernel update.",
+      text: "Checks from outside found its ports closed, so nothing is exposed while it waits.",
+    }, { at: ago(6 * DAY) })] },
+  },
+};
+
 export const SCENARIOS: Scenario[] = [
   { id: "needs", title: "Everything that can wait on you", look: "Questions with buttons, an alert, a private bot, a closed row, desks, a waiting thread, handoffs and Later.", sketch: needs },
   { id: "quiet", title: "Nothing waits on you", look: "Empty list, running workers and a chatting bot.", sketch: quiet },
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },
   { id: "crew", title: "Desk threads under a bot in the thread list", look: "With surface=crew: each desk row under ERBareeq shows enough of its title to tell the desks apart, at every sidebar width.", sketch: crew },
+  { id: "pile", title: "Twelve things at once", look: "Ten alerts and two questions stay short rows: only the next question is open, an alert's Done sits on its row, and a tap opens any row in place.", sketch: pile },
   { id: "rtl", title: "Arabic question and a form", look: "Right-to-left question and options, and a question with a form.", sketch: rtl },
 ];
 

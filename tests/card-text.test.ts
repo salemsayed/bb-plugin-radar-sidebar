@@ -15,7 +15,7 @@ const actions: CardActions = { busy: undefined, error: undefined, run: () => und
 
 function card(item: Item): string {
   const row: ItemRow = { kind: "item", id: item.id, bot: BOT, item, hold: null };
-  return renderToStaticMarkup(createElement(ItemCard, { row, now: T, hidden: false, onReveal: () => undefined, actions }));
+  return renderToStaticMarkup(createElement(ItemCard, { row, now: T, hidden: false, fold: null, onReveal: () => undefined, actions }));
 }
 
 test("a thread reference becomes a thread part, with its message when it names one", () => {

@@ -192,3 +192,25 @@ test("a private bot shows its count but not the question text", async () => {
   const open = botLook({ group: personal, tally: live.waits.tally.get("personal"), private: false, running: [], chatting: false, now: T });
   assert.equal(open.ask, PRIVATE_TEXT);
 });
+
+test("several open items show as rows and only the next question is open", async () => {
+  const env = setup();
+  await env.check();
+  const markup = render(liveOf(env));
+  assert.equal(markup.match(/class="rw-card"/g)?.length, 1);
+  assert.equal(markup.match(/class="rw-peek"/g)?.length, 2);
+  assert.match(markup, /Merge today/);
+  assert.match(markup, /aria-label="Show less"/);
+  assert.equal(markup.match(/class="rw-tick"/g)?.length, 1);
+  assert.match(markup, /aria-label="Done: Nightly build failed on main"/);
+});
+
+test("a list with one open item shows it open with nothing to fold", async () => {
+  const env = setup();
+  await env.check();
+  const live = liveOf(env);
+  const waits = buildWaits({ overview: env.bots.get().data, queue: env.desks.get().data, holds: live.writing.holds, now: T, bot: "personal" });
+  const markup = render({ ...live, waits });
+  assert.equal(markup.match(/class="rw-card"/g)?.length, 1);
+  assert.doesNotMatch(markup, /rw-peek|rw-fold/);
+});

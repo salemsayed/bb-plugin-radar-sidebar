@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Icon } from "@/components/ui/icon";
 import type { ItemWrite } from "@/lib/bots/calls";
 import type { Alert, Item, Question } from "@/lib/bots/shapes";
 import { headline, type BotRef, type ItemRow } from "@/lib/bots/waits";
@@ -20,13 +21,31 @@ export interface CardActions {
   openThread(threadId: string, messageSeq?: number): void;
 }
 
-export function ItemCard({ row, now, hidden, onReveal, actions }: {
-  row: ItemRow; now: number; hidden: boolean; onReveal: () => void; actions: CardActions;
+export interface CardFold { open: boolean; toggle(): void }
+
+export function ItemCard({ row, now, hidden, fold, onReveal, actions }: {
+  row: ItemRow; now: number; hidden: boolean; fold: CardFold | null; onReveal: () => void; actions: CardActions;
 }) {
   const { item, hold } = row;
   if (hold) return <Receipt item={hold.item} action={hold.action} botName={row.bot.name} hidden={hidden} now={now} />;
   if (item.state === "withdrawn") return <ClosedRow item={item} botName={row.bot.name} hidden={hidden} onReveal={onReveal} actions={actions} />;
-  return <OpenCard item={item} bot={row.bot} now={now} hidden={hidden} onReveal={onReveal} actions={actions} />;
+  if (fold && !fold.open) return <Peek item={item} now={now} hidden={hidden} onOpen={fold.toggle} actions={actions} />;
+  return <OpenCard item={item} bot={row.bot} now={now} hidden={hidden} onFold={fold ? fold.toggle : null} onReveal={onReveal} actions={actions} />;
+}
+
+function privateLabel(kind: Item["kind"]): string {
+  return kind === "alert" ? "Private alert" : "Private question";
+}
+
+function swipeOf(item: Item, hidden: boolean, actions: CardActions) {
+  return {
+    state: item.state,
+    enabled: actions.busy === undefined && !hidden,
+    restoreKey: `${item.id}:${item.state}`,
+    right: item.kind === "alert" ? DONE : null,
+    left: LATER,
+    onCommit: (action: SwipeActionView) => actions.run(action.id === "done" ? "seen" : "later"),
+  };
 }
 
 function Swipe({ right, left, enabled, restoreKey, onCommit, children, className, state }: {
@@ -43,7 +62,7 @@ function Swipe({ right, left, enabled, restoreKey, onCommit, children, className
   </div>;
 }
 
-function Source({ item, bot, hidden, now, actions }: { item: Item; bot: BotRef; hidden: boolean; now: number; actions: CardActions }) {
+function Source({ item, bot, hidden, now, actions, onFold }: { item: Item; bot: BotRef; hidden: boolean; now: number; actions: CardActions; onFold: (() => void) | null }) {
   const elsewhere = item.asker !== bot.chat;
   const verb = item.kind === "alert" ? "tells you" : "asks";
   return <header className="rw-source">
@@ -56,23 +75,48 @@ function Source({ item, bot, hidden, now, actions }: { item: Item; bot: BotRef; 
       </> : null}
       <time className="rw-time" dateTime={new Date(item.openedAt).toISOString()}>{clock(item.openedAt, now)}</time>
     </span>
+    {onFold ? <button type="button" className="rw-fold" aria-expanded={true} aria-label="Show less" title="Show less" onClick={onFold}>
+      <Icon name="ChevronDown" aria-hidden="true" />
+    </button> : null}
   </header>;
+}
+
+function Peek({ item, now, hidden, onOpen, actions }: { item: Item; now: number; hidden: boolean; onOpen: () => void; actions: CardActions }) {
+  const alert = item.kind === "alert";
+  const tick = alert && !hidden;
+  return <Swipe className="rw-peek" {...swipeOf(item, hidden, actions)}>
+    <button type="button" className="rw-peek-open" aria-expanded={false} onClick={onOpen}>
+      <span className="rw-dot" aria-hidden="true" />
+      <span className="rw-row-text">
+        <span className="rw-row-title">{hidden ? privateLabel(item.kind) : <bdi dir="auto">{headline(item)}</bdi>}</span>
+        <span className="rw-row-state">
+          {alert ? "Tells you" : "Asks you"}
+          {" · "}
+          <time dateTime={new Date(item.openedAt).toISOString()}>{clock(item.openedAt, now)}</time>
+        </span>
+      </span>
+      {tick ? null : <Icon name="ChevronDown" aria-hidden="true" />}
+    </button>
+    {tick ? <button type="button" className="rw-tick" aria-label={`Done: ${headline(item, 60)}`} title="Done"
+      disabled={actions.busy !== undefined} aria-busy={actions.busy === "seen" || undefined} onClick={() => actions.run("seen")}>
+      <span className="rw-tick-ring"><Check /></span>
+    </button> : null}
+    {actions.error ? <span className="rw-note" role="alert">{actions.error}</span> : null}
+  </Swipe>;
 }
 
 function Hidden({ kind, onReveal }: { kind: Item["kind"]; onReveal: () => void }) {
   return <div className="rw-hidden">
-    <span>{kind === "alert" ? "Private alert" : "Private question"}</span>
+    <span>{privateLabel(kind)}</span>
     <button type="button" className="rw-link" onClick={onReveal}>Show</button>
   </div>;
 }
 
-function OpenCard({ item, bot, now, hidden, onReveal, actions }: { item: Item; bot: BotRef; now: number; hidden: boolean; onReveal: () => void; actions: CardActions }) {
-  const busy = actions.busy !== undefined;
-  const alert = item.kind === "alert";
-  return <Swipe className="rw-card" state={item.state} enabled={!busy && !hidden} restoreKey={`${item.id}:${item.state}`}
-    right={alert ? DONE : null} left={LATER}
-    onCommit={action => actions.run(action.id === "done" ? "seen" : "later")}>
-    <Source item={item} bot={bot} hidden={hidden} now={now} actions={actions} />
+function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions }: {
+  item: Item; bot: BotRef; now: number; hidden: boolean; onFold: (() => void) | null; onReveal: () => void; actions: CardActions;
+}) {
+  return <Swipe className="rw-card" {...swipeOf(item, hidden, actions)}>
+    <Source item={item} bot={bot} hidden={hidden} now={now} actions={actions} onFold={onFold} />
     {hidden ? <Hidden kind={item.kind} onReveal={onReveal} />
       : item.kind === "question" ? <OpenQuestion item={item} actions={actions} />
       : item.kind === "alert" ? <OpenAlert item={item} actions={actions} />
@@ -155,7 +199,7 @@ function Receipt({ item, action, botName, hidden, now }: { item: Item; action: "
   return <div className="rw-row" data-state={later ? "later" : "answered"} role="status" aria-label={`${botName}: ${text}`}>
     {later ? <span className="rw-dot" aria-hidden="true" /> : <Check />}
     <span className="rw-row-text">
-      <span className="rw-row-title">{hidden ? (item.kind === "alert" ? "Private alert" : "Private question") : <bdi dir="auto">{headline(item)}</bdi>}</span>
+      <span className="rw-row-title">{hidden ? privateLabel(item.kind) : <bdi dir="auto">{headline(item)}</bdi>}</span>
       <span className="rw-row-state"><bdi dir="auto">{text}</bdi></span>
     </span>
     {!later && item.closedAt !== null ? <time className="rw-time">{clock(item.closedAt, now)}</time> : null}

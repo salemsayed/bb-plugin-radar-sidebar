@@ -4,12 +4,13 @@ import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { ItemWrite } from "@/lib/bots/calls";
+import { focusOf, stackOf, type Picked } from "@/lib/bots/folds";
 import type { LiveWaits } from "@/lib/bots/live";
 import { headline, type DeskWaitRow, type LaterRow, type ThreadWaitRow, type WaitGroup } from "@/lib/bots/waits";
 import { clock, deskHref, plural, staleText } from "@/lib/bots/words";
 import { BotFace } from "../BotFace";
 import { shortBotName } from "../bots";
-import { ItemCard, type CardActions } from "./ItemCard";
+import { ItemCard, type CardActions, type CardFold } from "./ItemCard";
 
 export interface WaitsNavigation {
   openThread(threadId: string, messageSeq?: number): void;
@@ -22,6 +23,15 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
   const { waits, writing, run, stale, ready } = live;
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
   const [laterOpen, setLaterOpen] = useState(false);
+  const [picked, setPicked] = useState<Picked>(null);
+  const focus = focusOf(waits.groups, picked);
+  const foldFor = (id: string): CardFold | null => focus.folds ? { open: focus.open === id, toggle: () => setPicked({ id: focus.open === id ? null : id }) } : null;
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
+  const unfold = (bot: string) => setUnfolded(previous => {
+    const next = new Set(previous);
+    if (!next.delete(bot)) next.add(bot);
+    return next;
+  });
   const count = waits.count - (threadRows ? 0 : waits.threads.length);
   const actionsFor = (id: string): CardActions => ({
     busy: writing.busy.get(id),
@@ -39,7 +49,8 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
     </h2> : null}
     {stale ? <p className="rw-stale" role="status"><Icon name="Clock" aria-hidden="true" />{staleText(stale.since, now)}</p> : null}
     {empty ? <p className="rw-empty" role="status">{ready ? "Nothing waits on you." : "Checking for questions…"}</p> : null}
-    {waits.groups.filter(group => group.rows.length > 0).map(group => <BotGroup key={group.bot.key} group={group} head={groupHeads} now={now} nav={nav} shown={shown} onReveal={reveal} actionsFor={actionsFor} />)}
+    {waits.groups.filter(group => group.rows.length > 0).map(group => <BotGroup key={group.bot.key} group={group} head={groupHeads} now={now} nav={nav} shown={shown} onReveal={reveal} actionsFor={actionsFor} foldFor={foldFor}
+      openId={focus.open} unfolded={unfolded.has(group.bot.key)} onUnfold={() => unfold(group.bot.key)} />)}
     {threadRows && waits.threads.length ? <section className="rw-bot" data-bot="threads" aria-label="Threads waiting on you">
       <header className="rw-bot-head"><b>Threads</b></header>
       <ol className="rw-rows">
@@ -54,11 +65,14 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
   </section>;
 }
 
-function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor }: {
-  group: WaitGroup; head: boolean; now: number; nav: WaitsNavigation; shown: ReadonlySet<string>; onReveal: (id: string) => void; actionsFor: (id: string) => CardActions;
+function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor, foldFor, openId, unfolded, onUnfold }: {
+  group: WaitGroup; head: boolean; now: number; nav: WaitsNavigation; shown: ReadonlySet<string>; onReveal: (id: string) => void;
+  actionsFor: (id: string) => CardActions; foldFor: (id: string) => CardFold | null;
+  openId: string | null; unfolded: boolean; onUnfold: () => void;
 }) {
   const { bot } = group;
   const name = shortBotName(bot.name);
+  const stack = stackOf(group.rows, openId, unfolded);
   return <section className="rw-bot" data-bot={bot.key} aria-label={`${name}: ${plural(group.rows.length, "waits on you", "wait on you")}`}>
     {head ? <header className="rw-bot-head">
       <BotFace botKey={bot.key} name={bot.name} size={16} />
@@ -66,12 +80,16 @@ function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor }: {
       {group.owes ? <span className="rw-owes" title="Asks from other bots this bot has not answered yet">{plural(group.owes, "handoff", "handoffs")} from bots</span> : null}
     </header> : null}
     <ol className="rw-rows">
-      {group.rows.map(row => <li key={row.id} className="rw-item" data-row={row.kind} data-held={row.kind === "item" && row.hold ? "" : undefined}>
+      {stack.rows.map(row => <li key={row.id} className="rw-item" data-row={row.kind} data-held={row.kind === "item" && row.hold ? "" : undefined}>
         {row.kind === "item"
-          ? <ItemCard row={row} now={now} hidden={bot.private && !shown.has(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row.id)} />
+          ? <ItemCard row={row} now={now} hidden={bot.private && !shown.has(row.id)} fold={foldFor(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row.id)} />
           : <DeskRow row={row} now={now} nav={nav} />}
       </li>)}
     </ol>
+    {stack.folds ? <button type="button" className="rw-more" aria-expanded={unfolded} onClick={onUnfold}>
+      <span>{unfolded ? "Show fewer" : `${stack.more} more`}</span>
+      <Icon name="ChevronDown" aria-hidden="true" />
+    </button> : null}
   </section>;
 }
 

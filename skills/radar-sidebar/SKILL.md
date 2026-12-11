@@ -297,6 +297,8 @@ While the page is visible Radar asks both for their version number every 5 secon
 
 One list, grouped by bot in the bots' order:
 
+- When more than one question or alert waits, each is a short row: its first line, "Asks you" or "Tells you", and the time. One of them is open as a card: the first question of a bot that is not private, or the row Salem taps; the arrow in an open card's header folds it back. A lone item is always open. An alert's row has its own Done, and the swipes work on a row as on a card.
+- Within a bot, questions come before alerts and desks, oldest first. A bot with more than four rows shows its first three and "N more"; a tap shows the rest, and the open card always stays in view.
 - A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat.
 - An alert offers Done and Later, and Open when it carries a link. Swipe right for Done, left for Later.
 - A row the bot closed stays until Seen (or a swipe right), with Reopen.
@@ -307,7 +309,7 @@ One list, grouped by bot in the bots' order:
 - Later folds to "Later · N · next back HH:MM"; Answer now brings an item back.
 - Handoffs are a quiet count per bot, never rows to answer.
 
-The heading count is exactly the rows shown, a row in its three-second receipt included. Bot rows, the Bot work action, bot shortcuts and hover cards count from the same read. With `botsSwitch` the list sits at the top of the Bots sidebar; with `needsYouLane` it is the lane at the top of the thread list, folded to "Needs you · N" in the All view and remembered per client (`radar-sidebar:needs-lane-open:v1`).
+The heading count is every waiting row, a row in its three-second receipt and the rows under "N more" included. Bot rows, the Bot work action, bot shortcuts and hover cards count from the same read. With `botsSwitch` the list sits at the top of the Bots sidebar; with `needsYouLane` it is the lane at the top of the thread list, folded to "Needs you · N" in the All view and remembered per client (`radar-sidebar:needs-lane-open:v1`).
 
 Running work in a bot's row and panel comes from bb's own sidebar threads.
 

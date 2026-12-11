@@ -38,7 +38,7 @@ export function deskNeedsYou(desk: Pick<DeskRow, "label" | "ready" | "openItems"
 
 const byOpened = (a: ItemRow | DeskWaitRow, b: ItemRow | DeskWaitRow) => {
   const at = (row: ItemRow | DeskWaitRow) => row.kind === "item" ? row.item.openedAt : row.desk.updatedAt;
-  const rank = (row: ItemRow | DeskWaitRow) => row.kind === "item" ? 0 : 1;
+  const rank = (row: ItemRow | DeskWaitRow) => row.kind === "desk" ? 2 : row.item.kind === "question" ? 0 : 1;
   return rank(a) - rank(b) || at(a) - at(b) || a.id.localeCompare(b.id);
 };
 

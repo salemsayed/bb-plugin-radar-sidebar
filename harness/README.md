@@ -21,7 +21,7 @@ npm run shoot -- --out shots
 
 - `src/sdk.tsx` stands in for `@get-bb/plugin-sdk/app` (aliased in `build.mjs`). Its `callRpc` goes to `src/world.ts`, which plays the `bots` plugin (`overview`, `overview.version`, `directory.list`, `item.*`, each write bumping the version) and the `desks` plugin (`queue`, `version`). A scenario with `desks: null` answers "Unknown plugin desks", like a server without it. `window.harnessCalls()` lists every call made.
 - `src/build.ts` has the fixture builders for items, desks and threads. The world is typed from Radar's own zod shapes (`lib/bots/shapes.ts`), so a fixture that drifts from them fails typecheck or parse.
-- `src/scenarios.ts` holds the scenarios (`needs`, `quiet`, `no-desks`, `crew`, `rtl`). Each has an `id`, a title, one sentence on what to look for, and a sketch. Add one by adding an entry; it appears in the index and in `shoot`.
+- `src/scenarios.ts` holds the scenarios (`needs`, `quiet`, `no-desks`, `crew`, `pile`, `rtl`). Each has an `id`, a title, one sentence on what to look for, and a sketch. Add one by adding an entry; it appears in the index and in `shoot`.
 - Query options: `view=phone|desktop`, `theme=dark`, `panel=open` opens the focus bot's work panel, `surface=tab` shows the Bot tab, `surface=lane` the thread list's lane, `surface=crew` the whole thread list, `width=320` sets the sidebar width, `settings={"twoLineTitles":true}` sets plugin settings.
 - The clock is frozen at Thu 12 Nov 2026, 13:40 Cairo (`src/clock.ts`), so screenshots are comparable between runs.
 - `theme/bb.css` is bb's own base layer, theme variables and Inter, captured from a running bb. After a bb update run `npm run theme` (reads `BB_SERVER_URL`, default `http://127.0.0.1:38886`; read-only).
