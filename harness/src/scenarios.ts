@@ -69,6 +69,10 @@ const rtl: Sketch = {
     erbareeq: { open: [
       items.question("erbareeq", { question: "هل نرسل عرض السعر للعميل اليوم؟", options: ["نعم، أرسله", "انتظر حتى الغد"], recommend: "نعم، أرسله", why: "العميل طلب العرض قبل نهاية الأسبوع." }, { at: ago(20 * MINUTE), askerTitle: "عرض سعر جديد" }),
       items.question("erbareeq", { question: "Fill in the shipping details for the Alexandria order.", fields: [{ key: "address", label: "Address" }, { key: "phone", label: "Phone" }] }, { at: ago(55 * MINUTE) }),
+    ], desks: [
+      { title: "منى عادل · Delivery date and seminar gift for the Maadi showroom, and the invoice for the second order", summary: "1 draft to approve", label: "needs-you", at: ago(9 * MINUTE) },
+      { title: "Ticket 5511 · تحديث تاريخ الضمان لعميل المعادي الجديد بعد التركيب وإضافة نقاط الفني على الحساب", summary: "1 change to approve", label: "needs-you", at: ago(14 * MINUTE) },
+      { title: "Ready for payment 147 · Mohamed Abdelrahman Hassan", summary: "Payout to approve", label: "needs-you", at: ago(30 * MINUTE) },
     ] },
   },
 };
@@ -136,7 +140,7 @@ export const SCENARIOS: Scenario[] = [
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },
   { id: "crew", title: "Desk threads under a bot in the thread list", look: "With surface=crew: each desk row under ERBareeq shows enough of its title to tell the desks apart, at every sidebar width.", sketch: crew },
   { id: "pile", title: "Twelve things at once", look: "Ten alerts and two questions stay short rows: only the next question is open, an alert's Done sits on its row, and a tap opens any row in place.", sketch: pile },
-  { id: "rtl", title: "Arabic question and a form", look: "Right-to-left question and options, and a question with a form.", sketch: rtl },
+  { id: "rtl", title: "Arabic question and a form", look: "Right-to-left question and options, a question with a form, and desk titles that mix Arabic and English: the cut is at the end of the topic.", sketch: rtl },
 ];
 
 export { coordinator };

@@ -10,6 +10,7 @@ import { headline, type DeskWaitRow, type LaterRow, type ThreadWaitRow, type Wai
 import { clock, deskHref, plural, staleText } from "@/lib/bots/words";
 import { BotFace } from "../BotFace";
 import { shortBotName } from "../bots";
+import { DeskTitle } from "./DeskTitle";
 import { ItemCard, type CardActions, type CardFold } from "./ItemCard";
 
 export interface WaitsNavigation {
@@ -102,7 +103,7 @@ function DeskRow({ row, now, nav }: { row: DeskWaitRow; now: number; nav: WaitsN
   }}>
     <span className="rw-desk-tag">Desk</span>
     <span className="rw-desk-text">
-      <bdi dir="auto" className="rw-desk-title">{desk.title}</bdi>
+      <DeskTitle title={desk.title} />
       {desk.summary ? <bdi dir="auto" className="rw-desk-summary">{desk.summary}</bdi> : null}
     </span>
     <time className="rw-time">{clock(desk.updatedAt, now)}</time>
