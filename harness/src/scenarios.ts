@@ -149,6 +149,14 @@ const shelf: Sketch = {
         recommend: "Switch off line 3",
       }, { at: ago(4 * DAY) }), null),
       items.later(items.question("erbareeq", {
+        question: "A late delivery is marked by hand today, and 9 of the last 40 marks were wrong. How should a late delivery be marked, and for how long?\n\nAsked before the switch in @thread:thr_former_erbareeq (a former chat of ERBareeq Bot).",
+        fields: [
+          { key: "f1", label: "Who confirms a late delivery", options: ["The branch manager, on the order", "The driver, in the app", "Automatic after 3 days"] },
+          { key: "f2", label: "How long the mark counts", options: ["6 months", "Until the next order"] },
+          { key: "f3", label: "Note for the driver" },
+        ],
+      }, { at: ago(5 * DAY) }), null),
+      items.later(items.question("erbareeq", {
         question: "Which devices get the new price list on Saturday?\n\nDevices: one or more of Tablets / Tills / Label printers\nAnswer in your own words.\nAsked before the switch in @thread:thr_former_erbareeq (a former chat of ERBareeq Bot).",
       }, { at: ago(3 * DAY) }), null),
       items.later(items.question("erbareeq", {
@@ -168,8 +176,8 @@ export const SCENARIOS: Scenario[] = [
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },
   { id: "crew", title: "Desk threads under a bot in the thread list", look: "With surface=crew: each desk row under ERBareeq shows enough of its title to tell the desks apart, at every sidebar width.", sketch: crew },
   { id: "pile", title: "Twelve things at once", look: "Ten alerts and two questions stay short rows: only the next question is open, an alert's Done sits on its row, and a tap opens any row in place.", sketch: pile },
-  { id: "shelf", title: "A bot with only Later items", look: "With panel=open: under Later, each row opens in place as its whole card, with every line of its text, its buttons or answer box, and Open chat. A question carried from the old plugin has its options as buttons, and its Open chat opens the former chat its text names, at a message.", sketch: shelf },
-  { id: "rtl", title: "Arabic question and a form", look: "Right-to-left question and options, a question with a form, and desk titles that mix Arabic and English: the cut is at the end of the topic.", sketch: rtl },
+  { id: "shelf", title: "A bot with only Later items", look: "With panel=open: under Later, each row opens in place as its whole card, with every line of its text, its buttons or answer box, and Open chat. A question carried from the old plugin has its options as buttons, a form has a row to tap for each field and Send answers, and Open chat opens the former chat the text names, at a message.", sketch: shelf },
+  { id: "rtl", title: "Arabic question and a form", look: "Right-to-left question and options, a question with a form to type in, and desk titles that mix Arabic and English: the cut is at the end of the topic.", sketch: rtl },
 ];
 
 export { coordinator };

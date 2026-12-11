@@ -55,7 +55,6 @@
 .rw-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .rw-question { margin: 0; font-size: 13.5px; font-weight: 620; line-height: 19px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rw-why { margin: -2px 0 0; font-size: 12.5px; line-height: 17px; color: color-mix(in oklab, var(--foreground) 72%, var(--muted-foreground)); white-space: pre-wrap; overflow-wrap: anywhere; }
-.rw-form-note { margin: 0; font-size: 12px; color: var(--muted-foreground); }
 
 .rw-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .rw-options[data-stacked] { flex-direction: column; align-items: stretch; }
@@ -89,6 +88,39 @@
 .rw-option[aria-busy="true"] { opacity: 1; animation: rw-pulse 1.1s ease-in-out infinite; }
 @keyframes rw-pulse { 50% { opacity: .6; } }
 @media (pointer: coarse) { .rw-option { min-block-size: 42px; } }
+
+.rw-fields { display: flex; flex-direction: column; gap: 12px; min-inline-size: 0; }
+.rw-field { display: flex; flex-direction: column; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.rw-field legend { padding: 0; margin-block-end: 5px; font-size: 12px; font-weight: 600; line-height: 16px; color: color-mix(in oklab, var(--foreground) 72%, var(--muted-foreground)); overflow-wrap: anywhere; }
+.rw-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.rw-picks[data-stacked] { flex-direction: column; align-items: stretch; }
+.rw-pick {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 34px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 18%, var(--border));
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.rw-pick:dir(rtl) { padding: 6px 10px 6px 12px; }
+.rw-pick::before { content: ""; flex: none; box-sizing: border-box; inline-size: 14px; block-size: 14px; border: 1.5px solid color-mix(in oklab, var(--foreground) 42%, var(--border)); border-radius: 50%; }
+.rw-pick[aria-pressed="true"] { border-color: var(--rw-ask); background: color-mix(in oklab, var(--rw-ask) 16%, var(--background)); font-weight: 600; }
+.rw-pick[aria-pressed="true"]::before { border-color: var(--rw-ask-ink); background: var(--rw-ask-ink); box-shadow: inset 0 0 0 2.5px var(--background); }
+.rw-pick:disabled { cursor: default; opacity: .55; }
+@media (hover: hover) { .rw-pick:hover:not(:disabled):not([aria-pressed="true"]) { border-color: color-mix(in oklab, var(--rw-ask) 60%, var(--border)); } }
+@media (pointer: coarse) { .rw-pick { min-block-size: 42px; } }
+.rw-fields-send { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rw-fields-left { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 
 .rw-type { display: flex; gap: 6px; min-width: 0; }
 .rw-input { box-sizing: border-box; flex: 1 1 auto; min-inline-size: 0; min-block-size: 34px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; }
@@ -129,7 +161,7 @@
 .rw-row-actions { flex: none; display: flex; gap: 12px; margin-inline-start: auto; }
 .rw-row-state { display: block; font-size: 12px; color: var(--muted-foreground); }
 .rw-row[data-state="answered"] { border-color: color-mix(in oklab, var(--success, #2e7d2e) 30%, var(--border)); background: color-mix(in oklab, var(--success, #2e7d2e) 7%, var(--background)); }
-.rw-row[data-state="answered"] .rw-row-state { font-weight: 600; color: var(--foreground); }
+.rw-row[data-state="answered"] .rw-row-state { font-weight: 600; color: var(--foreground); white-space: pre-line; }
 .rw-check { flex: none; inline-size: 15px; block-size: 15px; color: var(--rw-ok); }
 .rw-row[data-state="later"] .rw-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--rw-ask); }
 .rw-row[data-state="withdrawn"] .rw-dot { background: var(--muted-foreground); }

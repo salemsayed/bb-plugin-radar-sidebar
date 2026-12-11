@@ -46,8 +46,8 @@ function base(bot: BotKey, asked: Asked) {
 }
 
 export const items = {
-  question(bot: BotKey, body: { question: string; options?: string[]; recommend?: string; why?: string; fields?: { key: string; label: string }[] }, asked: Asked): ItemInput {
-    return { ...base(bot, asked), kind: "question", body: { question: body.question, options: body.options ?? [], recommend: body.recommend ?? null, why: body.why ?? null, fields: (body.fields ?? []).map(field => ({ ...field, options: [] })) } };
+  question(bot: BotKey, body: { question: string; options?: string[]; recommend?: string; why?: string; fields?: { key: string; label: string; options?: string[] }[] }, asked: Asked): ItemInput {
+    return { ...base(bot, asked), kind: "question", body: { question: body.question, options: body.options ?? [], recommend: body.recommend ?? null, why: body.why ?? null, fields: (body.fields ?? []).map(field => ({ ...field, options: field.options ?? [] })) } };
   },
   alert(bot: BotKey, body: { title: string; text?: string; link?: string }, asked: Asked): ItemInput {
     return { ...base(bot, asked), kind: "alert", body: { title: body.title, text: body.text ?? "", link: body.link ?? null } };

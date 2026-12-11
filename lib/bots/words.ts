@@ -26,6 +26,16 @@ export function choicesOf(options: readonly string[], recommend: string | null):
   return recommend && !options.includes(recommend) ? [recommend, ...options] : [...options];
 }
 
+export function formAnswer(fields: readonly { key: string; label: string }[], values: Readonly<Record<string, string>>): string | null {
+  const lines: string[] = [];
+  for (const field of fields) {
+    const value = (values[field.key] ?? "").trim();
+    if (value === "") return null;
+    lines.push(`${field.label}: ${value}`);
+  }
+  return lines.length ? lines.join("\n") : null;
+}
+
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }

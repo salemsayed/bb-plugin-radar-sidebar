@@ -8,6 +8,7 @@ import type { SwipeActionView } from "@/lib/swipe";
 import { shortBotName } from "../bots";
 import { useRowSwipe } from "../useRowSwipe";
 import { LinkedText } from "./LinkedText";
+import { QuestionForm } from "./QuestionForm";
 
 const LATER: SwipeActionView = { id: "snooze", label: "Later", icon: "Clock", removes: false };
 const DONE: SwipeActionView = { id: "done", label: "Done", icon: "Check", removes: false };
@@ -144,7 +145,8 @@ function OpenQuestion({ item, actions }: { item: Question; actions: CardActions 
   const { body } = item;
   const [text, setText] = useState("");
   const busy = actions.busy !== undefined;
-  const choices = choicesOf(body.options, body.recommend);
+  const form = body.fields.length > 0;
+  const choices = form ? [] : choicesOf(body.options, body.recommend);
   const typed = (event: FormEvent) => {
     event.preventDefault();
     actions.run("answer", text);
@@ -154,20 +156,19 @@ function OpenQuestion({ item, actions }: { item: Question; actions: CardActions 
       <p className="rw-question"><LinkedText text={body.question} onOpen={actions.openThread} /></p>
       {body.why ? <p className="rw-why"><LinkedText text={body.why} onOpen={actions.openThread} /></p> : null}
     </div>
-    {body.fields.length > 0 ? <p className="rw-form-note">This question has a form. Open the chat to fill it in.</p> : <>
-      {choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
-        {choices.map(option => <button key={option} type="button" className="rw-option" data-suggested={option === body.recommend || undefined}
-          disabled={busy} aria-busy={actions.busy === "answer" || undefined} onClick={() => actions.run("answer", option)}>
-          <bdi dir="auto">{option}</bdi>
-          {option === body.recommend ? <small>suggested</small> : null}
-        </button>)}
-      </div> : null}
-      <form className="rw-type" onSubmit={typed}>
-        <input className="rw-input" dir="auto" value={text} disabled={busy} placeholder={choices.length > 0 ? "Or type an answer" : "Type an answer"}
-          aria-label="Your answer" onChange={event => setText(event.target.value)} />
-        <button type="submit" className="rw-send" disabled={busy || text.trim() === ""}>Send</button>
-      </form>
-    </>}
+    {form ? <QuestionForm fields={body.fields} busy={busy} sending={actions.busy === "answer"} onSend={answer => actions.run("answer", answer)} /> : null}
+    {choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
+      {choices.map(option => <button key={option} type="button" className="rw-option" data-suggested={option === body.recommend || undefined}
+        disabled={busy} aria-busy={actions.busy === "answer" || undefined} onClick={() => actions.run("answer", option)}>
+        <bdi dir="auto">{option}</bdi>
+        {option === body.recommend ? <small>suggested</small> : null}
+      </button>)}
+    </div> : null}
+    <form className="rw-type" onSubmit={typed}>
+      <input className="rw-input" dir="auto" value={text} disabled={busy} placeholder={form || choices.length > 0 ? "Or type an answer" : "Type an answer"}
+        aria-label="Your answer" onChange={event => setText(event.target.value)} />
+      <button type="submit" className="rw-send" disabled={busy || text.trim() === ""}>Send</button>
+    </form>
     <Foot item={item} actions={actions} />
   </>;
 }
