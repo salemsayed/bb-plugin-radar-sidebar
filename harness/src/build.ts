@@ -63,7 +63,7 @@ export const items = {
   },
 };
 
-export interface DeskSketch { title: string; summary?: string; label: "needs-you" | "in-work" | "waits" | "fyi" | "done"; at: number; ready?: number; openItems?: number }
+export interface DeskSketch { title: string; summary?: string; label: "needs-you" | "in-work" | "waits" | "fyi" | "done"; at: number; ready?: number; openItems?: number; listed?: boolean; held?: boolean }
 
 export interface BotContent {
   open?: ItemInput[];
@@ -76,7 +76,7 @@ export interface BotContent {
   lastReply?: number;
   unread?: boolean;
   private?: boolean;
-  startedByYou?: { title: string; active: number }[];
+  startedByYou?: { title: string; active: number; done?: boolean }[];
 }
 
 export interface Sketch {
@@ -101,6 +101,14 @@ function deskOf(bot: BotKey, desk: DeskSketch): DeskInput {
   return { id, bot, kind: "chat", key: id, revision: 1, thread: `thr_${id}`, title: desk.title, label: desk.label, summary: desk.summary ?? "", ready: desk.ready ?? (desk.label === "needs-you" ? 1 : 0), openItems: desk.openItems ?? 0, updatedAt: desk.at } as DeskInput;
 }
 
+function deskProject(key: BotKey): string {
+  return `proj_${key}_desks`;
+}
+
+function deskProjectName(name: string): string {
+  return `${name.slice(0, 3).toUpperCase()} desks`;
+}
+
 export function buildWorld(sketch: Sketch): World {
   const sidebarThreads: PluginSidebarThread[] = [];
   const desks: DeskInput[] = [];
@@ -111,8 +119,12 @@ export function buildWorld(sketch: Sketch): World {
     for (const worker of content.workers ?? []) {
       sidebarThreads.push(sidebarThread({ id: nextId("thr_worker"), projectId: `proj_${key}`, displayTitle: worker.title, latestAttentionAt: NOW, parentThreadId: coordinator(key), lifecycleOwnerThreadId: coordinator(key), status: "active", createdAt: worker.started, experimental_statusChangedAt: worker.started }));
     }
-    for (const chat of content.startedByYou ?? []) sidebarThreads.push(sidebarThread({ id: nextId("thr_yours"), projectId: `proj_${key}`, displayTitle: chat.title, latestAttentionAt: ago(chat.active) }));
-    for (const desk of content.desks ?? []) desks.push(deskOf(key, desk));
+    for (const chat of content.startedByYou ?? []) sidebarThreads.push(sidebarThread({ id: nextId("thr_yours"), projectId: `proj_${key}`, displayTitle: chat.title, latestAttentionAt: ago(chat.active), ...(chat.done ? { indicator: "unread-success" as const, isUnread: true } : {}) }));
+    for (const desk of content.desks ?? []) {
+      const row = deskOf(key, desk);
+      desks.push(row);
+      if (desk.listed && row.thread) sidebarThreads.push(sidebarThread({ id: row.thread, projectId: deskProject(key), displayTitle: desk.title, latestAttentionAt: desk.at, lifecycleOwnerThreadId: coordinator(key), queuedWork: desk.held ? "waiting" : "none" }));
+    }
     const owes = Array.from({ length: content.owes ?? 0 }, (_, index) => items.handoff(key, `Handoff ${index + 1}`, { at: ago((index + 1) * HOUR), asker: coordinator("chief") }));
     return { key, name, chat: coordinator(key), private: !!content.private, order, open: content.open ?? [], later: content.later ?? [], closedUnseen: content.closedUnseen ?? [], owes };
   });
@@ -125,7 +137,7 @@ export function buildWorld(sketch: Sketch): World {
     directory: BOTS.map(({ key, name }, order) => ({ key, name, chat: coordinator(key), homeProject: `proj_${key}`, projects: [], private: !!sketch.bots[key]?.private, order })),
     desks: sketch.desks === false ? null : desks,
     sidebarThreads,
-    projects: [...BOTS.map(({ key, name }) => ({ id: `proj_${key}`, name })), { id: "proj_side", name: "Side projects" }],
+    projects: [...BOTS.flatMap(({ key, name }) => [{ id: `proj_${key}`, name }, { id: deskProject(key), name: deskProjectName(name) }]), { id: "proj_side", name: "Side projects" }],
     threadActions: [],
     calls: [],
   };

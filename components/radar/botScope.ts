@@ -56,6 +56,12 @@ function scopeKey(bot: RosterBot): string {
   return [bot.current, ...bot.deskThreadIds].join("\u0000");
 }
 
+export function botDeskProjectId(bot: RosterBot, threads: readonly PluginSidebarThread[]): string | null {
+  const desks = new Set(bot.deskThreadIds);
+  const projects = new Set(threads.filter(thread => desks.has(thread.id)).map(thread => thread.projectId));
+  return projects.size === 1 ? [...projects][0]! : null;
+}
+
 export function botCoordinatorIds(bot: RosterBot): Set<string> {
   return new Set([bot.current]);
 }

@@ -40,12 +40,8 @@
 }
 
 .radar-working-drawer .radar-row-meta {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
+  align-self: auto;
+  margin-inline-start: 0;
 }
 
 .radar-working-drawer .radar-row-time {

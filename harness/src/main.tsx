@@ -6,6 +6,7 @@ import "./harness.css";
 import { experimental_useSidebarThreads } from "@get-bb/plugin-sdk/app";
 import { BotPanelTab } from "@/components/radar/BotPanelTab";
 import { BotsView } from "@/components/radar/BotsView";
+import { RadarThreadsList } from "@/components/radar/RadarThreadsList";
 import { NeedsYouLane } from "@/components/radar/needs/NeedsYouLane";
 import { useBotRoster, useBotsLive, useWaits, waitingThreads } from "@/lib/bots/live";
 import { BOTS, buildWorld, coordinator } from "./build";
@@ -15,18 +16,21 @@ import { SCENARIOS, type Scenario } from "./scenarios";
 import { currentWorld, setWorld } from "./world";
 
 type View = "desktop" | "phone";
-type Surface = "board" | "tab" | "lane";
+type Surface = "board" | "tab" | "lane" | "crew";
+const SURFACES: readonly Surface[] = ["board", "tab", "lane", "crew"];
 const PHONE_MAX_WIDTH = 640;
 
 function readParams() {
   const params = new URLSearchParams(location.search);
   const view = params.get("view");
-  const surface = params.get("surface");
+  const surface = SURFACES.find(item => item === params.get("surface")) ?? "board";
+  const width = Number(params.get("width"));
   return {
     scenario: SCENARIOS.find(item => item.id === params.get("s")) ?? null,
     view: (view === "phone" || view === "desktop" ? view : window.innerWidth <= PHONE_MAX_WIDTH ? "phone" : "desktop") as View,
     dark: params.get("theme") === "dark",
-    surface: (surface === "tab" || surface === "lane" ? surface : "board") as Surface,
+    surface,
+    sidebarWidth: Number.isFinite(width) && width > 0 ? width : null,
     panel: params.get("panel") === "open",
     gallery: params.get("gallery"),
   };
@@ -51,6 +55,7 @@ function Index() {
         <a href={`${href(item.id, "desktop", false)}&panel=open`}>Bot panel</a>
         <a href={`${href(item.id, "desktop", false)}&surface=tab`}>Bot tab</a>
         <a href={`${href(item.id, "desktop", false)}&surface=lane`}>Thread list lane</a>
+        <a href={`${href(item.id, "desktop", false)}&surface=crew&width=320`}>Thread list</a>
       </nav>
     </li>)}</ol>
   </main>;
@@ -80,6 +85,10 @@ function Lane() {
   </div></div>;
 }
 
+function Crew({ view }: { view: View }) {
+  return <RadarThreadsList activeThreadId={null} activeProjectId={null} experimental_scrollElement={document.body} isCompactViewport={view === "phone"} onNavigate={() => announce("navigate")} />;
+}
+
 function useReady(scenario: Scenario, panel: boolean) {
   const { overview, queue } = useBotsLive(true);
   useEffect(() => {
@@ -99,7 +108,7 @@ function useReady(scenario: Scenario, panel: boolean) {
   }, [overview.status, queue.status, scenario, panel]);
 }
 
-function Stage({ scenario, view, surface, panel }: { scenario: Scenario; view: View; surface: Surface; panel: boolean }) {
+function Stage({ scenario, view, surface, panel, sidebarWidth }: { scenario: Scenario; view: View; surface: Surface; panel: boolean; sidebarWidth: number | null }) {
   useReady(scenario, panel);
   const [log, setLog] = useState<string[]>([]);
   useEffect(() => {
@@ -112,6 +121,9 @@ function Stage({ scenario, view, surface, panel }: { scenario: Scenario; view: V
   </div>;
   if (surface === "lane") return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     <aside className="harness-sidebar"><Lane /></aside>
+  </div>;
+  if (surface === "crew") return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
+    <aside className="harness-sidebar" style={sidebarWidth ? { width: sidebarWidth } : undefined}><Crew view={view} /></aside>
   </div>;
   return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     {view === "desktop" ? <div className="harness-rail" aria-hidden="true" /> : null}
@@ -127,11 +139,11 @@ function Stage({ scenario, view, surface, panel }: { scenario: Scenario; view: V
 }
 
 function App() {
-  const { scenario, view, dark, surface, panel, gallery } = readParams();
+  const { scenario, view, dark, surface, panel, gallery, sidebarWidth } = readParams();
   document.documentElement.classList.toggle("dark", dark);
   if (gallery) return <Gallery part={gallery} />;
   if (!scenario) return <Index />;
-  return <Stage scenario={scenario} view={view} surface={surface} panel={panel} />;
+  return <Stage scenario={scenario} view={view} surface={surface} panel={panel} sidebarWidth={sidebarWidth} />;
 }
 
 freezeClock();

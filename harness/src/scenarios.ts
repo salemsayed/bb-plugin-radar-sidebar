@@ -73,10 +73,30 @@ const rtl: Sketch = {
   },
 };
 
+const crew: Sketch = {
+  focus: "erbareeq",
+  bots: {
+    chief: { lastReply: ago(8 * MINUTE), unread: true },
+    erbareeq: {
+      lastReply: ago(49 * MINUTE),
+      desks: [
+        { title: "Test merchant, order 4471 for installation kits", label: "needs-you", at: ago(38 * MINUTE), listed: true },
+        { title: "Payout 703 for installer Ahmed", label: "needs-you", at: ago(HOUR), listed: true },
+        { title: "T", label: "waits", at: ago(HOUR + 5 * MINUTE), listed: true, held: true },
+      ],
+      startedByYou: [
+        { title: "Test thread about the weekly merchant report", active: 13 * MINUTE, done: true },
+        { title: "Short one", active: 20 * MINUTE },
+      ],
+    },
+  },
+};
+
 export const SCENARIOS: Scenario[] = [
   { id: "needs", title: "Everything that can wait on you", look: "Questions with buttons, an alert, a private bot, a closed row, desks, a waiting thread, handoffs and Later.", sketch: needs },
   { id: "quiet", title: "Nothing waits on you", look: "Empty list, running workers and a chatting bot.", sketch: quiet },
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },
+  { id: "crew", title: "Desk threads under a bot in the thread list", look: "With surface=crew: each desk row under ERBareeq shows enough of its title to tell the desks apart, at every sidebar width.", sketch: crew },
   { id: "rtl", title: "Arabic question and a form", look: "Right-to-left question and options, and a question with a form.", sketch: rtl },
 ];
 

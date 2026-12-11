@@ -36,20 +36,33 @@ function announce(text: string): void {
   window.dispatchEvent(new CustomEvent("harness:action", { detail: text }));
 }
 
-const sidebar = { experimental_archived: null, status: "ready" as const };
+const sidebar = { experimental_archived: null, status: "ready" as const, sections: [] };
 
 export function useSdk() { return sdk; }
 export function useRpc() { return rpc; }
 export function useBbNavigate() { return navigate; }
 export function useBbContext() { return { threadId: null, projectId: null }; }
 export function useComposers() { return []; }
-export function useSettings() { return {}; }
+function settingsFromQuery(): { values?: Record<string, unknown> } {
+  const raw = new URLSearchParams(location.search).get("settings");
+  return raw ? { values: JSON.parse(raw) } : {};
+}
+const settings = settingsFromQuery();
+export function useSettings() { return settings; }
 export function useSidebarSplitLayout() { return { isSplit: false }; }
 export function experimental_useRpcQuery() { return { data: undefined, status: "pending" as const }; }
 export function experimental_useRpcKeyedQuery() { return { data: undefined, status: "pending" as const }; }
 export function experimental_useSidebarThreads() {
   const world = currentWorld();
   return { ...sidebar, threads: world.sidebarThreads, projects: world.projects };
+}
+export function experimental_useProviders() { return { providers: [] }; }
+export function experimental_useSidebarThreadSplit() { return { splitProps: {}, layout: null }; }
+export function useSidebarThreadDraft() { return { hasUnsubmittedDraft: false }; }
+export function useSidebarThreadRowStatus() { return null; }
+export function useSidebarThreadShortcut() { return null; }
+export function ThreadTitle({ threadId }: { threadId: string }) {
+  return <span>{currentWorld().sidebarThreads.find(thread => thread.id === threadId)?.displayTitle ?? ""}</span>;
 }
 export function experimental_useThreadActions() { return currentWorld().threadActions; }
 export function experimental_Icon({ name, className }: { name: string; className?: string }) {

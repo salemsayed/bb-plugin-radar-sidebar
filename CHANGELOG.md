@@ -6,6 +6,10 @@ All notable changes to Radar Sidebar are documented here. The format follows
 
 ## Unreleased
 
+- A thread row's title keeps the line and the tag and time give way (11 Dec 2026, found on the second bb: desk rows under ERBareeq read "Tes…", "Payo…" and "T…"). The title used to get only what the project tag and the time left over. Now it claims about twenty characters first (`styles/row-layout.css`, `.radar-row-title-text`); when the tag and time do not fit beside that, they move together to a second line at the row's trailing edge and the title takes the whole first line. A short title still keeps them beside it, and when space is tight the tag shortens before the time. Every thread row in the list shares the rule, on desktop and phone; two-line titles and the Working drawer look as before.
+  - A desk row under its bot's card drops the desks project tag, which only repeated the bot (`components/radar/botScope.ts` `botDeskProjectId`, `RadarGroupList.tsx`). Workers in other projects keep theirs.
+  - The harness renders the real thread list: `?s=crew&surface=crew&width=320`, and `npm run crew` photographs it at 240, 262, 320 and 460 px and on a phone, and fails when a row is wider than the sidebar or its parts overlap.
+
 - Radar reads the new `bots` and `desks` plugins and no longer uses the old bots plugin (10 Dec 2026, bots rebuild, build 8). Entries below this one describe the old plugin and are history.
   - One Needs-you list from one `overview` read: open questions and alerts grouped by bot in the bots' order, rows a bot closed until Seen, needs-you desks (they open the Desks panel; Radar never approves or sends one), then waiting threads. Handoffs are a quiet count per bot. The heading count is exactly the rows shown (`lib/bots/waits.ts`, `components/radar/needs/WaitsList.tsx`).
   - Questions are answered in place with the option buttons (the recommendation marked), a typed answer or Later; alerts take Done or Later. A second tap sends nothing, and the answered row stays for three seconds (`lib/bots/writes.ts`, `components/radar/needs/ItemCard.tsx`). A private bot's text stays behind Show.

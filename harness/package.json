@@ -9,7 +9,8 @@
     "shoot": "node shoot.mjs",
     "theme": "node capture-theme.mjs",
     "perf": "node perf.mjs",
-    "faces": "node faces.mjs"
+    "faces": "node faces.mjs",
+    "crew": "node crew.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

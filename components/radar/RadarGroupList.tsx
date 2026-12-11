@@ -29,7 +29,7 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { RadarThreadRow } from "./RadarThreadRow";
 import type { RadarThreadActions } from "./threadActions";
-import { botActivity, botActivityText, botRailState } from "./botScope";
+import { botActivity, botActivityText, botDeskProjectId, botRailState } from "./botScope";
 import { RadarBotCard } from "./RadarBotCard";
 import { botState, botStyle, crewDigest, shortBotName, type Pulse } from "./bots";
 import type { RosterBot } from "@/lib/bots/roster";
@@ -636,6 +636,7 @@ export function RadarGroupList({
         const isCollapsed = collapsedGroupIds.has(group.id);
         const pulse = attentionPulses.get(root.id) ?? null;
         const kids = shownChildren.get(root.id) ?? [];
+        const deskProjectId = bot ? botDeskProjectId(bot, kids) : null;
         return (
           <section
             key={group.id}
@@ -698,7 +699,7 @@ export function RadarGroupList({
                       1,
                       renderRow,
                       shownChildren,
-                      null,
+                      deskProjectId,
                       collapseIds,
                       index === kids.length - 1,
                       false,
