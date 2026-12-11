@@ -12,7 +12,7 @@ import { shortBotName } from "../bots";
 import { ItemCard, type CardActions } from "./ItemCard";
 
 export interface WaitsNavigation {
-  openThread(threadId: string): void;
+  openThread(threadId: string, messageSeq?: number): void;
   openDesk?(desk: DeskWaitRow["desk"]): void;
 }
 

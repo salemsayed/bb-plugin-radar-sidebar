@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createElement } from "react";
+import { Children, createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { plainText, textParts } from "../lib/bots/refs";
 import { item as itemShape, type Item } from "../lib/bots/shapes";
 import { headline, type ItemRow } from "../lib/bots/waits";
 import { ItemCard, type CardActions } from "../components/radar/needs/ItemCard";
+import { LinkedText } from "../components/radar/needs/LinkedText";
+import { atMessage, useRadarThreadActions, type RadarThreadActions } from "../components/radar/threadActions";
 import { T, wire } from "./fixtures/botsWire";
 
 const BOT = { key: "store", name: "Store Bot", chat: "thr_chat_store", private: false };
@@ -49,4 +51,36 @@ test("a card shows a thread reference as a link and keeps the rest as text", () 
   assert.doesNotMatch(markup, /@thread:/);
   const alert = itemShape.parse({ ...wire.alert("a2", "store", "Printer jam"), body: { title: "Printer jam", text: "Tray 2.\n\nFrom @thread:thr_oldchat.", link: null } });
   assert.match(card(alert), /Tray 2\.\n\nFrom <button type="button" class="rw-link">the thread<\/button>\./);
+});
+
+test("a thread link passes on its message number, and a link without one passes none", () => {
+  const opened: unknown[][] = [];
+  const tree = LinkedText({ text: "See @thread:thr_abc123 and @thread:thr_def456#msg=42.", onOpen: (...args) => { opened.push(args); } });
+  const links = Children.toArray((tree as ReactElement<{ children: unknown }>).props.children as never)
+    .filter((part): part is ReactElement<{ onClick: () => void }> => isValidElement(part));
+  assert.equal(links.length, 2);
+  for (const link of links) link.props.onClick();
+  assert.deepEqual(opened, [["thr_abc123", undefined], ["thr_def456", 42]]);
+});
+
+test("opening a thread at a message hands the message number to bb's navigation, and opening without one does not", () => {
+  const calls: unknown[][] = [];
+  const runtime = globalThis as { __bbPluginRuntime?: unknown };
+  const saved = runtime.__bbPluginRuntime;
+  runtime.__bbPluginRuntime = { pluginSdkApp: { useSdk: () => ({}), useBbNavigate: () => ({ toThread: (...args: unknown[]) => { calls.push(args); } }) } };
+  let actions: RadarThreadActions | undefined;
+  function Probe() {
+    actions = useRadarThreadActions();
+    return null;
+  }
+  try {
+    renderToStaticMarkup(createElement(Probe));
+  } finally {
+    runtime.__bbPluginRuntime = saved;
+  }
+  actions!.open("thr_def456", atMessage(42));
+  actions!.open("thr_abc123", atMessage(undefined));
+  actions!.open("thr_abc123");
+  actions!.open("thr_abc123", { split: true });
+  assert.deepEqual(calls, [["thr_def456", { messageSeq: 42 }], ["thr_abc123", undefined], ["thr_abc123", undefined], ["thr_abc123", { split: true }]]);
 });

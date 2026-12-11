@@ -39,7 +39,7 @@ function trapTab(panel: HTMLElement, event: React.KeyboardEvent): void {
 
 export function BotWorkPanel({ row, yours, anchor, keyboard = false, activeThreadId, isCompactViewport, now, scope, onNavigate, onClose, onShowThreads }: {
   row: BoardRow; yours: readonly PluginSidebarThread[]; anchor?: PanelAnchor; keyboard?: boolean; activeThreadId: string | null; isCompactViewport: boolean; now: number; scope?: string;
-  onNavigate: (threadId: string) => void; onClose: () => void; onShowThreads?: () => void;
+  onNavigate: (threadId: string, messageSeq?: number) => void; onClose: () => void; onShowThreads?: () => void;
 }) {
   const { bot } = row;
   const panel = useRef<HTMLDivElement>(null);

@@ -31,7 +31,7 @@ export function BotsView({ roster, live, status, activeThreadId, isCompactViewpo
   activeThreadId: string | null;
   isCompactViewport: boolean;
   now: number;
-  onOpen: (threadId: string) => void;
+  onOpen: (threadId: string, messageSeq?: number) => void;
   onShowThreads: () => void;
 }) {
   if (roster.length === 0 && status === "absent") {

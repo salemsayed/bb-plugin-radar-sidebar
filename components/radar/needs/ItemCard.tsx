@@ -17,7 +17,7 @@ export interface CardActions {
   busy: ItemWrite | undefined;
   error: string | undefined;
   run(action: ItemWrite, answer?: string): void;
-  openThread(threadId: string): void;
+  openThread(threadId: string, messageSeq?: number): void;
 }
 
 export function ItemCard({ row, now, hidden, onReveal, actions }: {

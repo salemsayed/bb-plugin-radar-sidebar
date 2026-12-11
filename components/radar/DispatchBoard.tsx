@@ -177,7 +177,7 @@ export function DispatchBoard(props: ComponentProps<typeof Board>) {
 
 function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, onShowThreads }: {
   roster: readonly RosterBot[]; live: LiveWaits; activeThreadId: string | null; isCompactViewport: boolean; now: number;
-  onOpen: (id: string) => void; onShowThreads: () => void;
+  onOpen: (id: string, messageSeq?: number) => void; onShowThreads: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -198,7 +198,7 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
   }, [opening, activeThreadId]);
   const pendingOpen = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useLayoutEffect(() => () => clearTimeout(pendingOpen.current), [activeThreadId]);
-  const open = (id: string) => {
+  const open = (id: string, messageSeq?: number) => {
     clearTimeout(pendingOpen.current);
     if (isCompactViewport) {
       if (id !== activeThreadId) setOpening(id);
@@ -206,7 +206,7 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
       setOpening(null);
       if (id !== activeThreadId) pendingOpen.current = setTimeout(() => setOpening(id), 120);
     }
-    onOpen(id);
+    onOpen(id, messageSeq);
   };
   const nav: WaitsNavigation = { openThread: open, openDesk: desk => openRoute(deskHref(desk.id)) };
   const showPanel = (key: string) => (point: PanelAnchor) => {
@@ -254,10 +254,10 @@ function WorkPanel({ rows, yours, onNavigate, ...props }: Omit<ComponentProps<ty
   useEffect(() => { if (selected && !row) select(null); }, [selected, row, select]);
   if (!selected || !row) return null;
   const close = () => { select(null); selected.opener?.focus(); };
-  const leave = (id: string) => {
+  const leave = (id: string, messageSeq?: number) => {
     flushSync(() => select(null));
     selected.opener?.focus();
-    onNavigate(id);
+    onNavigate(id, messageSeq);
   };
   return <BotWorkPanel {...props} key={row.bot.key} row={row} scope={selected.scope} yours={yours[row.bot.key] ?? []}
     anchor={selected.anchor} keyboard={selected.keyboard} onClose={close} onNavigate={leave} />;

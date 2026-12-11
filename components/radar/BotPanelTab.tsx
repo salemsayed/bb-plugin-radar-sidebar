@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { experimental_useSidebarThreads, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { useBotRoster, useWaits } from "@/lib/bots/live";
 import type { RosterBot } from "@/lib/bots/roster";
+import { atMessage } from "./threadActions";
 import { useThreadClaims } from "./useThreadClaims";
 import { StageFace } from "./StageFace";
 import { botStyle } from "./bots";
@@ -39,7 +40,7 @@ function BotPanel({ bot, here }: { bot: RosterBot; here: string }) {
   const live = useWaits({ bot: bot.key, now });
   const row = useMemo(() => boardRows({ roster: [bot], waits: live.waits, threads, now, activeThreadId: here })[0]!, [bot, live.waits, threads, now, here]);
   const look = row.look;
-  const go = (id: string) => { if (id !== here) navigate.toThread(id); };
+  const go = (id: string, messageSeq?: number) => { if (id !== here || messageSeq !== undefined) navigate.toThread(id, atMessage(messageSeq)); };
   return <div className="bot-panel" data-kind={look.kind} style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties}>
     <header className="bot-hero">
       <StageFace botKey={bot.key} name={bot.name} pose={look.pose} size={64} />

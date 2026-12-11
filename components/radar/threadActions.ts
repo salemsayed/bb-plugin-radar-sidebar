@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useBbNavigate, useSdk, type PluginThreadActionEntry } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 
+export const atMessage = (messageSeq?: number) => messageSeq === undefined ? undefined : { messageSeq };
+
 export function runThreadAction(entries: readonly PluginThreadActionEntry[], key: string) {
   const entry = entries.find(entry => entry.key === key);
   if (!entry || entry.action.disabled) return;
@@ -22,7 +24,7 @@ export function useRadarThreadActions() {
       runThreadAction(registered.current.get(threadId) ?? [], key);
     };
     return {
-      open: (threadId: string, options?: { split?: boolean }) => current.current.navigate.toThread(threadId, options),
+      open: (threadId: string, options?: { split?: boolean; messageSeq?: number }) => current.current.navigate.toThread(threadId, options),
       openNewThread: (options: { projectId: string; focusPrompt?: boolean }) => current.current.navigate.toCompose(options),
       setPinned: (threadId: string, pinned: boolean) => pinned ? current.current.sdk.threads.pin({ threadId }) : current.current.sdk.threads.unpin({ threadId }),
       setRead: (threadId: string, read: boolean) => read ? current.current.sdk.threads.markRead({ threadId }) : current.current.sdk.threads.markUnread({ threadId }),

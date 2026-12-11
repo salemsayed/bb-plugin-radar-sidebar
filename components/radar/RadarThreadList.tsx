@@ -14,7 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Icon, preloadExtendedIcons } from "@/components/ui/icon";
 import { flushSync } from "react-dom";
-import { useRadarThreadActions } from "./threadActions";
+import { atMessage, useRadarThreadActions } from "./threadActions";
 import { useListSettings } from "./useListSettings";
 import { BotsView } from "./BotsView";
 import { CLOCK_STEP_MS, clockNow } from "./botLook";
@@ -51,8 +51,8 @@ function RadarSwitchedList(props: PluginThreadListProps) {
     timer = window.setTimeout(tick, CLOCK_STEP_MS - Date.now() % CLOCK_STEP_MS + 20);
     return () => clearTimeout(timer);
   }, []);
-  const openThread = useCallback((threadId: string) => {
-    actions.open(threadId);
+  const openThread = useCallback((threadId: string, messageSeq?: number) => {
+    actions.open(threadId, atMessage(messageSeq));
     navigation.current();
   }, [actions]);
   const backButton = useRef<HTMLButtonElement>(null);

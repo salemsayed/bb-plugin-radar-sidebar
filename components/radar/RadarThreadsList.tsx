@@ -17,7 +17,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useRadarThreadActions } from "./threadActions";
+import { atMessage, useRadarThreadActions } from "./threadActions";
 import { shortBotName } from "./bots";
 import { botCoordinatorIds, botScopeIds } from "./botScope";
 import { NeedsYouLane } from "./needs/NeedsYouLane";
@@ -453,7 +453,7 @@ export function RadarThreadsList({
     onNavigate();
   };
   const needsNav = useMemo<WaitsNavigation>(() => ({
-    openThread: (threadId: string) => { actions.open(threadId); onNavigate(); },
+    openThread: (threadId: string, messageSeq?: number) => { actions.open(threadId, atMessage(messageSeq)); onNavigate(); },
     openDesk: desk => { openRoute(deskHref(desk.id)); onNavigate(); },
   }), [actions, onNavigate]);
 

@@ -45,7 +45,7 @@ export function BotWork({ bot, running, chatting, yours, here, now, onOpen }: {
   yours: readonly PluginSidebarThread[];
   here: string | null;
   now: number;
-  onOpen: (threadId: string) => void;
+  onOpen: (threadId: string, messageSeq?: number) => void;
 }) {
   const live = useWaits({ bot: bot.key, now });
   const { queue } = useBotsLive();
