@@ -3,7 +3,8 @@ import { useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { useModelDisplayName } from "./useThreadExecution";
 import { cn } from "@/lib/utils";
 import { BotAvatar } from "./BotAvatar";
-import { botState, botStyle, STATE_LABELS, type BotState, type Pulse, type RosterBot } from "./bots";
+import { botState, botStyle, STATE_LABELS, type BotState, type Pulse } from "./bots";
+import type { RosterBot } from "@/lib/bots/roster";
 import { botActivityText, type BotActivity } from "./botScope";
 import { timeAgo } from "./time";
 import type { RailTip } from "./railTooltip";
@@ -30,7 +31,7 @@ export function RadarBotHoverCard({ bot, coordinator, pulse, workers, activity: 
   motion?: boolean;
 }) {
   const sdk = useSdk();
-  const modelName = useModelDisplayName(coordinator?.providerId ?? bot.providerId, pulse?.contextModel || bot.model, sdk);
+  const modelName = useModelDisplayName(coordinator?.providerId ?? "", pulse?.contextModel || null, sdk);
   const card = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ top: tip.top, left: tip.left });
   useLayoutEffect(() => {
@@ -44,9 +45,9 @@ export function RadarBotHoverCard({ bot, coordinator, pulse, workers, activity: 
   const label = STATE_LABELS[state];
   const context = pulse?.context ?? null;
   const reply = pulse?.preview ?? pulse?.subject;
-  const ordered = workers.map(thread => ({ thread, state: botState(thread, null, null) })).sort((a, b) => PRIORITY[a.state] - PRIORITY[b.state] || b.thread.latestAttentionAt - a.thread.latestAttentionAt);
-  const coordinatorState = botState(coordinator, pulse, bot.rollover, undefined, bot.rolloverBlocked);
-  const target = coordinatorState === state || state === "decision" || state === "rollover"
+  const ordered = workers.map(thread => ({ thread, state: botState(thread) })).sort((a, b) => PRIORITY[a.state] - PRIORITY[b.state] || b.thread.latestAttentionAt - a.thread.latestAttentionAt);
+  const coordinatorState = botState(coordinator);
+  const target = coordinatorState === state || state === "decision"
     ? coordinator : ordered.find(worker => worker.state === state)?.thread ?? coordinator;
   const counts = (wanted: string) => ordered.filter(worker => worker.state === wanted).length;
   const activity = ([['working', 'working'], ['needs-you', 'waiting on you'], ['failed', 'failed'], ['unread', 'new'], ['idle', 'idle']] as const)
@@ -71,11 +72,11 @@ export function RadarBotHoverCard({ bot, coordinator, pulse, workers, activity: 
         </div>
         <span className={cn("radar-bot-hover-state", label.tone)} title={label.description} aria-label={`${label.text}: ${label.description}`}>{label.text}</span>
       </div>
-      {familyActivity ? <p className="radar-bot-facts">{botActivityText(familyActivity)}{bot.rolloverBlocked ? " · Handover blocked" : ""}</p> : null}
+      {familyActivity ? <p className="radar-bot-facts">{botActivityText(familyActivity)}</p> : null}
       <section className="radar-bot-hover-section radar-bot-hover-latest" aria-label="Latest reply">
-        {pulse?.decision ? <div className="radar-bot-hover-decision"><strong>{coordinatorState === "decision" ? "Needs your decision" : "Last decision request"}</strong><p>{pulse.decision}</p></div> : null}
-        {coordinator?.hasPendingInteraction && !pulse?.decision ? <p className="radar-bot-hover-decision">The coordinator is waiting for your input.</p> : null}
-        {reply && !/^decision needed:/i.test(reply) ? <p className="radar-bot-hover-reply">{reply}</p> : !pulse?.decision ? <p className="radar-bot-hover-muted">No reply available yet.</p> : null}
+        {bot.actionableNeeds > 0 ? <p className="radar-bot-hover-decision">{bot.actionableNeeds === 1 ? "1 item waits on you in Needs you." : `${bot.actionableNeeds} items wait on you in Needs you.`}</p> : null}
+        {coordinator?.hasPendingInteraction ? <p className="radar-bot-hover-decision">The coordinator is waiting for your input.</p> : null}
+        {reply ? <p className="radar-bot-hover-reply">{reply}</p> : <p className="radar-bot-hover-muted">No reply available yet.</p>}
       </section>
       <section className="radar-bot-hover-section" aria-label="Workers">
         <div className="radar-bot-hover-section-head"><span>Workers</span><span>{familyActivity?.complete === false ? (familyActivity.workers ? `${familyActivity.workers}+ known` : "Unavailable") : familyActivity?.workers ?? workers.length}</span></div>
@@ -101,7 +102,6 @@ export function RadarBotHoverCard({ bot, coordinator, pulse, workers, activity: 
           </div>
           {pulse?.contextUsedTokens != null && pulse.contextWindowTokens != null ? <p className="radar-bot-hover-muted">{tokenCount(pulse.contextUsedTokens)} / {tokenCount(pulse.contextWindowTokens)} tokens{pulse.contextEstimated ? " · estimated" : ""}</p> : null}
         </>}
-        {bot.rollover && !bot.rolloverBlocked ? <p className="radar-tone-info">Coordinator handover in progress.</p> : null}
       </section>
       <div className="radar-bot-hover-meta"><span>Runs on</span><span>{coordinator?.host?.name ? `${coordinator.host.name} · ` : ""}{modelName}</span></div>
       <div className="radar-bot-hover-actions">

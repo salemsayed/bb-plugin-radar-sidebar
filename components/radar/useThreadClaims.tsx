@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { experimental_useSidebarThreads, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { useBotRoster } from "./useBotRoster";
+import { useBotRoster, useBotsLive } from "@/lib/bots/live";
+import type { RosterBot } from "@/lib/bots/roster";
 import { botScopeIds } from "./botScope";
-import type { RosterBot } from "./bots";
 
 export function looseThreads(threads: readonly PluginSidebarThread[], bots: readonly RosterBot[]): PluginSidebarThread[] {
-  const owned = new Set(bots.flatMap(bot => [...botScopeIds(threads, bot), ...(bot.deskThreadIds ?? [])]));
+  const owned = new Set(bots.flatMap(bot => [...botScopeIds(threads, bot), ...bot.deskThreadIds]));
   const eligible = (thread: PluginSidebarThread) => !thread.isHidden && !thread.isArchived && !owned.has(thread.id) && !thread.originPluginId?.includes("composer-predictions");
   const owners = (thread: PluginSidebarThread) => [thread.parentThreadId, thread.lifecycleOwnerThreadId].filter((id): id is string => !!id);
   const childrenOf = new Map<string, PluginSidebarThread[]>();
@@ -33,7 +33,8 @@ export function looseThreads(threads: readonly PluginSidebarThread[], bots: read
 export function useThreadClaims() {
   const { threads, projects, status } = experimental_useSidebarThreads();
   const bots = useBotRoster(true);
-  const desksLoaded = bots.every(bot => bot.deskThreadIds !== undefined);
+  const { queue } = useBotsLive();
+  const desksLoaded = queue.status !== "loading";
   return useMemo(() => {
     const loose = looseThreads(threads, bots);
     const byBot: Record<string, PluginSidebarThread[]> = {};

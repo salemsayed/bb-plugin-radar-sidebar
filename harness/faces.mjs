@@ -14,18 +14,18 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
 const FILM_FPS = 12;
 
 const STILLS = [
-  { name: "sidebar-desktop", query: "s=busy-crew&view=desktop&panel=closed", device: DESKTOP, clip: { x: 0, y: 0, width: 340, height: 900 } },
-  { name: "panel-desktop", query: "s=busy-crew&view=desktop", device: DESKTOP, clip: { x: 0, y: 0, width: 800, height: 900 } },
-  { name: "tab-desktop", query: "s=busy-crew&view=desktop&surface=tab", device: DESKTOP, clip: { x: 0, y: 0, width: 720, height: 900 } },
-  { name: "tab-phone", query: "s=busy-crew&view=phone&surface=tab", device: PHONE },
-  { name: "sidebar-phone", query: "s=busy-crew&view=phone&panel=closed", device: PHONE },
-  { name: "panel-phone", query: "s=busy-crew&view=phone", device: PHONE },
+  { name: "sidebar-desktop", query: "s=needs&view=desktop&panel=closed", device: DESKTOP, clip: { x: 0, y: 0, width: 340, height: 900 } },
+  { name: "panel-desktop", query: "s=needs&view=desktop&panel=open", device: DESKTOP, clip: { x: 0, y: 0, width: 800, height: 900 } },
+  { name: "tab-desktop", query: "s=needs&view=desktop&surface=tab", device: DESKTOP, clip: { x: 0, y: 0, width: 720, height: 900 } },
+  { name: "tab-phone", query: "s=needs&view=phone&surface=tab", device: PHONE },
+  { name: "sidebar-phone", query: "s=needs&view=phone&panel=closed", device: PHONE },
+  { name: "panel-phone", query: "s=needs&view=phone", device: PHONE },
   { name: "gallery-desktop", query: "gallery=all", device: DESKTOP, fullPage: true, ready: ".gallery" },
   { name: "gallery-phone", query: "gallery=all", device: PHONE, fullPage: true, ready: ".gallery" },
 ];
 const FILMS = [
   { name: "film-states", query: "gallery=live", device: { viewport: { width: 1340, height: 190 }, deviceScaleFactor: 1 }, seconds: 25, ready: ".gallery" },
-  { name: "film-sidebar", query: "s=busy-crew&view=desktop&panel=closed", device: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, clip: { x: 48, y: 0, width: 272, height: 760 }, seconds: 8 },
+  { name: "film-sidebar", query: "s=needs&view=desktop&panel=closed", device: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, clip: { x: 48, y: 0, width: 272, height: 760 }, seconds: 8 },
 ];
 
 function parseArgs(argv) {

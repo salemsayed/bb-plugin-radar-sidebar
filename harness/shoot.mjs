@@ -48,7 +48,7 @@ try {
       const name = `${scenario.id}-${view}${theme === "dark" ? "-dark" : ""}${tab ? "-tab" : ""}`;
       page.on("pageerror", error => problems.push(`${name}: ${error.message}`));
       page.on("console", message => { if (message.type() === "error") problems.push(`${name}: ${message.text()}`); });
-      await page.goto(`${origin}/?s=${scenario.id}&view=${view}${theme === "dark" ? "&theme=dark" : ""}${tab ? "&surface=tab" : ""}`);
+      await page.goto(`${origin}/?s=${scenario.id}&view=${view}${theme === "dark" ? "&theme=dark" : ""}${tab ? "&surface=tab" : "&panel=open"}`);
       await page.waitForSelector("html[data-harness-ready]", { timeout: 15_000 });
       await page.waitForTimeout(250);
       if (tab) {

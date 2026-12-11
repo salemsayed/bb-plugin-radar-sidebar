@@ -21,9 +21,7 @@ leases in memory, keeps each thread's confirmed read point in plugin SQLite
   toggles, and Collapse all / Expand all. Active filters show as removable pills under the
   search; a bot scope is the first pill. BB owns New thread in its native header.
   Preferences persist per client in `localStorage` (`radar-sidebar:*:v1` keys).
-- **Needs-you lane** (setting `needsYouLane`, default on; Salem's setup turns it off, with `botsSwitch` on and `botsPage`, `botsDeck`, `botRail` off, per Bots Core's `bot-automations` skill): the one place in the list for what waits on Salem. The bots' saved Needs items (decisions, reminders, deadlines, alerts, with the bot's recommended reply as the first action) sit above the threads waiting for an answer or approval. There is no Attention panel, no "Bot attention" header action and no Crew page; alerts are plain Needs rows that the bot plugin resolves itself.
-- **Bot topics**: delegated work, automation failures and automation decisions open topics; informational automation reports and digests go to the bot's chat, and a finished task or repair topic is reported there by the bot. A bot that has topics lists its open ones under its row in the Bots sidebar (needs you, active, waiting, done; newest first). A tap opens the topic's thread, or its desk. Done and waiting topics have Archive; History (N) under the topics lists archived ones with Reopen. The count chip on the bot row folds the list, remembered per bot on this device. The Bot tab also shows in a topic's thread, with a Topics section.
-- **Remind me** (`threadPanelAction`, id `remind-when`, and a message action): saves a reminder about a message as a Needs item.
+- **Needs you** (setting `needsYouLane`, default on; Salem's setup turns it off, with `botsSwitch` on and `botsPage`, `botsDeck`, `botRail` off): the one list of what waits on Salem, read from the bots and desks plugins: questions answered in place, alerts, rows a bot closed, needs-you desks, then threads waiting for input. See Needs you below.
 - **Thread actions**: row More and context/long-press menus use BB's shared registry, including Notifications and other plugins' actions. Mobile choices open native drawers. Keyboard, swipe and bulk archive/delete actions keep BB's confirmation and Undo flows. Requires SDK 0.6.37.
 
 ## Bot shortcuts
@@ -251,7 +249,7 @@ last saw, so the list paints at its final layout.
 | --- | --- | --- |
 | `botRail` | `false` | Bot faces, family state and worker filtering above the list. |
 | `botsPage` | `false` | Leave bot coordinators and workers out of the whole list, with no bot shortcuts, deck or saved bot asks. Overrides `botRail` and `botsDeck`. The Bots sidebar already keeps bot chats out of its Threads section. |
-| `botsSwitch` | `false` | One list, no tabs (Salem, 2026-11-05). Bots on top: a dispatch board from bb-salem-bots `bot_tasks` (tasks v2), with each bot **In motion** or **On call**; a bot's face and name open its chat, its right side opens its work panel (Chat · Automations · More, Tasks, Desks, Started by you, Recent), and hold or right-click opens its coordinator's thread menu. A **Threads** section at the bottom, collapsed by default and remembered per device (`radar-sidebar:threads-open:v1`), lists only threads no bot owns: not a coordinator, not a coordinator's or desk's child or lifecycle-owned worker, not a desk, not made by a plugin (`originPluginId`), not hidden or archived, and not a child whose owner the list cannot see. It stays empty with "Checking which threads are yours…" until the bot roster has loaded, so nothing a bot owns can flash in. Collapsed, a dot shows when one of them is unread, waiting or failed; right-click or hold opens bb's thread menu. **All threads** in a bot's ⋯ menu (and "N not filed · All threads") opens the full thread list with a Bots button to come back. Off: the list exactly as before. |
+| `botsSwitch` | `false` | One list, no tabs (Salem, 2026-11-05). Bots on top: the Needs-you list, then one row per bot from the bots plugin; a bot's face and name open its chat, its right side opens its work panel (Chat · More, Needs you, Now, Desks, Started by you), and hold or right-click opens its coordinator's thread menu. A **Threads** section at the bottom, collapsed by default and remembered per device (`radar-sidebar:threads-open:v1`), lists only threads no bot owns: not a coordinator, not a coordinator's or desk's child or lifecycle-owned worker, not a desk, not made by a plugin (`originPluginId`), not hidden or archived, and not a child whose owner the list cannot see. It stays empty with "Checking which threads are yours…" until the bot roster has loaded, so nothing a bot owns can flash in. Collapsed, a dot shows when one of them is unread, waiting or failed; right-click or hold opens bb's thread menu. **All threads** in a bot's ⋯ menu opens the full thread list with a Bots button to come back. Off: the list exactly as before. |
 | `botsDeck` | `true` | Registered bot coordinators as cards at the top of the list, with their workers folded beneath. Used while `botRail` is off. |
 | `needsYouLane` | `true` | The Needs-you lane described below. |
 | `nestByOwner` | `true` | A thread without a parent nests under the thread that owns its lifecycle, so plugin-run workers sit under their coordinator. |
@@ -288,18 +286,32 @@ filter, lifecycle, project-order and collapse keys.
   behind the `radar-` prefix.
 
 
-## Needs-you lane
+## Needs you
 
-The lane is the one bot surface in Radar; the others are the bot's own thread and phone pushes. Items come from Radar's `crew_needs_list` RPC, which reads Bots Core's (`orchestrator-mode`) `needs_list`; the lane refreshes on focus and after each action, with a two-minute fallback poll, and orders items by due date. Kinds: Decision, Urgent, Reminder, Deadline and Alert. Done (tick or swipe right) and Snooze (clock or swipe left) call `crew_needs_update` (Bots Core `needs_update`); Done offers six seconds of Undo (reopen). Open goes to the item's source thread.
+Radar reads two plugins and keeps no copy of what they say:
 
-An **alert** is an important report the bot resolves on its own; nothing waits for a human to close it. It leads with an exclamation badge, is labelled Alert, and offers **Seen** (the same `done` update, also a rightward swipe) and **Open**. When an item carries `recommend`, that suggested reply is the first, primary button, truncated to about 24 characters: it opens the item's thread (or the bot's current coordinator when the item has no thread) and, if that thread's composer is on screen and empty, places the full text in the draft. It never sends. `subject` is the bot plugin's dedupe key and is not shown. Both fields and the alert kind are optional in the schema, so older bot servers still parse.
+- **bots**: `overview` (each bot's open questions and alerts for Salem, rows a bot closed that he has not seen, Later items and open handoffs between bots), `overview.version`, `directory.list`, and the writes `item.answer`, `item.later`, `item.seen` and `item.reopen`.
+- **desks**: `queue` and `version`. A desk labelled needs-you is a row, unless it waits only on its own bot's open items.
 
-In the All view (no bot selected) the lane folds to one row, "Needs you · N" (open items plus waiting threads), collapsed by default and remembered per client (`radar-sidebar:needs-lane-open:v1`); at zero it renders nothing. With a bot selected the lane stays open under its heading.
+While the page is visible Radar asks both for their version number every 5 seconds, on window focus and right after its own write, and reads `overview` or `queue` only when the number changed. If a plugin stops answering, the last list stays and after 30 seconds "Not updated since HH:MM" shows; it clears on the next good answer. A server without `desks` has no desk rows and shows no error.
 
-Reading the lane is read-only: no model call, no acknowledgement. A bot's open decision on the list is its ask everywhere in Radar until someone closes or snoozes it.
+One list, grouped by bot in the bots' order:
 
-Badge policy: chat unread and saved attention are projected by `botAttention` for shortcuts, deck cards and hover details. A zero saved-alert count never overrides a real unread chat. Failed attention fetches display an unavailable status, never an empty-list claim.
+- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat.
+- An alert offers Done and Later, and Open when it carries a link. Swipe right for Done, left for Later.
+- A row the bot closed stays until Seen (or a swipe right), with Reopen.
+- A desk row opens that desk in the Desks panel (`/plugins/desks/desks/<id>`). Radar never approves or sends a desk.
+- Threads waiting for input that no item or desk already covers come last, under Threads.
+- After an answer the row shows what was sent for three seconds, then leaves. Another tap while a write or that receipt is on screen sends nothing.
+- A private bot's text stays behind Show; its count still shows.
+- Later folds to "Later · N · next back HH:MM"; Answer now brings an item back.
+- Handoffs are a quiet count per bot, never rows to answer.
 
+The heading count is exactly the rows shown, a row in its three-second receipt included. Bot rows, the Bot work action, bot shortcuts and hover cards count from the same read. With `botsSwitch` the list sits at the top of the Bots sidebar; with `needsYouLane` it is the lane at the top of the thread list, folded to "Needs you · N" in the All view and remembered per client (`radar-sidebar:needs-lane-open:v1`).
+
+Running work in a bot's row and panel comes from bb's own sidebar threads.
+
+Badge policy: chat unread and the bot's closed-but-unseen rows are projected by `botAttention` for shortcuts, deck cards and hover details. A zero count never overrides a real unread chat.
 
 ## Open threads and notifications
 

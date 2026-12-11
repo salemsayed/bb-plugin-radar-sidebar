@@ -4,8 +4,6 @@ import type { PanelAnchor } from "./BotWorkPanel";
 export interface PanelSelection {
   key: string;
   anchor: PanelAnchor;
-  focusNeeds: boolean;
-  fromItem: string | null;
   keyboard: boolean;
   opener: HTMLElement | null;
   scope?: string;

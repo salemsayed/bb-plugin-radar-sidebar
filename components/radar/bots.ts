@@ -1,33 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { z } from "zod";
-import { WAITING_THRESHOLD, type CrewJudgement } from "@/lib/crewAsk";
-import { openNeeds, type NeedsItem } from "@/lib/needs";
+import { isChatDirective } from "@/lib/chatDirectives";
 import { crewHue, crewShape, type CrewShape } from "./crew/art";
 import { effectiveIndicator, isRunningThread } from "./time";
-
-/** What the bb-salem-bots plugin publishes for sidebars: identity only, no thread content. */
-export const rosterSchema = z.object({
-  bots: z.array(
-    z.object({
-      key: z.string(),
-      name: z.string(),
-      current: z.string(),
-      deskThreadIds: z.array(z.string()).optional(),
-      coordinatorIds: z.array(z.string()).optional(),
-      projectId: z.string(),
-      projects: z.array(z.string()),
-      hostId: z.string(),
-      providerId: z.string(),
-      model: z.string(),
-      rollover: z.string().nullable(),
-      // Optional while older bot-plugin servers still publish only a phase.
-      rolloverBlocked: z.boolean().optional(),
-      unseenAttention: z.number().int().nonnegative().optional(),
-      actionableNeeds: z.number().int().nonnegative().optional(),
-    }),
-  ),
-});
-export type RosterBot = z.infer<typeof rosterSchema>["bots"][number];
 
 /** The gist of a coordinator's latest reply: what it was about and whether it asked for a decision. */
 export interface Pulse {
@@ -59,9 +33,16 @@ export const QUIET_LINE = /^nothing to do\.?$/i;
  * Coordinators end relays with exactly "Nothing to do." or "Decision needed: …"
  * (bb-salem-bots light policy). Everything else is treated as prose.
  */
+function proseLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map(cleanLine)
+    .filter((line) => line && !PROTOCOL_LINE.test(line) && !isChatDirective(line));
+}
+
 export function parsePulse(text: string | null | undefined): Pulse | null {
   if (!text) return null;
-  const lines = text.split(/\r?\n/).map(cleanLine).filter((line) => line && !PROTOCOL_LINE.test(line));
+  const lines = proseLines(text);
   if (lines.length === 0) return null;
   const decisionLine = [...lines].reverse().find((line) => /^decision needed:/i.test(line)) ?? null;
   const decision = decisionLine ? decisionLine.replace(/^decision needed:\s*/i, "").trim() : null;
@@ -76,50 +57,11 @@ export function parsePulse(text: string | null | undefined): Pulse | null {
 /** A longer hover excerpt, without protocol markers or a duplicate decision footer. */
 export function pulsePreview(text: string | null | undefined): string | null {
   if (!text) return null;
-  const lines = text.split(/\r?\n/).map(cleanLine).filter(line => line && !PROTOCOL_LINE.test(line) && !/^decision needed:/i.test(line));
+  const lines = proseLines(text).filter((line) => !/^decision needed:/i.test(line));
   const prose = lines.filter(line => !QUIET_LINE.test(line));
   const preview = (prose.length ? prose : lines).join(" ");
   if (!preview) return null;
   return preview.length <= 320 ? preview : `${preview.slice(0, 320).replace(/\s+\S*$/, "")}…`;
-}
-
-/** The one thing a coordinator's latest reply asks of Salem, and the Needs You item it is saved as. */
-export interface CoordinatorAsk {
-  text: string;
-  /** Null when the ask is not on the Needs You list (store unavailable, or judged by an older server). */
-  itemId: string | null;
-}
-
-/**
- * The single ask record for a coordinator: the server's judgement of the reply
- * the sidebar shows (`version` is `latestAttentionAt`), else the reply's own
- * "Decision needed:" line until that judgement arrives. Nothing while the
- * coordinator is running, when the reply asks nothing, or once Salem has closed
- * the saved item for this reply (`dismissed`). The crew bubble, the rail face
- * and the Needs You dedupe all read this, so an ask is shown once.
- */
-export function coordinatorAsk(thread: PluginSidebarThread, pulse: Pulse | null, judgement: CrewJudgement | null | undefined): CoordinatorAsk | null {
-  const judged = judgement && judgement.threadId === thread.id && judgement.version === thread.latestAttentionAt ? judgement : null;
-  if (judged?.dismissed) return null;
-  if (judged && (judged.waiting ?? 0) >= WAITING_THRESHOLD) {
-    return { text: judged.ask ?? pulse?.decision ?? pulse?.subject ?? "Waiting for your answer", itemId: judged.itemId ?? null };
-  }
-  if (judged?.waiting !== null && judged?.waiting !== undefined) return null;
-  if (isRunningThread(thread)) return null;
-  return pulse?.decision ? { text: pulse.decision, itemId: judged?.itemId ?? null } : null;
-}
-
-/**
- * The pulse the rail and the deck should read for attention: its `decision` is
- * the single ask record above, so a judged plain-language ask lights the
- * Decision face and a dismissed one does not. A running coordinator's pulse is
- * returned untouched: its state ignores decisions anyway.
- */
-export function askPulse(thread: PluginSidebarThread, pulse: Pulse | null, judgement: CrewJudgement | null | undefined): Pulse | null {
-  if (isRunningThread(thread)) return pulse;
-  const ask = coordinatorAsk(thread, pulse, judgement);
-  if (!pulse && !ask) return null;
-  return { subject: ask?.text ?? "", quiet: false, ...pulse, decision: ask?.text ?? null };
 }
 
 export type BotState = "failed" | "needs-you" | "working" | "rollover" | "decision" | "updates" | "unread" | "idle" | "unavailable";
@@ -139,18 +81,11 @@ export const STATE_LABELS: Record<BotState, { text: string; tone: string; icon: 
 /** Attention first, then execution, then what the last reply asked for. */
 export function botState(
   thread: PluginSidebarThread | undefined,
-  pulse: Pulse | null,
-  rollover: string | null,
   family: { live: number; needsUser: number; failed: number } = { live: 0, needsUser: 0, failed: 0 },
-  rolloverBlocked = false,
 ): BotState {
-  if (rolloverBlocked) return "failed";
   if (!thread) return "unavailable";
   if (effectiveIndicator(thread) === "unread-error" || thread.indicator === "queued-failed" || thread.status === "error" || thread.queuedWork === "failed" || family.failed > 0) return "failed";
   if (thread.hasPendingInteraction || thread.indicator === "waiting-for-input" || family.needsUser > 0) return "needs-you";
-  // A decision stays actionable until a new reply, unless the coordinator is already answering it.
-  if (pulse?.decision && !isRunningThread(thread)) return "decision";
-  if (rollover) return "rollover";
   if (isRunningThread(thread) || family.live > 0) return "working";
   // Queued work runs behind a running turn (working, above) or a pending
   // question (needs you); a message held on an idle coordinator is idle.
@@ -183,10 +118,10 @@ export function botStyle(key: string, _name?: string): BotStyle {
 }
 
 /** One line for the crew header: what, across all bots, is waiting on Salem or still moving. */
-export function crewDigest(states: readonly BotState[], items: readonly NeedsItem[] | null = null): string {
+export function crewDigest(states: readonly BotState[]): string {
   const count = (state: BotState) => states.filter((s) => s === state).length;
   const parts: string[] = [];
-  const decisions = items === null ? count("decision") + count("needs-you") : openNeeds(items).length + count("needs-you");
+  const decisions = count("decision") + count("needs-you");
   if (count("failed")) parts.push(`${count("failed")} failed`);
   if (decisions) parts.push(`${decisions} waiting on you`);
   if (count("working")) parts.push(`${count("working")} working`);

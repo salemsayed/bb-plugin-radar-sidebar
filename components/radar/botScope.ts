@@ -1,5 +1,6 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { botState, needsYou, type BotState, type Pulse, type RosterBot } from "./bots";
+import type { RosterBot } from "@/lib/bots/roster";
+import { botState, needsYou, type BotState } from "./bots";
 import { effectiveIndicator, isRunningThread } from "./time";
 
 /** Per threads array: child index, the family of each coordinator set, and the refresh key.
@@ -52,11 +53,17 @@ function descendants(index: ThreadsIndex, seeds: Iterable<string>): Set<string> 
 }
 
 function scopeKey(bot: RosterBot): string {
-  return [bot.current, ...(bot.coordinatorIds ?? []), ...(bot.deskThreadIds ?? [])].join("\u0000");
+  return [bot.current, ...bot.deskThreadIds].join("\u0000");
+}
+
+export function botDeskProjectId(bot: RosterBot, threads: readonly PluginSidebarThread[]): string | null {
+  const desks = new Set(bot.deskThreadIds);
+  const projects = new Set(threads.filter(thread => desks.has(thread.id)).map(thread => thread.projectId));
+  return projects.size === 1 ? [...projects][0]! : null;
 }
 
 export function botCoordinatorIds(bot: RosterBot): Set<string> {
-  return new Set([bot.current, ...(bot.coordinatorIds ?? [])]);
+  return new Set([bot.current]);
 }
 
 export function botScopeIds(threads: readonly PluginSidebarThread[], bot: RosterBot): Set<string> {
@@ -64,7 +71,7 @@ export function botScopeIds(threads: readonly PluginSidebarThread[], bot: Roster
   const key = scopeKey(bot);
   let ids = index.scopes.get(key);
   if (!ids) {
-    ids = descendants(index, [...botCoordinatorIds(bot), ...(bot.deskThreadIds ?? [])]);
+    ids = descendants(index, [...botCoordinatorIds(bot), ...bot.deskThreadIds]);
     index.scopes.set(key, ids);
   }
   return ids;
@@ -86,7 +93,7 @@ export function botFamily(threads: readonly PluginSidebarThread[], bot: RosterBo
 /** Visible workers only; coordinators live in the rail and hidden helpers stay hidden. */
 export function botWorkers(threads: readonly PluginSidebarThread[], bot: RosterBot): PluginSidebarThread[] {
   const roots = botCoordinatorIds(bot);
-  return botFamily(threads, bot).filter(t => !roots.has(t.id) && !bot.deskThreadIds?.includes(t.id));
+  return botFamily(threads, bot).filter(t => !roots.has(t.id) && !bot.deskThreadIds.includes(t.id));
 }
 
 /** Coverage belongs to the census, never the filtered/displayed rows. */
@@ -107,15 +114,14 @@ export function hasUnresolvedActivity(threads: readonly PluginSidebarThread[], b
 
 /** Execution and attention are independent of the primary failure badge.
  * Include hidden lifecycle-owned work in counts without exposing hidden rows. */
-export function botActivity(threads: readonly PluginSidebarThread[], bot: RosterBot, pulse: Pulse | null, coverage?: ActivityCoverage) {
+export function botActivity(threads: readonly PluginSidebarThread[], bot: RosterBot, coverage?: ActivityCoverage) {
   const known = indexOf(threads).byId;
   const stale = coverage?.staleThreads.filter(thread => !known.has(thread.id)) ?? [];
   const ids = botScopeIds(stale.length ? [...threads, ...stale] : threads, bot);
   const roots = botCoordinatorIds(bot);
-  const family = threads.filter(thread => ids.has(thread.id) && !thread.isArchived && !bot.deskThreadIds?.includes(thread.id));
+  const family = threads.filter(thread => ids.has(thread.id) && !thread.isArchived && !bot.deskThreadIds.includes(thread.id));
   const workers = family.filter(thread => !roots.has(thread.id));
-  const coordinator = family.find(thread => thread.id === bot.current);
-  const staleFamily = stale.filter(thread => ids.has(thread.id) && !thread.isArchived && !bot.deskThreadIds?.includes(thread.id));
+  const staleFamily = stale.filter(thread => ids.has(thread.id) && !thread.isArchived && !bot.deskThreadIds.includes(thread.id));
   const staleWorkers = staleFamily.filter(thread => !roots.has(thread.id));
   return {
     ...(coverage ? { complete: coverage.complete, lastKnownWorkers: staleWorkers.length, lastKnownActive: staleFamily.filter(isRunningThread).length,
@@ -125,7 +131,7 @@ export function botActivity(threads: readonly PluginSidebarThread[], bot: Roster
     hiddenWorkers: [...workers, ...staleWorkers].filter(thread => thread.isHidden).length,
     active: family.filter(isRunningThread).length,
     questions: family.filter(thread => thread.hasPendingInteraction || thread.indicator === "waiting-for-input").length,
-    decisions: Math.max(bot.actionableNeeds ?? 0, pulse?.decision && (!coordinator || !isRunningThread(coordinator)) ? 1 : 0),
+    decisions: bot.actionableNeeds,
   };
 }
 export type BotActivity = ReturnType<typeof botActivity>;
@@ -145,22 +151,21 @@ export function botActivityText(activity: BotActivity): string {
 /** Chat read receipts and durable reports have different lifecycles. Every bot surface
  * uses this projection: a saved report must never masquerade as an unread reply. */
 export function botAttention(threads: readonly PluginSidebarThread[], bot: RosterBot) {
-  return { unread: botFamily(threads, bot).some(thread => thread.isUnread), updates: bot.unseenAttention ?? 0 };
+  return { unread: botFamily(threads, bot).some(thread => thread.isUnread), updates: bot.unseenAttention };
 }
 
 /** Indicators describe the coordinator family, never unrelated project work. */
-export function botRailState(threads: readonly PluginSidebarThread[], bot: RosterBot, pulse: Pulse | null, coverage?: ActivityCoverage): BotState {
+export function botRailState(threads: readonly PluginSidebarThread[], bot: RosterBot, coverage?: ActivityCoverage): BotState {
   const known = indexOf(threads).byId;
   const stale = coverage?.staleThreads.filter(thread => !known.has(thread.id)) ?? [];
   const ids = botScopeIds(stale.length ? [...threads, ...stale] : threads, bot);
-  const family = threads.filter(t => ids.has(t.id) && !t.isArchived && !bot.deskThreadIds?.includes(t.id));
-  if (bot.rolloverBlocked) return "failed";
+  const family = threads.filter(t => ids.has(t.id) && !t.isArchived && !bot.deskThreadIds.includes(t.id));
   if (family.some(t => t.status === "error" || t.queuedWork === "failed" || effectiveIndicator(t) === "unread-error" || t.indicator === "queued-failed")) return "failed";
   if (family.some(needsYou)) return "needs-you";
-  if ((bot.actionableNeeds ?? 0) > 0) return "decision";
+  if (bot.actionableNeeds > 0) return "decision";
   const coordinator = indexOf(threads).byId.get(bot.current);
-  const state = botState(coordinator, pulse, bot.rollover, undefined, bot.rolloverBlocked);
-  if (state === "failed" || state === "decision" || state === "rollover") return state;
+  const state = botState(coordinator);
+  if (state === "failed") return state;
   if (family.some(isRunningThread)) return "working";
   if (coverage && !coverage.complete && (state === "idle" || state === "unavailable")) return "unavailable";
   const attention = botAttention(threads, bot);

@@ -78,3 +78,26 @@ export function migrateLegacyPreferences(): void {
     // Not fatal: the copy is idempotent because it skips existing targets.
   }
 }
+
+const OLD_BOT_CACHES = [
+  "radar-sidebar:needs-cache:v1",
+  "radar.botRoster.v1",
+  "radar.botSidebar.v1",
+  "radar.botTasks.v1",
+  "radar.workers.seed.v1",
+  "radar-bot-topics-collapsed",
+];
+
+export function dropOldBotCaches(storage: Pick<Storage, "length" | "key" | "removeItem"> | null = available() ? window.localStorage : null): void {
+  if (!storage) return;
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key && (OLD_BOT_CACHES.includes(key) || key.startsWith("radar.botTasks.v1."))) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    return;
+  }
+}

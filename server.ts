@@ -3,17 +3,12 @@
 // The sidebar itself is frontend-only: thread state flows through the host's
 // sidebar hooks and the public SDK. What the backend owns is the plugin's
 // settings, which gate the more assertive visual behaviours so a user can
-// turn down anything they find noisy without editing code, whether each bot is
-// waiting on Salem (from its saved Needs You items), and the Working peek's
-// per-thread digests.
-import { registerAnswerAdmission } from "./lib/answerAdmission";
+// turn down anything they find noisy without editing code, and the Working
+// peek's per-thread digests.
 import { registerScroll } from "./lib/scrollServer";
 import { registerPresence } from "./lib/presenceServer";
 import { scheduleStorageTidy } from "./lib/storageTidy";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { crewRpcContract } from "./lib/crewAsk";
-import { createNeedsServer } from "./lib/needsServer";
-import { needsRpcContract } from "./lib/needs";
 import { digestTimeline, workingRpcContract, type TimelineLike, type WorkingDigest } from "./lib/workingDigest";
 import {
   DEFAULT_SWIPE_LEFT,
@@ -32,13 +27,13 @@ export default async function plugin(bb: BbPluginApi) {
       type: "boolean",
       label: "Bots deck",
       description:
-        "Show registered bot coordinators (from bb-salem-bots) as cards at the top: state, last reply, and their workers folded beneath.",
+        "Show bot chats (from the bots plugin) as cards at the top: state, last reply, and their workers folded beneath.",
       default: true,
     },
     needsYouLane: {
       type: "boolean",
       label: "Needs-you lane",
-      description: "One group above everything else for threads waiting on you: questions, approvals and unseen failures.",
+      description: "One group above everything else for what waits on you: bot questions, alerts and desks, threads waiting for input, and unseen failures.",
       default: true,
     },
     nestByOwner: {
@@ -111,13 +106,13 @@ export default async function plugin(bb: BbPluginApi) {
     botsPage: {
       type: "boolean",
       label: "Bots on the Bots page",
-      description: "Leave bot coordinators and their workers out of the whole list, with no bot shortcuts, deck or saved bot asks. The Bots sidebar already keeps them out of its Threads section.",
+      description: "Leave bot chats and their workers out of the whole list, with no bot shortcuts, deck or bot questions. The Bots sidebar already keeps them out of its Threads section.",
       default: false,
     },
     botsSwitch: {
       type: "boolean",
       label: "Bots sidebar",
-      description: "One list: each bot's tasks from bb-salem-bots on top, and a Threads section at the bottom, collapsed by default, with only the threads no bot owns. Each device remembers whether Threads is open. All threads stays in a bot's ⋯ menu. Off restores the list as it was.",
+      description: "One list: what waits on you and each bot from the bots plugin on top, and a Threads section at the bottom, collapsed by default, with only the threads no bot owns. Each device remembers whether Threads is open. All threads stays in a bot's ⋯ menu. Off restores the list as it was.",
       default: false,
     },
     swipeActions: {
@@ -146,9 +141,6 @@ export default async function plugin(bb: BbPluginApi) {
   await registerPresence(bb);
   const scroll = registerScroll(bb);
   scheduleStorageTidy(bb, [scroll.tidy]);
-  registerAnswerAdmission(bb);
-  const needs = createNeedsServer(bb);
-  bb.rpc.register(needsRpcContract, needs.handlers);
   // Several sidebars peeking at once share one timeline read per thread.
   const digests = new Map<string, { at: number; digest: Promise<WorkingDigest | null> }>();
   const DIGEST_FRESH_MS = 4_000;
@@ -163,8 +155,7 @@ export default async function plugin(bb: BbPluginApi) {
     digests.set(threadId, { at: Date.now(), digest: next });
     return next;
   };
-  bb.rpc.register({ ...crewRpcContract, ...workingRpcContract }, {
-    crew_asks: async (input) => ({ judgements: await needs.asks(input.threads) }),
+  bb.rpc.register(workingRpcContract, {
     working_digest: async (input) => ({
       digests: (await Promise.all(input.threadIds.map(digest))).filter((entry): entry is WorkingDigest => entry !== null),
     }),
