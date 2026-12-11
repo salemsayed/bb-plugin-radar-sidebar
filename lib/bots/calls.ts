@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Place } from "./place";
 import { BOTS_PLUGIN, DESKS_PLUGIN, directory, itemResult, overview, place, queue, version, type DirectoryBot, type Item, type Overview, type Queue } from "./shapes";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -16,7 +17,7 @@ export interface BotsCalls {
   overview(): Promise<Overview>;
   directory(): Promise<DirectoryBot[]>;
   write(action: ItemWrite, id: string, answer?: string): Promise<Item>;
-  place(id: string, thread: string): Promise<number | null>;
+  place(id: string, thread?: string): Promise<Place>;
 }
 
 export interface DesksCalls {
@@ -36,7 +37,7 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
       const input: Json = action === "answer" ? { id, answer: answer ?? "" } : { id };
       return (await call(WRITE_METHOD[action], input, itemResult)).item;
     },
-    place: async (id, thread) => (await call("item.place", { id, thread }, place)).seq,
+    place: (id, thread) => call("item.place", thread === undefined ? { id } : { id, thread }, place),
   };
 }
 

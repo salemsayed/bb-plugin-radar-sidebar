@@ -11,7 +11,7 @@ import { atMessage, useRadarThreadActions, type RadarThreadActions } from "../co
 import { T, wire } from "./fixtures/botsWire";
 
 const BOT = { key: "store", name: "Store Bot", chat: "thr_chat_store", private: false };
-const actions: CardActions = { busy: undefined, error: undefined, run: () => undefined, openThread: () => undefined };
+const actions: CardActions = { busy: undefined, error: undefined, run: () => undefined, openThread: () => undefined, openAsked: () => undefined };
 
 function card(item: Item): string {
   const row: ItemRow = { kind: "item", id: item.id, bot: BOT, item, hold: null };

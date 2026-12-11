@@ -39,6 +39,15 @@ function findItem(state: World, id: string): { list: ItemInput[]; at: number; ro
   throw new Error(`No item ${id}`);
 }
 
+const NAMED_THREAD = /@thread:([a-z0-9_]+)/;
+
+function place(state: World, input: { id: string; thread?: string }): { thread: string; seq: number } {
+  if (input.thread) return { thread: input.thread, seq: 42 };
+  const { list, at } = findItem(state, input.id);
+  const item = list[at]!;
+  return { thread: NAMED_THREAD.exec(JSON.stringify(item.body))?.[1] ?? item.asker, seq: 42 };
+}
+
 function write(state: World, method: string, input: { id: string; answer?: string }): { item: ItemInput } {
   const { list, at, row } = findItem(state, input.id);
   const current = list[at]!;
@@ -65,7 +74,7 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
     if (method === "overview.version") return { version: state.overview.version };
     if (method === "overview") return state.overview;
     if (method === "directory.list") return { bots: state.directory };
-    if (method === "item.place") return { thread: (input as { thread: string }).thread, seq: 42 };
+    if (method === "item.place") return place(state, input as { id: string; thread?: string });
     if (method.startsWith("item.")) return write(state, method, input as { id: string; answer?: string });
   }
   if (plugin === "desks") {

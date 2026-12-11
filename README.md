@@ -369,7 +369,7 @@ While the page is visible Radar asks both for their version number every 5 secon
 
 One list, grouped by bot in the bots' order:
 
-- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat. An open card shows its whole text, however long. Open chat, the "for …" link in its header and a thread link in its text that names no message all open the thread at the reply the bot wrote when it raised the item (the bots plugin's `item.place`); when none is found within 1.5 seconds the thread opens as usual.
+- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat. An open card shows its whole text, however long. The "for …" link in its header and a thread link in its text that names no message open that thread at the reply the bot wrote when it raised the item (the bots plugin's `item.place`). Open chat opens the place the bots plugin picks: that reply in the asking chat, or when the asking chat has none, as for a question carried from the old plugin into a bot's new chat, the reply in the thread the item's own text names. When no place comes back within 1.5 seconds, the thread opens as usual.
 - An alert offers Done and Later, and Open when it carries a link. Swipe right for Done, left for Later.
 - A row the bot closed stays until Seen (or a swipe right), with Reopen.
 - A desk row opens that desk in the Desks panel (`/plugins/desks/desks/<id>`). Radar never approves or sends a desk.

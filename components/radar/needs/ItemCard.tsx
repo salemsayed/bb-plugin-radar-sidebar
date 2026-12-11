@@ -19,6 +19,7 @@ export interface CardActions {
   error: string | undefined;
   run(action: ItemWrite, answer?: string): void;
   openThread(threadId: string, messageSeq?: number): void;
+  openAsked(): void;
 }
 
 export interface CardFold { open: boolean; toggle(): void }
@@ -133,10 +134,9 @@ function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions }: {
 
 function Foot({ item, actions }: { item: Item; actions: CardActions }) {
   const busy = actions.busy !== undefined;
-  const onOpen = () => actions.openThread(item.asker);
   return <footer className="rw-foot">
     {item.state === "later" ? null : <button type="button" className="rw-link" disabled={busy} title={LATER_TITLE} onClick={() => actions.run("later")}>Later</button>}
-    <button type="button" className="rw-link rw-quiet" onClick={onOpen}>Open chat</button>
+    <button type="button" className="rw-link rw-quiet" onClick={actions.openAsked}>Open chat</button>
   </footer>;
 }
 

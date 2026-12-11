@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { ItemWrite } from "@/lib/bots/calls";
 import { focusOf, stackOf, type Picked } from "@/lib/bots/folds";
 import type { LiveWaits } from "@/lib/bots/live";
-import { opensAtPlace } from "@/lib/bots/place";
+import { opensAtPlace, opensWhereAsked } from "@/lib/bots/place";
 import type { DeskWaitRow, ItemRow, ThreadWaitRow, WaitGroup } from "@/lib/bots/waits";
 import { clock, deskHref, plural, staleText } from "@/lib/bots/words";
 import { BotFace } from "../BotFace";
@@ -35,11 +35,12 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
     return next;
   });
   const count = waits.count - (threadRows ? 0 : waits.threads.length);
-  const actionsFor = (id: string): CardActions => ({
+  const actionsFor = ({ id, item }: ItemRow): CardActions => ({
     busy: writing.busy.get(id),
     error: writing.errors.get(id),
     run: (action: ItemWrite, answer?: string) => { void run(id, action, answer); },
     openThread: opensAtPlace(place, nav.openThread, id),
+    openAsked: opensWhereAsked(place, nav.openThread, id, item.asker),
   });
   const reveal = (id: string) => setShown(previous => new Set(previous).add(id));
   const empty = count + outside === 0;
@@ -69,7 +70,7 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
 
 function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor, foldFor, openId, unfolded, onUnfold }: {
   group: WaitGroup; head: boolean; now: number; nav: WaitsNavigation; shown: ReadonlySet<string>; onReveal: (id: string) => void;
-  actionsFor: (id: string) => CardActions; foldFor: (id: string) => CardFold | null;
+  actionsFor: (row: ItemRow) => CardActions; foldFor: (id: string) => CardFold | null;
   openId: string | null; unfolded: boolean; onUnfold: () => void;
 }) {
   const { bot } = group;
@@ -84,7 +85,7 @@ function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor, foldFor,
     <ol className="rw-rows">
       {stack.rows.map(row => <li key={row.id} className="rw-item" data-row={row.kind} data-held={row.kind === "item" && row.hold ? "" : undefined}>
         {row.kind === "item"
-          ? <ItemCard row={row} now={now} hidden={bot.private && !shown.has(row.id)} fold={foldFor(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row.id)} />
+          ? <ItemCard row={row} now={now} hidden={bot.private && !shown.has(row.id)} fold={foldFor(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row)} />
           : <DeskRow row={row} now={now} nav={nav} />}
       </li>)}
     </ol>
@@ -125,7 +126,7 @@ function ThreadRow({ row, now, nav }: { row: ThreadWaitRow; now: number; nav: Wa
 }
 
 function LaterFold({ rows, open, onToggle, now, shown, onReveal, actionsFor }: {
-  rows: readonly ItemRow[]; open: boolean; onToggle: () => void; now: number; shown: ReadonlySet<string>; onReveal: (id: string) => void; actionsFor: (id: string) => CardActions;
+  rows: readonly ItemRow[]; open: boolean; onToggle: () => void; now: number; shown: ReadonlySet<string>; onReveal: (id: string) => void; actionsFor: (row: ItemRow) => CardActions;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   const next = rows.find(row => row.item.laterUntil !== null)?.item.laterUntil ?? null;
@@ -137,7 +138,7 @@ function LaterFold({ rows, open, onToggle, now, shown, onReveal, actionsFor }: {
     </button>
     {open ? <ol className="rw-rows" aria-label="Later">
       {rows.map(row => <li key={row.id} className="rw-item" data-row="later">
-        <ItemCard row={row} now={now} hidden={row.bot.private && !shown.has(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row.id)}
+        <ItemCard row={row} now={now} hidden={row.bot.private && !shown.has(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row)}
           fold={{ open: picked === row.id, toggle: () => setPicked(current => current === row.id ? null : row.id) }} />
       </li>)}
     </ol> : null}
