@@ -29,7 +29,7 @@ export function ItemCard({ row, now, hidden, fold, onReveal, actions }: {
   const { item, hold } = row;
   if (hold) return <Receipt item={hold.item} action={hold.action} botName={row.bot.name} hidden={hidden} now={now} />;
   if (item.state === "withdrawn") return <ClosedRow item={item} botName={row.bot.name} hidden={hidden} onReveal={onReveal} actions={actions} />;
-  if (fold && !fold.open) return <Peek item={item} now={now} hidden={hidden} onOpen={fold.toggle} actions={actions} />;
+  if (fold && !fold.open) return <Peek item={item} bot={row.bot} now={now} hidden={hidden} onOpen={fold.toggle} actions={actions} />;
   return <OpenCard item={item} bot={row.bot} now={now} hidden={hidden} onFold={fold ? fold.toggle : null} onReveal={onReveal} actions={actions} />;
 }
 
@@ -43,7 +43,7 @@ function swipeOf(item: Item, hidden: boolean, actions: CardActions) {
     enabled: actions.busy === undefined && !hidden,
     restoreKey: `${item.id}:${item.state}`,
     right: item.kind === "alert" ? DONE : null,
-    left: LATER,
+    left: item.state === "later" ? null : LATER,
     onCommit: (action: SwipeActionView) => actions.run(action.id === "done" ? "seen" : "later"),
   };
 }
@@ -81,7 +81,11 @@ function Source({ item, bot, hidden, now, actions, onFold }: { item: Item; bot: 
   </header>;
 }
 
-function Peek({ item, now, hidden, onOpen, actions }: { item: Item; now: number; hidden: boolean; onOpen: () => void; actions: CardActions }) {
+function laterText(item: Item, bot: BotRef, now: number): string {
+  return `${shortBotName(bot.name)} · ${item.laterUntil !== null ? `back ${clock(item.laterUntil, now)}` : "Later"}`;
+}
+
+function Peek({ item, bot, now, hidden, onOpen, actions }: { item: Item; bot: BotRef; now: number; hidden: boolean; onOpen: () => void; actions: CardActions }) {
   const alert = item.kind === "alert";
   const tick = alert && !hidden;
   return <Swipe className="rw-peek" {...swipeOf(item, hidden, actions)}>
@@ -90,9 +94,11 @@ function Peek({ item, now, hidden, onOpen, actions }: { item: Item; now: number;
       <span className="rw-row-text">
         <span className="rw-row-title">{hidden ? privateLabel(item.kind) : <bdi dir="auto">{headline(item)}</bdi>}</span>
         <span className="rw-row-state">
-          {alert ? "Tells you" : "Asks you"}
-          {" · "}
-          <time dateTime={new Date(item.openedAt).toISOString()}>{clock(item.openedAt, now)}</time>
+          {item.state === "later" ? laterText(item, bot, now) : <>
+            {alert ? "Tells you" : "Asks you"}
+            {" · "}
+            <time dateTime={new Date(item.openedAt).toISOString()}>{clock(item.openedAt, now)}</time>
+          </>}
         </span>
       </span>
       {tick ? null : <Icon name="ChevronDown" aria-hidden="true" />}
@@ -125,10 +131,11 @@ function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions }: {
   </Swipe>;
 }
 
-function Foot({ actions, onOpen }: { actions: CardActions; onOpen: () => void }) {
+function Foot({ item, actions }: { item: Item; actions: CardActions }) {
   const busy = actions.busy !== undefined;
+  const onOpen = () => actions.openThread(item.asker);
   return <footer className="rw-foot">
-    <button type="button" className="rw-link" disabled={busy} title={LATER_TITLE} onClick={() => actions.run("later")}>Later</button>
+    {item.state === "later" ? null : <button type="button" className="rw-link" disabled={busy} title={LATER_TITLE} onClick={() => actions.run("later")}>Later</button>}
     <button type="button" className="rw-link rw-quiet" onClick={onOpen}>Open chat</button>
   </footer>;
 }
@@ -161,7 +168,7 @@ function OpenQuestion({ item, actions }: { item: Question; actions: CardActions 
         <button type="submit" className="rw-send" disabled={busy || text.trim() === ""}>Send</button>
       </form>
     </>}
-    <Foot actions={actions} onOpen={() => actions.openThread(item.asker)} />
+    <Foot item={item} actions={actions} />
   </>;
 }
 
@@ -177,7 +184,7 @@ function OpenAlert({ item, actions }: { item: Alert; actions: CardActions }) {
       <button type="button" className="rw-option" data-suggested disabled={busy} aria-busy={actions.busy === "seen" || undefined} onClick={() => actions.run("seen")}>Done</button>
       {body.link ? <a className="rw-option" href={body.link} target="_blank" rel="noreferrer">Open</a> : null}
     </div>
-    <Foot actions={actions} onOpen={() => actions.openThread(item.asker)} />
+    <Foot item={item} actions={actions} />
   </>;
 }
 

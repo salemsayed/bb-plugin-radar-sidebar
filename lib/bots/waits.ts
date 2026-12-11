@@ -10,13 +10,12 @@ export interface ThreadWaitRow { kind: "thread"; id: string; threadId: string; t
 export type WaitRow = ItemRow | DeskWaitRow | ThreadWaitRow;
 
 export interface WaitGroup { bot: BotRef; rows: (ItemRow | DeskWaitRow)[]; owes: number }
-export interface LaterRow { id: string; bot: BotRef; item: Item }
 export interface BotTally { asks: number; closed: number; later: number; owes: number }
 
 export interface Waits {
   groups: WaitGroup[];
   threads: ThreadWaitRow[];
-  later: LaterRow[];
+  later: ItemRow[];
   count: number;
   tally: ReadonlyMap<string, BotTally>;
 }
@@ -46,7 +45,7 @@ export function buildWaits({ overview, queue, threads = [], holds = new Map(), n
   const live = new Map([...holds].filter(([, hold]) => hold.until > now));
   const ordered = (overview?.bots ?? []).map((row, index) => ({ row, index })).sort((a, b) => a.row.order - b.row.order || a.index - b.index).map(({ row }) => row);
   const groups = new Map<string, WaitGroup>();
-  const later: LaterRow[] = [];
+  const later: ItemRow[] = [];
   const tally = new Map<string, BotTally>();
   const group = (ref: BotRef) => {
     let found = groups.get(ref.key);
@@ -70,7 +69,7 @@ export function buildWaits({ overview, queue, threads = [], holds = new Map(), n
       if (live.has(item.id)) continue;
       target.rows.push({ kind: "item", id: item.id, bot: ref, item, hold: null });
     }
-    for (const item of row.later) if (!live.has(item.id)) later.push({ id: item.id, bot: ref, item });
+    for (const item of row.later) if (!live.has(item.id)) later.push({ kind: "item", id: item.id, bot: ref, item, hold: null });
     target.owes = row.owes.length;
     const tallied = count(row.key);
     tallied.asks += row.open.filter(item => !live.has(item.id)).length;

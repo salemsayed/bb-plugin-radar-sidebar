@@ -65,6 +65,8 @@ function announce(text: string): void {
   window.dispatchEvent(new CustomEvent("harness:action", { detail: text }));
 }
 
+const opening = (threadId: string, messageSeq?: number) => messageSeq === undefined ? `open ${threadId}` : `open ${threadId} at message ${messageSeq}`;
+
 function Board({ view }: { view: View }) {
   const { threads } = experimental_useSidebarThreads();
   const roster = useBotRoster(true);
@@ -73,7 +75,7 @@ function Board({ view }: { view: View }) {
   const live = useWaits({ threads: waiting, now: NOW });
   return <div className="radar-list-shell" data-radar-mode="bots"><div className={`radar-list radar-bots-list${view === "phone" ? " radar-list-compact" : ""}`}><div className="radar-list-body">
     <BotsView roster={roster} live={live} status={overview.status} activeThreadId={null} isCompactViewport={view === "phone"} now={NOW}
-      onOpen={threadId => announce(`open ${threadId}`)} onShowThreads={() => announce("show all threads")} />
+      onOpen={(threadId, messageSeq) => announce(opening(threadId, messageSeq))} onShowThreads={() => announce("show all threads")} />
   </div></div></div>;
 }
 
@@ -81,7 +83,7 @@ function Lane() {
   const live = useWaits({ now: NOW });
   const [open, setOpen] = useState(true);
   return <div className="radar-list"><div className="radar-list-body">
-    <NeedsYouLane live={live} now={NOW} nav={{ openThread: id => announce(`open ${id}`), openDesk: desk => announce(`open desk ${desk.id}`) }} waitingCount={0} open={open} onToggle={() => setOpen(value => !value)} />
+    <NeedsYouLane live={live} now={NOW} nav={{ openThread: (id, messageSeq) => announce(opening(id, messageSeq)), openDesk: desk => announce(`open desk ${desk.id}`) }} waitingCount={0} open={open} onToggle={() => setOpen(value => !value)} />
   </div></div>;
 }
 

@@ -65,6 +65,7 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
     if (method === "overview.version") return { version: state.overview.version };
     if (method === "overview") return state.overview;
     if (method === "directory.list") return { bots: state.directory };
+    if (method === "item.place") return { thread: (input as { thread: string }).thread, seq: 42 };
     if (method.startsWith("item.")) return write(state, method, input as { id: string; answer?: string });
   }
   if (plugin === "desks") {

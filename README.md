@@ -369,14 +369,14 @@ While the page is visible Radar asks both for their version number every 5 secon
 
 One list, grouped by bot in the bots' order:
 
-- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat.
+- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat. An open card shows its whole text, however long. Open chat, the "for …" link in its header and a thread link in its text that names no message all open the thread at the reply the bot wrote when it raised the item (the bots plugin's `item.place`); when none is found within 1.5 seconds the thread opens as usual.
 - An alert offers Done and Later, and Open when it carries a link. Swipe right for Done, left for Later.
 - A row the bot closed stays until Seen (or a swipe right), with Reopen.
 - A desk row opens that desk in the Desks panel (`/plugins/desks/desks/<id>`). Radar never approves or sends a desk.
 - Threads waiting for input that no item or desk already covers come last, under Threads.
 - After an answer the row shows what was sent for three seconds, then leaves. Another tap while a write or that receipt is on screen sends nothing.
 - A private bot's text stays behind Show; its count still shows.
-- Later folds to "Later · N · next back HH:MM"; Answer now brings an item back.
+- Later folds to "Later · N · next back HH:MM". Under it each item is a row that opens in place as its card: the whole text, the buttons or the answer box, and Open chat. It is answered there; a Later card has no Later button. In a bot's work panel the fold starts open when nothing else of that bot waits.
 - Handoffs are a quiet count per bot, never rows to answer.
 
 The heading count is exactly the rows shown, a row in its three-second receipt included. Bot rows, the Bot work action, bot shortcuts and hover cards count from the same read. With `botsSwitch` the list sits at the top of the Bots sidebar; with `needsYouLane` it is the lane at the top of the thread list, folded to "Needs you · N" in the All view and remembered per client (`radar-sidebar:needs-lane-open:v1`).

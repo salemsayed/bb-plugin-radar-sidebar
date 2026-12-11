@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import type { ItemWrite } from "@/lib/bots/calls";
 import { focusOf, stackOf, type Picked } from "@/lib/bots/folds";
 import type { LiveWaits } from "@/lib/bots/live";
-import { headline, type DeskWaitRow, type LaterRow, type ThreadWaitRow, type WaitGroup } from "@/lib/bots/waits";
+import { opensAtPlace } from "@/lib/bots/place";
+import type { DeskWaitRow, ItemRow, ThreadWaitRow, WaitGroup } from "@/lib/bots/waits";
 import { clock, deskHref, plural, staleText } from "@/lib/bots/words";
 import { BotFace } from "../BotFace";
 import { shortBotName } from "../bots";
@@ -18,12 +19,12 @@ export interface WaitsNavigation {
   openDesk?(desk: DeskWaitRow["desk"]): void;
 }
 
-export function WaitsList({ live, now, nav, heading = true, groupHeads = true, threadRows = true, outside = 0, className }: {
-  live: LiveWaits; now: number; nav: WaitsNavigation; heading?: boolean; groupHeads?: boolean; threadRows?: boolean; outside?: number; className?: string;
+export function WaitsList({ live, now, nav, heading = true, groupHeads = true, threadRows = true, laterStartsOpen = false, outside = 0, className }: {
+  live: LiveWaits; now: number; nav: WaitsNavigation; heading?: boolean; groupHeads?: boolean; threadRows?: boolean; laterStartsOpen?: boolean; outside?: number; className?: string;
 }) {
-  const { waits, writing, run, stale, ready } = live;
+  const { waits, writing, run, place, stale, ready } = live;
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
-  const [laterOpen, setLaterOpen] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(laterStartsOpen);
   const [picked, setPicked] = useState<Picked>(null);
   const focus = focusOf(waits.groups, picked);
   const foldFor = (id: string): CardFold | null => focus.folds ? { open: focus.open === id, toggle: () => setPicked({ id: focus.open === id ? null : id }) } : null;
@@ -38,7 +39,7 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
     busy: writing.busy.get(id),
     error: writing.errors.get(id),
     run: (action: ItemWrite, answer?: string) => { void run(id, action, answer); },
-    openThread: nav.openThread,
+    openThread: opensAtPlace(place, nav.openThread, id),
   });
   const reveal = (id: string) => setShown(previous => new Set(previous).add(id));
   const empty = count + outside === 0;
@@ -62,7 +63,7 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
       {"Handoffs between bots: "}
       {owesOnly.map((group, index) => <span key={group.bot.key}>{index ? " · " : ""}{`${shortBotName(group.bot.name)} ${group.owes}`}</span>)}
     </p> : null}
-    {waits.later.length ? <LaterFold rows={waits.later} open={laterOpen} onToggle={() => setLaterOpen(value => !value)} now={now} shown={shown} actionsFor={actionsFor} /> : null}
+    {waits.later.length ? <LaterFold rows={waits.later} open={laterOpen} onToggle={() => setLaterOpen(value => !value)} now={now} shown={shown} onReveal={reveal} actionsFor={actionsFor} /> : null}
   </section>;
 }
 
@@ -123,9 +124,10 @@ function ThreadRow({ row, now, nav }: { row: ThreadWaitRow; now: number; nav: Wa
   </li>;
 }
 
-function LaterFold({ rows, open, onToggle, now, shown, actionsFor }: {
-  rows: readonly LaterRow[]; open: boolean; onToggle: () => void; now: number; shown: ReadonlySet<string>; actionsFor: (id: string) => CardActions;
+function LaterFold({ rows, open, onToggle, now, shown, onReveal, actionsFor }: {
+  rows: readonly ItemRow[]; open: boolean; onToggle: () => void; now: number; shown: ReadonlySet<string>; onReveal: (id: string) => void; actionsFor: (id: string) => CardActions;
 }) {
+  const [picked, setPicked] = useState<string | null>(null);
   const next = rows.find(row => row.item.laterUntil !== null)?.item.laterUntil ?? null;
   return <div className="rw-later">
     <button type="button" className="rw-later-toggle" aria-expanded={open} onClick={onToggle}>
@@ -134,21 +136,10 @@ function LaterFold({ rows, open, onToggle, now, shown, actionsFor }: {
       <Icon name="ChevronDown" aria-hidden="true" />
     </button>
     {open ? <ol className="rw-rows" aria-label="Later">
-      {rows.map(row => {
-        const actions = actionsFor(row.id);
-        const hidden = row.bot.private && !shown.has(row.id);
-        return <li key={row.id} className="rw-item" data-row="later">
-          <div className="rw-row" data-state="later">
-            <span className="rw-dot" aria-hidden="true" />
-            <span className="rw-row-text">
-              {hidden ? <span>{`${shortBotName(row.bot.name)}: private`}</span> : <bdi dir="auto">{headline(row.item)}</bdi>}
-              <span className="rw-row-state">{`${shortBotName(row.bot.name)} · ${row.item.laterUntil !== null ? `back ${clock(row.item.laterUntil, now)}` : "Later"}`}</span>
-            </span>
-            <button type="button" className="rw-link" disabled={actions.busy !== undefined} onClick={() => actions.run("reopen")}>Answer now</button>
-            {actions.error ? <span className="rw-note" role="alert">{actions.error}</span> : null}
-          </div>
-        </li>;
-      })}
+      {rows.map(row => <li key={row.id} className="rw-item" data-row="later">
+        <ItemCard row={row} now={now} hidden={row.bot.private && !shown.has(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row.id)}
+          fold={{ open: picked === row.id, toggle: () => setPicked(current => current === row.id ? null : row.id) }} />
+      </li>)}
     </ol> : null}
   </div>;
 }

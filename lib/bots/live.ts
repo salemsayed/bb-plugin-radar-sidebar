@@ -2,6 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { botsCalls, desksCalls, type PluginCaller } from "./calls";
 import { createFeed } from "./feed";
+import { placeWithin, type FindPlace } from "./place";
 import { browserHost, createPoller } from "./poller";
 import { rosterOf, type RosterBot } from "./roster";
 import { overviewSource, queueSource } from "./sources";
@@ -54,6 +55,8 @@ export const writes = createWrites({
   later: (ms, run) => { setTimeout(run, ms); },
 });
 
+const place = placeWithin(bots.place, ms => new Promise(resolve => { setTimeout(resolve, ms); }));
+
 const subscribeDirectory = (listener: () => void) => {
   directoryListeners.add(listener);
   return () => { directoryListeners.delete(listener); };
@@ -88,6 +91,7 @@ export interface LiveWaits {
   stale: { since: number | null } | null;
   writing: ReturnType<typeof writes.get>;
   run: typeof writes.run;
+  place: FindPlace;
 }
 
 const NO_THREADS: readonly WaitThread[] = [];
@@ -105,5 +109,6 @@ export function useWaits({ enabled = true, threads = NO_THREADS, bot = null, now
     stale: staleFeed ? { since: staleFeed.okAt } : null,
     writing,
     run: writes.run,
+    place,
   };
 }

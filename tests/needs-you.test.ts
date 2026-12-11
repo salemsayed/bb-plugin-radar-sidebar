@@ -47,6 +47,7 @@ function liveOf(env: Setup, threads: readonly WaitThread[] = []): LiveWaits {
     stale: stale ? { since: stale.okAt } : null,
     writing,
     run: env.writes.run,
+    place: async () => null,
   };
 }
 

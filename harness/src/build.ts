@@ -55,7 +55,7 @@ export const items = {
   handoff(bot: BotKey, request: string, asked: Asked): ItemInput {
     return { ...base(bot, asked), waitsOn: bot, kind: "handoff", body: { request, source: null } };
   },
-  later(item: ItemInput, until: number): ItemInput {
+  later(item: ItemInput, until: number | null): ItemInput {
     return { ...item, state: "later", laterUntil: until };
   },
   closed(item: ItemInput, answer: string | null, at: number): ItemInput {

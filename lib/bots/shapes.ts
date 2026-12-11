@@ -80,6 +80,8 @@ export const directory = z.object({ bots: rowsOf(directoryBot) });
 
 export const itemResult = z.object({ item });
 
+export const place = z.object({ thread: text, seq: z.number().nullable() });
+
 export const deskRow = z.object({
   id: text,
   bot: text,

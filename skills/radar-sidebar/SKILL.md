@@ -299,14 +299,14 @@ One list, grouped by bot in the bots' order:
 
 - When more than one question or alert waits, each is a short row: its first line, "Asks you" or "Tells you", and the time. One of them is open as a card: the first question of a bot that is not private, or the row Salem taps; the arrow in an open card's header folds it back. A lone item is always open. An alert's row has its own Done, and the swipes work on a row as on a card.
 - Within a bot, questions come before alerts and desks, oldest first. A bot with more than four rows shows its first three and "N more"; a tap shows the rest, and the open card always stays in view.
-- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat.
+- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form opens in its chat. An open card shows its whole text, however long. Open chat, the "for …" link in its header and a thread link in its text that names no message all open the thread at the reply the bot wrote when it raised the item (the bots plugin's `item.place`); when none is found within 1.5 seconds the thread opens as usual.
 - An alert offers Done and Later, and Open when it carries a link. Swipe right for Done, left for Later.
 - A row the bot closed stays until Seen (or a swipe right), with Reopen.
 - A desk row opens that desk in the Desks panel (`/plugins/desks/desks/<id>`). Radar never approves or sends a desk. A desk title whose name and topic are in different scripts (`name · topic`) is laid out in the topic's direction, so a long one is cut where the topic stops.
 - Threads waiting for input that no item or desk already covers come last, under Threads.
 - After an answer the row shows what was sent for three seconds, then leaves. Another tap while a write or that receipt is on screen sends nothing.
 - A private bot's text stays behind Show; its count still shows.
-- Later folds to "Later · N · next back HH:MM"; Answer now brings an item back.
+- Later folds to "Later · N · next back HH:MM". Under it each item is a row that opens in place as its card: the whole text, the buttons or the answer box, and Open chat. It is answered there; a Later card has no Later button. In a bot's work panel the fold starts open when nothing else of that bot waits.
 - Handoffs are a quiet count per bot, never rows to answer.
 
 The heading count is every waiting row, a row in its three-second receipt and the rows under "N more" included. Bot rows, the Bot work action, bot shortcuts and hover cards count from the same read. With `botsSwitch` the list sits at the top of the Bots sidebar; with `needsYouLane` it is the lane at the top of the thread list, folded to "Needs you · N" in the All view and remembered per client (`radar-sidebar:needs-lane-open:v1`).

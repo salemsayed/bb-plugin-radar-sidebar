@@ -134,12 +134,34 @@ const pile: Sketch = {
   },
 };
 
+const shelf: Sketch = {
+  focus: "erbareeq",
+  bots: {
+    erbareeq: { later: [
+      items.later(items.question("erbareeq", {
+        question: "Should the nightly stock export move from 02:00 to 04:00, after the backup?\n\nOptions: Yes / No\nRecommended: Yes, move it to 04:00\nAnswer in your own words.\nAsked before the switch in @thread:thr_former_erbareeq (a former chat of ERBareeq Bot).",
+      }, { at: ago(6 * DAY) }), null),
+      items.later(items.question("erbareeq", {
+        question: "Packing line 3 was used on only 5 days in the last 90, for 21 hours. Switch it off in the line list so it stops showing in the pickers? It can be switched back on at any time, and its old entries stay.\n\nOptions: Switch off line 3 / Keep it on\nRecommended: Switch off line 3\nAnswer in your own words.\nAsked before the switch in @thread:thr_former_erbareeq (a former chat of ERBareeq Bot).",
+      }, { at: ago(4 * DAY) }), null),
+      items.later(items.question("erbareeq", {
+        question: "Which report goes to the branch managers on Sunday?",
+        options: ["Weekly sales", "Stock on hand"],
+        recommend: "Weekly sales",
+        why: "They asked for sales first at the last meeting.",
+      }, { at: ago(2 * DAY), asker: "thr_erbareeq_reports", askerTitle: "Branch reports" }), cairo(1, "09:00")),
+      items.later(items.alert("erbareeq", { title: "The test printer is out of labels", text: "Two label jobs wait in its queue." }, { at: ago(DAY) }), cairo(1, "09:00")),
+    ] },
+  },
+};
+
 export const SCENARIOS: Scenario[] = [
   { id: "needs", title: "Everything that can wait on you", look: "Questions with buttons, an alert, a private bot, a closed row, desks, a waiting thread, handoffs and Later.", sketch: needs },
   { id: "quiet", title: "Nothing waits on you", look: "Empty list, running workers and a chatting bot.", sketch: quiet },
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },
   { id: "crew", title: "Desk threads under a bot in the thread list", look: "With surface=crew: each desk row under ERBareeq shows enough of its title to tell the desks apart, at every sidebar width.", sketch: crew },
   { id: "pile", title: "Twelve things at once", look: "Ten alerts and two questions stay short rows: only the next question is open, an alert's Done sits on its row, and a tap opens any row in place.", sketch: pile },
+  { id: "shelf", title: "A bot with only Later items", look: "With panel=open: under Later, each row opens in place as its whole card, with every line of its text, its buttons or answer box, and Open chat.", sketch: shelf },
   { id: "rtl", title: "Arabic question and a form", look: "Right-to-left question and options, a question with a form, and desk titles that mix Arabic and English: the cut is at the end of the topic.", sketch: rtl },
 ];
 

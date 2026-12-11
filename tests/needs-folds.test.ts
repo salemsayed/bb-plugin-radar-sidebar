@@ -102,7 +102,7 @@ test("the open row stays in view under the fold, and unfolding shows everything"
 test("a busy bot's rows fold in the list while the heading still counts them all", () => {
   const many = ["b1", "b2", "b3", "b4", "b5", "b6"].map((id, index) => wire.alert(id, "work", `Alert number ${index + 1}`, { openedAt: T - (60 - index) * MIN }));
   const waits = waitsOf(many);
-  const live: LiveWaits = { waits, ready: true, stale: null, writing: { busy: new Map(), holds: new Map(), errors: new Map() }, run: async () => null };
+  const live: LiveWaits = { waits, ready: true, stale: null, writing: { busy: new Map(), holds: new Map(), errors: new Map() }, run: async () => null, place: async () => null };
   const markup = renderToStaticMarkup(createElement(WaitsList, { live, now: T, nav: { openThread: () => undefined } }));
   assert.match(markup, /data-count="6"/);
   assert.equal(markup.match(/class="rw-peek"/g)?.length, 3);

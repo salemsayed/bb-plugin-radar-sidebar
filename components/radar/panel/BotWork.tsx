@@ -57,7 +57,7 @@ export function BotWork({ bot, running, chatting, yours, here, now, onOpen }: {
   const name = bot.name;
   return <>
     {asks || live.stale ? <section aria-label="Needs you" className="bot-work-needs">
-      <WaitsList live={live} now={now} nav={{ openThread: onOpen, openDesk }} groupHeads={false} threadRows={false} />
+      <WaitsList live={live} now={now} nav={{ openThread: onOpen, openDesk }} groupHeads={false} threadRows={false} laterStartsOpen={live.waits.count === 0} />
     </section> : null}
     {owes ? <p className="bot-quiet bot-work-owes">{`${plural(owes, "handoff", "handoffs")} from other bots ${owes === 1 ? "waits" : "wait"} on ${name}.`}</p> : null}
     <section aria-label="Now">
