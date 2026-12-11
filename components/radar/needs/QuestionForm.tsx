@@ -1,21 +1,21 @@
 import { useState } from "react";
 import type { Question } from "@/lib/bots/shapes";
-import { direction, formAnswer, stacked } from "@/lib/bots/words";
+import { formAnswer, stacked } from "@/lib/bots/words";
 
 type Field = Question["body"]["fields"][number];
 
-export function QuestionForm({ fields, busy, sending, onSend }: {
-  fields: readonly Field[]; busy: boolean; sending: boolean; onSend: (answer: string) => void;
+export function QuestionForm({ fields, dir, busy, sending, onSend }: {
+  fields: readonly Field[]; dir: "rtl" | "ltr"; busy: boolean; sending: boolean; onSend: (answer: string) => void;
 }) {
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const set = (key: string, value: string) => setValues(previous => ({ ...previous, [key]: value }));
   const answer = formAnswer(fields, values);
   const answered = fields.filter(field => (values[field.key] ?? "").trim() !== "").length;
-  return <div className="rw-fields">
+  return <div className="rw-fields" dir={dir}>
     {fields.map(field => <fieldset key={field.key} className="rw-field" disabled={busy}>
-      <legend dir="auto">{field.label}</legend>
+      <legend>{field.label}</legend>
       {field.options.length > 0
-        ? <div className="rw-picks" dir={direction(field.label)} data-stacked={stacked(field.options) || undefined}>
+        ? <div className="rw-picks" data-stacked={stacked(field.options) || undefined}>
           {field.options.map(option => <button key={option} type="button" className="rw-pick" aria-pressed={values[field.key] === option}
             onClick={() => set(field.key, values[field.key] === option ? "" : option)}>
             <bdi dir="auto">{option}</bdi>

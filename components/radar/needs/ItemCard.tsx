@@ -156,7 +156,7 @@ function OpenQuestion({ item, actions }: { item: Question; actions: CardActions 
       <p className="rw-question"><LinkedText text={body.question} onOpen={actions.openThread} /></p>
       {body.why ? <p className="rw-why"><LinkedText text={body.why} onOpen={actions.openThread} /></p> : null}
     </div>
-    {form ? <QuestionForm fields={body.fields} busy={busy} sending={actions.busy === "answer"} onSend={answer => actions.run("answer", answer)} /> : null}
+    {form ? <QuestionForm fields={body.fields} dir={direction(body.question)} busy={busy} sending={actions.busy === "answer"} onSend={answer => actions.run("answer", answer)} /> : null}
     {choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
       {choices.map(option => <button key={option} type="button" className="rw-option" data-suggested={option === body.recommend || undefined}
         disabled={busy} aria-busy={actions.busy === "answer" || undefined} onClick={() => actions.run("answer", option)}>

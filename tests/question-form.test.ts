@@ -15,8 +15,8 @@ const FIELDS = [
   { key: "f3", label: "Note for the driver", options: [] },
 ];
 
-function card(busy: CardActions["busy"] = undefined): string {
-  const item = itemShape.parse(wire.question("q1", "work", "How should a late delivery be marked?", {}, { fields: FIELDS }));
+function card(busy: CardActions["busy"] = undefined, question = "How should a late delivery be marked?", fields = FIELDS): string {
+  const item = itemShape.parse(wire.question("q1", "work", question, {}, { fields }));
   const row: ItemRow = { kind: "item", id: item.id, bot: BOT, item, hold: null };
   const actions: CardActions = { busy, error: undefined, run: () => undefined, openThread: () => undefined, openAsked: () => undefined };
   return renderToStaticMarkup(createElement(ItemCard, { row, now: T, hidden: false, fold: null, onReveal: () => undefined, actions }));
@@ -37,8 +37,9 @@ test("a question with a form shows each field on the card: choices to tap, a box
   const markup = card();
   assert.equal(markup.match(/<fieldset class="rw-field"/g)?.length, 3);
   assert.equal(markup.match(/class="rw-pick" aria-pressed="false"/g)?.length, 5);
-  assert.match(markup, /<legend dir="auto">Who confirms a late delivery<\/legend><div class="rw-picks" dir="ltr" data-stacked="true">/);
-  assert.match(markup, /<legend dir="auto">How long it counts<\/legend><div class="rw-picks" dir="ltr">/);
+  assert.match(markup, /<div class="rw-fields" dir="ltr">/);
+  assert.match(markup, /<legend>Who confirms a late delivery<\/legend><div class="rw-picks" data-stacked="true">/);
+  assert.match(markup, /<legend>How long it counts<\/legend><div class="rw-picks">/);
   assert.match(markup, /<input class="rw-input" dir="auto" aria-label="Note for the driver" value=""\/>/);
   assert.match(markup, /<button type="button" class="rw-option" data-suggested="true" disabled="">Send answers<\/button><span class="rw-fields-left" aria-live="polite">0 of 3 answered<\/span>/);
   assert.match(markup, /placeholder="Or type an answer" aria-label="Your answer"/);
@@ -50,4 +51,10 @@ test("while an answer is being sent the whole form is held", () => {
   const markup = card("answer");
   assert.equal(markup.match(/<fieldset class="rw-field" disabled=""/g)?.length, 3);
   assert.match(markup, /class="rw-option" data-suggested="true" disabled="" aria-busy="true">Send answers/);
+});
+
+test("a form runs in the direction of its question, whatever a field's label starts with", () => {
+  const mixed = [{ key: "f1", label: "«غرامة التأخير» counts for", options: ["6 months", "Until the next order"] }];
+  assert.match(card(undefined, "How should a late delivery be marked?", mixed), /<div class="rw-fields" dir="ltr"><fieldset class="rw-field"><legend>«غرامة التأخير» counts for<\/legend><div class="rw-picks">/);
+  assert.match(card(undefined, "كيف نسجل التأخير؟", mixed), /<div class="rw-fields" dir="rtl">/);
 });

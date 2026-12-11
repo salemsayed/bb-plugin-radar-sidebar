@@ -152,7 +152,7 @@ const shelf: Sketch = {
         question: "A late delivery is marked by hand today, and 9 of the last 40 marks were wrong. How should a late delivery be marked, and for how long?\n\nAsked before the switch in @thread:thr_former_erbareeq (a former chat of ERBareeq Bot).",
         fields: [
           { key: "f1", label: "Who confirms a late delivery", options: ["The branch manager, on the order", "The driver, in the app", "Automatic after 3 days"] },
-          { key: "f2", label: "How long the mark counts", options: ["6 months", "Until the next order"] },
+          { key: "f2", label: "«غرامة التأخير» counts for", options: ["6 months", "Until the next order"] },
           { key: "f3", label: "Note for the driver" },
         ],
       }, { at: ago(5 * DAY) }), null),
