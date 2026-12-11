@@ -1,3 +1,4 @@
+import { ViewSwitch, WorkViews, type View } from "./WorkViews";
 import type { PanelAnchor } from "./panel/BotWorkPanel";
 import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/PanelSelection";
 import { useThreadClaims } from "./useThreadClaims";
@@ -10,7 +11,7 @@ import type { RosterBot } from "@/lib/bots/roster";
 import { openRoute } from "@/lib/bots/route";
 import { deskHref } from "@/lib/bots/words";
 import { useDeskPress } from "./useDeskPress";
-import { botStyle } from "./bots";
+import { botStyle, shortBotName } from "./bots";
 import { keepHyphens, sentenceEnd } from "./displayText";
 import { Icon } from "@/components/ui/icon";
 import { useGrowSlot } from "./useGrowSlot";
@@ -39,13 +40,13 @@ export function botMenuLabel(name: string, needs: boolean): string {
   return needs ? `What ${name} needs from you, its work and settings` : `${name}: work, desks and settings`;
 }
 
-function StageRow({ bot, look, current, here, marked, opening, unread, needs, onChat, onShowWork }: {
-  bot: RosterBot; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
+function StageRow({ bot, compact, look, current, here, marked, opening, unread, needs, onChat, onShowWork }: {
+  bot: RosterBot; compact: boolean; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
   onChat: () => void; onShowWork: (anchor: PanelAnchor) => void;
 }) {
   const panelOpen = useContext(SelectedPanel)?.key === bot.key;
   const press = useDeskPress();
-  const name = bot.name;
+  const name = compact ? shortBotName(bot.name) : bot.name;
   const full = look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · ");
   const when = look.time === "<1m" ? "last reply under a minute ago" : look.time ? `last reply ${look.time} ago` : "";
   const spoken = [unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
@@ -83,7 +84,7 @@ function StageRow({ bot, look, current, here, marked, opening, unread, needs, on
                 {unread ? <span className="stage-unread-dot" title="New reply" /> : null}
               </span>}
           </span>
-          <FitLine look={look} />
+          {compact ? null : <FitLine look={look} />}
         </span>
       </button>
       <button type="button" className="stage-more" tabIndex={-1} aria-haspopup="dialog" aria-expanded={panelOpen}
@@ -179,6 +180,7 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
   roster: readonly RosterBot[]; live: LiveWaits; activeThreadId: string | null; isCompactViewport: boolean; now: number;
   onOpen: (id: string, messageSeq?: number) => void; onShowThreads: () => void;
 }) {
+  const [view, choose] = useState<View>("Inbox");
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const { threads } = experimental_useSidebarThreads();
@@ -225,17 +227,19 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
   const collapsedThreads = { text: loose.text, tone: loose.needs ? "needs" as const : loose.failed ? "failed" as const : loose.loud ? "unread" as const : null, count: claims.ready ? claims.loose.length : null };
   const shown = rows.map(row => ({ ...row, current: opening ? opening === row.bot.current : activeThreadId === row.bot.current, here: !opening && hereKey === row.bot.key, needs: row.look.kind === "ask" ? live.waits.groups.find(group => group.bot.key === row.bot.key)?.rows.length ?? 0 : 0 }));
   return <div className="stage" ref={root}>
-    <div className="stage-needs-slot" ref={slot}><div ref={slotInner}>
-      <WaitsList live={live} now={now} nav={nav} className="stage-waits" />
+    <ViewSwitch view={view} choose={choose} count={live.waits.count} />
+    {view === "Live" || view === "Results" ? <WorkViews key={view} view={view} rows={rows} now={now} open={open} /> : null}
+    <div className="stage-needs-slot" ref={slot} hidden={view !== "Inbox"}><div ref={slotInner}>
+      <WaitsList prioritize heading={false} live={live} now={now} nav={nav} className="stage-waits" />
     </div></div>
-    <div className="stage-bots" role="list" aria-label="Bots" ref={list} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
+    <div className="stage-bots" data-view={view} role="list" aria-label="Bots" ref={list} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
     {shown.map(({ bot, unread, look, current, here, needs }) => <div role="listitem" key={bot.key}>
-      <StageRow bot={bot} look={look} current={current} here={here} marked={!needMarked} opening={opening === bot.current} unread={unread} needs={needs}
+      <StageRow compact={view === "Inbox"} bot={bot} look={look} current={current} here={here} marked={!needMarked} opening={opening === bot.current} unread={unread} needs={needs}
         onChat={() => open(bot.current)}
         onShowWork={showPanel(bot.key)} />
     </div>)}
     </div>
-    <ThreadsSection activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} />
+    {view === "Team" || view === "Inbox" ? <ThreadsSection activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} /> : null}
     <CollapsedBots root={root} scope={scope} onOpen={open} threads={collapsedThreads} bots={shown.map(({ bot, unread, look, current, here, needs }) => ({
       key: bot.key, name: bot.name, pose: look.pose, status: look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · "), needs, unread, working: look.tone === "busy", current, here, threadId: bot.current,
     }))} />

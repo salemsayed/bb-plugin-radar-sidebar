@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useState, useMemo, useSyncExternalStore } from "react";
+import { workBoard, type WorkBoard } from "./work";
 import { useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { botsCalls, desksCalls, type PluginCaller } from "./calls";
-import { createFeed } from "./feed";
+import { createFeed, inboxStatus } from "./feed";
 import { placeWithin, type FindPlace } from "./place";
 import { browserHost, createPoller } from "./poller";
 import { rosterOf, type RosterBot } from "./roster";
@@ -43,9 +44,21 @@ function syncDirectory(): void {
   }, () => undefined).finally(() => { directoryLoading = false; });
 }
 
+function questionThreads(data: ReturnType<typeof botsFeed.get>["data"]) {
+  return JSON.stringify(data?.bots.flatMap(bot => bot.open.map(item => item.asker)).sort());
+}
+
+let deskQuestions: string | undefined;
 const poller = createPoller(browserHost(), () => {
-  void botsFeed.check().then(syncDirectory);
   void desksFeed.check();
+  void botsFeed.check().then(() => {
+    syncDirectory();
+    const data = botsFeed.get().data;
+    if (!data) return;
+    const next = questionThreads(data);
+    if (deskQuestions !== undefined && next !== deskQuestions) void desksFeed.check(true);
+    deskQuestions = next;
+  });
 });
 
 export const writes = createWrites({
@@ -88,6 +101,7 @@ export function waitingThreads(threads: readonly PluginSidebarThread[]): WaitThr
 export interface LiveWaits {
   waits: Waits;
   ready: boolean;
+  checking?: string | null;
   stale: { since: number | null } | null;
   writing: ReturnType<typeof writes.get>;
   run: typeof writes.run;
@@ -103,12 +117,38 @@ export function useWaits({ enabled = true, threads = NO_THREADS, bot = null, now
     [overview.data, queue.data, threads, writing.holds, now, bot],
   );
   const staleFeed = overview.stale ? overview : queue.stale ? queue : null;
+  const checking = inboxStatus(overview.status, queue.status, queue.data !== null);
   return {
     waits,
-    ready: overview.status !== "loading",
+    checking,
+    ready: !checking,
     stale: staleFeed ? { since: staleFeed.okAt } : null,
     writing,
     run: writes.run,
     place,
   };
+}
+
+export function useWorkBoard() {
+  const { overview } = useBotsLive();
+  const [board, setBoard] = useState<WorkBoard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const version = overview.data?.version;
+  useEffect(() => {
+    if (version === undefined) return;
+    let valid = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    caller.plugins.callRpc({ pluginId: "bots", method: "work.board", input: null, outputSchema: workBoard }).then(data => {
+      if (!valid) return;
+      setBoard(data);
+      setError(null);
+    }, () => {
+      if (!valid) return;
+      setError("Couldn't update assignments and decisions. Retrying…");
+      timer = setTimeout(() => setRetry(value => value + 1), 15000);
+    });
+    return () => { valid = false; clearTimeout(timer); };
+  }, [version, retry]);
+  return { overview: overview.data, board, loading: !board, error: overview.status === "failing" ? "Couldn't refresh bots." : error };
 }

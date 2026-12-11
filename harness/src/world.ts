@@ -48,14 +48,14 @@ function place(state: World, input: { id: string; thread?: string }): { thread: 
   return { thread: NAMED_THREAD.exec(JSON.stringify(item.body))?.[1] ?? item.asker, seq: 42 };
 }
 
-function write(state: World, method: string, input: { id: string; answer?: string }): { item: ItemInput } {
+function write(state: World, method: string, input: { id: string; answer?: string; until?: number | null }): { item: ItemInput } {
   const { list, at, row } = findItem(state, input.id);
   const current = list[at]!;
   list.splice(at, 1);
   state.overview.version += 1;
   if (method === "item.answer") return { item: { ...current, state: "answered", answer: input.answer ?? "", closedBy: "card", closedAt: state.now } };
   if (method === "item.later") {
-    const later = { ...current, state: "later" as const, laterUntil: state.now + 19 * 3_600_000 };
+    const later = { ...current, state: "later" as const, laterUntil: input.until === undefined ? state.now + 19 * 3_600_000 : input.until };
     (row.later as ItemInput[]).push(later);
     return { item: later };
   }
@@ -71,11 +71,15 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
   const state = currentWorld();
   state.calls.push({ plugin, method, input });
   if (plugin === "bots") {
+    if (method === "work.board") return { version: state.overview.version, work: [
+      { id: "demo", bot: "work", thread: "thr_demo", revision: 1, title: "Office installation", note: "Waiting for a date from the supplier", phase: "waiting", at: state.now - 9000000, due: state.now - 3600000, evidence: null, dependency: null },
+      { id: "result", bot: "store", thread: "thr_result", revision: 4, title: "Reconcile returns", note: "12 of 12 matched", phase: "completed", at: state.now - 600000, due: null, evidence: "Checked against carrier receipts", dependency: null }
+    ], results: [] };
     if (method === "overview.version") return { version: state.overview.version };
     if (method === "overview") return state.overview;
     if (method === "directory.list") return { bots: state.directory };
     if (method === "item.place") return place(state, input as { id: string; thread?: string });
-    if (method.startsWith("item.")) return write(state, method, input as { id: string; answer?: string });
+    if (method.startsWith("item.")) return write(state, method, input as { id: string; answer?: string; until?: number | null });
   }
   if (plugin === "desks") {
     if (!state.desks) throw new Error("Unknown plugin desks");

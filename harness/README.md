@@ -25,3 +25,5 @@ npm run shoot -- --out shots
 - Query options: `view=phone|desktop`, `theme=dark`, `panel=open` opens the focus bot's work panel, `surface=tab` shows the Bot tab, `surface=lane` the thread list's lane, `surface=crew` the whole thread list, `width=320` sets the sidebar width, `settings={"twoLineTitles":true}` sets plugin settings.
 - The clock is frozen at Thu 12 Nov 2026, 13:40 Cairo (`src/clock.ts`), so screenshots are comparable between runs.
 - `theme/bb.css` is bb's own base layer, theme variables and Inter, captured from a running bb. After a bb update run `npm run theme` (reads `BB_SERVER_URL`, default `http://127.0.0.1:38886`; read-only).
+
+Run `node work.mjs /tmp/radar-work-shots` for assertions and screenshots at 320, 390 and 1280 pixels. The desk-only scenario accepts `deskRead=hold` or `deskRead=error` to test incomplete data. Dispatch the window event `releaseDesk` to finish a held read. The fixture never contacts a bot.

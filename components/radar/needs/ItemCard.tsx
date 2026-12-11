@@ -13,12 +13,12 @@ import { QuestionForm } from "./QuestionForm";
 const LATER: SwipeActionView = { id: "snooze", label: "Later", icon: "Clock", removes: false };
 const DONE: SwipeActionView = { id: "done", label: "Done", icon: "Check", removes: false };
 const SEEN: SwipeActionView = { id: "done", label: "Seen", icon: "Check", removes: false };
-const LATER_TITLE = "Hides it until 09:00 tomorrow";
+
 
 export interface CardActions {
   busy: ItemWrite | undefined;
   error: string | undefined;
-  run(action: ItemWrite, answer?: string): void;
+  run(action: ItemWrite, answer?: string, until?: number | null): void;
   openThread(threadId: string, messageSeq?: number): void;
   openAsked(): void;
 }
@@ -135,10 +135,21 @@ function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions }: {
 
 function Foot({ item, actions }: { item: Item; actions: CardActions }) {
   const busy = actions.busy !== undefined;
-  return <footer className="rw-foot">
-    {item.state === "later" ? null : <button type="button" className="rw-link" disabled={busy} title={LATER_TITLE} onClick={() => actions.run("later")}>Later</button>}
+  const [choosing, choose] = useState(false);
+  const [date, setDate] = useState("");
+  const until = Date.parse(date);
+  return <>
+    {choosing ? <div className="rw-schedule">
+      <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("later")}>Tomorrow at 9 Cairo</button>
+      <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("later", undefined, Date.now() + 7 * 86400000)}>In a week</button>
+      <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("later", undefined, null)}>Park without reminder</button>
+      <label>Local time<input type="datetime-local" value={date} onChange={event => setDate(event.target.value)} /></label>
+      <button type="button" className="rw-link" disabled={busy || !(until > Date.now())} onClick={() => actions.run("later", undefined, until)}>Set time</button>
+    </div> : null}
+    <footer className="rw-foot">
+    <button type="button" className="rw-link" aria-expanded={choosing} disabled={busy} onClick={() => choose(!choosing)}>{choosing ? "Cancel" : item.state === "later" ? "Reschedule" : "Later"}</button>
     <button type="button" className="rw-link rw-quiet" onClick={actions.openAsked}>Open chat</button>
-  </footer>;
+  </footer></>;
 }
 
 function OpenQuestion({ item, actions }: { item: Question; actions: CardActions }) {

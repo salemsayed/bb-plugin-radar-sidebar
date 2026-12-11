@@ -9,6 +9,14 @@ export interface FeedState<T> {
   stale: boolean;
 }
 
+export function inboxStatus(bots: FeedStatus, desks: FeedStatus, knownDesks: boolean): string | null {
+  if (bots === "failing" || bots === "absent") return "Couldn't check questions. Retrying…";
+  if (desks === "failing" || (desks === "absent" && knownDesks)) return "Couldn't check desks. Retrying…";
+  if (bots === "loading") return "Checking for questions…";
+  if (desks === "loading") return "Checking desks…";
+  return null;
+}
+
 export interface FeedSource<T> {
   version(): Promise<number>;
   read(version: number): Promise<{ data: T; version: number }>;

@@ -11,6 +11,24 @@ export function focusOf(groups: readonly WaitGroup[], picked: Picked): Focus {
   return { open: rows.find(row => row.item.kind === "question" && !row.bot.private)?.id ?? null, folds: true };
 }
 
+export function inboxGroups(groups: readonly WaitGroup[]): WaitGroup[] {
+  const score = (group: WaitGroup) => {
+    let tier = 4;
+    let oldest = Infinity;
+    for (const row of group.rows) {
+      const rank = row.kind === "desk" ? 1 : row.hold || row.item.state === "withdrawn" ? 3 : row.item.kind === "question" ? 0 : 2;
+      if (rank > tier) continue;
+      const at = row.kind === "desk" ? row.desk.updatedAt : row.item.openedAt;
+      oldest = rank < tier ? at : Math.min(oldest, at);
+      tier = rank;
+    }
+    return { tier, oldest };
+  };
+  return groups.map(group => ({ group, ...score(group) }))
+    .sort((a, b) => a.tier - b.tier || a.oldest - b.oldest)
+    .map(entry => entry.group);
+}
+
 export const STACK_ROWS = 3;
 
 export interface Stack<Row> { rows: readonly Row[]; more: number; folds: boolean }

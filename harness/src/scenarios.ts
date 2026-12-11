@@ -171,6 +171,9 @@ const shelf: Sketch = {
 };
 
 export const SCENARIOS: Scenario[] = [
+  { id: "desk-only", title: "Desk only", look: "An approval is the only item.", sketch: {
+    focus: "bricks", bots: { bricks: { desks: [{ title: "Reply to Ahmed about the delivery date", summary: "Draft ready: delivery moves to Tuesday", label: "needs-you", at: ago(50 * MINUTE) }] } }
+  } },
   { id: "needs", title: "Everything that can wait on you", look: "Questions with buttons, an alert, a private bot, a closed row, desks, a waiting thread, handoffs and Later.", sketch: needs },
   { id: "quiet", title: "Nothing waits on you", look: "Empty list, running workers and a chatting bot.", sketch: quiet },
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },

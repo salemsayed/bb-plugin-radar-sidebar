@@ -14,11 +14,11 @@ export interface WritesState {
 export interface Writes {
   get(): WritesState;
   subscribe(listener: () => void): () => void;
-  run(id: string, action: ItemWrite, answer?: string): Promise<Item | null>;
+  run(id: string, action: ItemWrite, answer?: string, until?: number | null): Promise<Item | null>;
 }
 
 export interface WritesDeps {
-  write(action: ItemWrite, id: string, answer?: string): Promise<Item>;
+  write(action: ItemWrite, id: string, answer?: string, until?: number | null): Promise<Item>;
   written(): void;
   now(): number;
   later(ms: number, run: () => void): void;
@@ -51,13 +51,13 @@ export function createWrites(deps: WritesDeps): Writes {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    async run(id, action, answer) {
+    async run(id, action, answer, until) {
       const words = answer?.trim() ?? "";
       if (state.busy.has(id) || state.holds.has(id)) return null;
       if (action === "answer" && words === "") return null;
       change({ busy: new Map(state.busy).set(id, action), errors: without(state.errors, id) });
       try {
-        const item = await deps.write(action, id, action === "answer" ? words : undefined);
+        const item = await deps.write(action, id, action === "answer" ? words : undefined, until);
         if (action !== "reopen") {
           const hold: Hold = { item, action, until: deps.now() + HOLD_MS };
           change({ holds: new Map(state.holds).set(id, hold) });

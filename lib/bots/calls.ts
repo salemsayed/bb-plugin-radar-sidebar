@@ -16,7 +16,7 @@ export interface BotsCalls {
   version(): Promise<number>;
   overview(): Promise<Overview>;
   directory(): Promise<DirectoryBot[]>;
-  write(action: ItemWrite, id: string, answer?: string): Promise<Item>;
+  write(action: ItemWrite, id: string, answer?: string, until?: number | null): Promise<Item>;
   place(id: string, thread?: string): Promise<Place>;
 }
 
@@ -33,8 +33,8 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
     version: async () => (await call("overview.version", null, version)).version,
     overview: () => call("overview", null, overview),
     directory: async () => (await call("directory.list", null, directory)).bots,
-    write: async (action, id, answer) => {
-      const input: Json = action === "answer" ? { id, answer: answer ?? "" } : { id };
+    write: async (action, id, answer, until) => {
+      const input: Json = action === "answer" ? { id, answer: answer ?? "" } : action === "later" && until !== undefined ? { id, until } : { id };
       return (await call(WRITE_METHOD[action], input, itemResult)).item;
     },
     place: (id, thread) => call("item.place", thread === undefined ? { id } : { id, thread }, place),

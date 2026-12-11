@@ -215,3 +215,27 @@ test("a list with one open item shows it open with nothing to fold", async () =>
   assert.equal(markup.match(/class="rw-card"/g)?.length, 1);
   assert.doesNotMatch(markup, /rw-peek|rw-fold/);
 });
+
+test("all-clear waits for both feeds, tolerates missing optional desks and signals failed refresh", async () => {
+  const { inboxStatus } = await import("../lib/bots/feed");
+  for (const bots of ["loading","ready","absent","failing"] as const) {
+    for (const desks of ["loading","ready","absent","failing"] as const) {
+      for (const known of [true,false]) {
+        assert.equal(inboxStatus(bots, desks, known) === null, bots === "ready" && (desks === "ready" || (desks === "absent" && !known)));
+      }
+    }
+  }
+});
+
+test("work view masks private records and orders overdue work first", async () => {
+  const { workRows, workBoard } = await import("../lib/bots/work");
+  const env = setup();
+  await env.check();
+  const data = env.bots.get().data!;
+  const work = { thread: "thr_test", title: PRIVATE_TEXT, note: PRIVATE_TEXT, evidence: null, at: T, due: T - 10, dependency: null, phase: "active", revision: 1 };
+  const board = workBoard.parse({ work: [{ ...work, bot: "personal", id: "p" }, { ...work, id: "w", bot: "work", due: T + 10, title: "Test", note: "Started" }], results: [], version: 1 });
+  const rows = workRows(data, board, T);
+  assert.equal(rows[0]?.id, "p");
+  assert.ok(rows[0]?.risk);
+  assert.equal(JSON.stringify(rows).includes(PRIVATE_TEXT), false);
+});

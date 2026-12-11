@@ -10,6 +10,11 @@ const sdk = {
   plugins: {
     async callRpc<T>({ pluginId, method, input, outputSchema }: RpcCall<T>): Promise<T> {
       await new Promise(resolve => setTimeout(resolve, 20));
+      if (pluginId === "desks" && method === "queue") {
+        const mode = new URLSearchParams(location.search).get("deskRead");
+        if (mode === "hold") await new Promise<void>(resolve => window.addEventListener("releaseDesk", () => resolve(), { once: true }));
+        if (mode === "error") throw new Error("Temporary unavailable");
+      }
       const answer = answerRpc(pluginId, method, input);
       return outputSchema ? outputSchema.parse(answer) : answer as T;
     },

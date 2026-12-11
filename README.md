@@ -382,3 +382,7 @@ One list, grouped by bot in the bots' order:
 The heading count is exactly the rows shown, a row in its three-second receipt included. Bot rows, the Bot work action, bot shortcuts and hover cards count from the same read. With `botsSwitch` the list sits at the top of the Bots sidebar; with `needsYouLane` it is the lane at the top of the thread list, folded to "Needs you · N" in the All view and remembered per client (`radar-sidebar:needs-lane-open:v1`).
 
 Running work in a bot's row and panel comes from bb's own sidebar threads.
+
+### Bot views
+
+Inbox orders bot groups by questions, desks, alerts and receipts. Groups at the same priority are sorted oldest first. Tap a face to open chat. Team shows the full rows and work menus. Parked questions have no reminder. Later returns scheduled questions. Live lists active assignments, handoffs and visible workers. Results includes finished assignments and the last 100 closed items, with decisions labelled separately. Both views support text search. Opening a row goes to its thread.
