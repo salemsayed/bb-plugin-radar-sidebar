@@ -1,4 +1,4 @@
-import { ViewSwitch, WorkViews, type View } from "./WorkViews";
+import { FollowThrough, ViewSwitch, WorkViews, type View } from "./WorkViews";
 import type { PanelAnchor } from "./panel/BotWorkPanel";
 import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/PanelSelection";
 import { useThreadClaims } from "./useThreadClaims";
@@ -229,6 +229,7 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
   return <div className="stage" ref={root}>
     <ViewSwitch view={view} choose={choose} count={live.waits.count} />
     {view === "Live" || view === "Results" ? <WorkViews key={view} view={view} rows={rows} now={now} open={open} /> : null}
+    {view === "Inbox" ? <FollowThrough now={now} show={() => choose("Live")} /> : null}
     <div className="stage-needs-slot" ref={slot} hidden={view !== "Inbox"}><div ref={slotInner}>
       <WaitsList prioritize heading={false} live={live} now={now} nav={nav} className="stage-waits" />
     </div></div>

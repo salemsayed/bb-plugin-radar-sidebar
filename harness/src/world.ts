@@ -71,10 +71,10 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
   const state = currentWorld();
   state.calls.push({ plugin, method, input });
   if (plugin === "bots") {
-    if (method === "work.board") return { version: state.overview.version, work: [
+    if (method === "work.active" || method === "work.board") return { version: state.overview.version, work: new URLSearchParams(location.search).get("work") === "demo" ? [
       { id: "demo", bot: "work", thread: "thr_demo", revision: 1, title: "Office installation", note: "Waiting for a date from the supplier", phase: "waiting", at: state.now - 9000000, due: state.now - 3600000, evidence: null, dependency: null },
       { id: "result", bot: "store", thread: "thr_result", revision: 4, title: "Reconcile returns", note: "12 of 12 matched", phase: "completed", at: state.now - 600000, due: null, evidence: "Checked against carrier receipts", dependency: null }
-    ], results: [] };
+    ] : [], results: [] };
     if (method === "overview.version") return { version: state.overview.version };
     if (method === "overview") return state.overview;
     if (method === "directory.list") return { bots: state.directory };

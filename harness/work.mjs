@@ -29,14 +29,14 @@ try {
     };
     await show("desk-only&deskRead=hold");
     await page.getByText("Checking desks…").waitFor();
-    assert.equal(await page.getByText("Nothing waits on you.").count(), 0);
+    assert.equal(await page.getByText(/Nothing waits on you|No decisions waiting/).count(), 0);
     await shot("pending");
     await page.evaluate(() => window.dispatchEvent(new Event("releaseDesk")));
     await page.locator(".rw-desk").waitFor();
     await shot("ready");
     await show("desk-only&deskRead=error");
     await page.getByText("Couldn't check desks.", {exact:false}).waitFor();
-    assert.equal(await page.getByText("Nothing waits on you.").count(), 0);
+    assert.equal(await page.getByText(/Nothing waits on you|No decisions waiting/).count(), 0);
     await show("no-desks");
     assert.equal(await page.getByText("Couldn't check desks.", {exact:false}).count(), 0);
     for (const s of ["quiet","rtl","shelf","pile","needs"]) {
@@ -45,10 +45,18 @@ try {
       if (s === "shelf") {
         await page.getByText("Parked · no reminder", {exact:false}).click();
         assert.equal(await page.locator('[data-row="later"]').count(), 4);
+        await page.getByText("One at a time").click();
+        assert.equal(await page.locator('[data-row="later"]').count(), 1);
+        await page.getByText("Next", {exact:true}).click();
+        await page.getByText("2 of 4").waitFor();
+        await page.getByRole("searchbox").fill("stock export");
+        await page.getByText("1 of 1").waitFor();
+        await shot("review");
       }
     }
+    await show("needs&work=demo");
     const nav = page.locator(".work-switch");
-    await nav.getByText("Live").click();
+    await page.locator(".work-attention").click();
     await page.getByText("Office installation").waitFor();
     await shot("live");
     await nav.getByText("Results").click();

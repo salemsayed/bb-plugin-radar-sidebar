@@ -239,3 +239,19 @@ test("work view masks private records and orders overdue work first", async () =
   assert.ok(rows[0]?.risk);
   assert.equal(JSON.stringify(rows).includes(PRIVATE_TEXT), false);
 });
+
+test("turn outcomes stay separate from completed assignments and open the true delivery thread", async () => {
+  const { workRows, workBoard } = await import("../lib/bots/work");
+  const env = setup();
+  await env.check();
+  const data = env.bots.get().data!;
+  const decision = { ...data.bots.find(b => b.key === "work")!.open[0]!, answer: "Yes", state: "answered" };
+  const labels = { queued: "Queued", sent: "Sent to BB", finished: "Turn finished", failed: "Delivery failed", removed: "Removed from queue", stopped: "Turn stopped" };
+  for (const [state, label] of Object.entries(labels)) {
+    const receipts = [{ id: decision.id, state, thread: "thr_changed", redirected: true, retries: 1 }];
+    const board = workBoard.parse({ version: 1, results: [decision], work: [], receipts });
+    const row = workRows(data, board, T).find(entry => entry.result)!;
+    assert.equal(row.state, label + " · redirected · resent");
+    assert.equal(row.thread, "thr_changed");
+  }
+});

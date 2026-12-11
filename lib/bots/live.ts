@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useSyncExternalStore } from "react";
 import { workBoard, type WorkBoard } from "./work";
 import { useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { botsCalls, desksCalls, type PluginCaller } from "./calls";
+import { botsCalls, desksCalls, isAbsent, type PluginCaller } from "./calls";
 import { createFeed, inboxStatus } from "./feed";
 import { placeWithin, type FindPlace } from "./place";
 import { browserHost, createPoller } from "./poller";
@@ -129,7 +129,7 @@ export function useWaits({ enabled = true, threads = NO_THREADS, bot = null, now
   };
 }
 
-export function useWorkBoard() {
+export function useWorkBoard(results = false) {
   const { overview } = useBotsLive();
   const [board, setBoard] = useState<WorkBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -139,16 +139,28 @@ export function useWorkBoard() {
     if (version === undefined) return;
     let valid = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    caller.plugins.callRpc({ pluginId: "bots", method: "work.board", input: null, outputSchema: workBoard }).then(data => {
+    const refresh = (ms: number) => {
+      timer = setTimeout(() => {
+        if (document.visibilityState === "hidden") refresh(ms);
+        else setRetry(value => value + 1);
+      }, ms);
+    };
+    const read = (method: string) => caller.plugins.callRpc({ pluginId: "bots", method, input: null, outputSchema: workBoard });
+    const load = results ? read("work.board") : read("work.active").catch(cause => {
+      if (!isAbsent(cause)) throw cause;
+      return read("work.board");
+    });
+    load.then(data => {
       if (!valid) return;
       setBoard(data);
+      if (data.receipts.some(entry => entry.state === "queued" || entry.state === "sent")) refresh(5000);
       setError(null);
     }, () => {
       if (!valid) return;
       setError("Couldn't update assignments and decisions. Retrying…");
-      timer = setTimeout(() => setRetry(value => value + 1), 15000);
+      refresh(15000);
     });
     return () => { valid = false; clearTimeout(timer); };
-  }, [version, retry]);
+  }, [version, retry, results]);
   return { overview: overview.data, board, loading: !board, error: overview.status === "failing" ? "Couldn't refresh bots." : error };
 }

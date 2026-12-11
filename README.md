@@ -386,3 +386,5 @@ Running work in a bot's row and panel comes from bb's own sidebar threads.
 ### Bot views
 
 Inbox orders bot groups by questions, desks, alerts and receipts. Groups at the same priority are sorted oldest first. Tap a face to open chat. Team shows the full rows and work menus. Parked questions have no reminder. Later returns scheduled questions. Live lists active assignments, handoffs and visible workers. Results includes finished assignments and the last 100 closed items, with decisions labelled separately. Both views support text search. Opening a row goes to its thread.
+
+Inbox links to Live when a job is blocked or overdue, or a handoff has been open for a day. Parked and Later support local search and one-at-a-time review. Search excludes the text of unrevealed private questions. Results shows the answer delivery status where available. A finished turn does not prove that the assignment succeeded.

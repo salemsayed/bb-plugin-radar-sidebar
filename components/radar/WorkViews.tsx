@@ -15,11 +15,24 @@ export function ViewSwitch({ view, choose, count }: { view: View; choose: (view:
   </nav>;
 }
 
+export function FollowThrough({ now, show }: { now: number; show: () => void }) {
+  const { overview, board, error } = useWorkBoard();
+  if (!overview) return null;
+  const rows = workRows(overview, board, now).filter(row => !row.result);
+  const attention = rows.filter(row => row.risk);
+  if (!attention.length && !error) return null;
+  return <button type="button" className="work-attention" onClick={show}>
+    <span>{attention.length ? <><b>{attention.length} to follow up</b><span>{attention[0]!.owner} · {attention[0]!.state}</span></> : null}
+    {error ? <span>{error}</span> : null}</span>
+    <span aria-hidden="true">→</span>
+  </button>;
+}
+
 export function WorkViews({ view, rows, now, open }: {
   view: "Live" | "Results"; rows: BoardRow[]; now: number; open: (id: string) => void;
 }) {
   const [query, search] = useState("");
-  const { overview, board, loading, error } = useWorkBoard();
+  const { overview, board, loading, error } = useWorkBoard(view === "Results");
   const entries = overview ? workRows(overview, board, now).filter(row => row.result === (view === "Results")) : [];
   if (view === "Live") {
     const tracked = new Set(entries.map(row => row.thread));
