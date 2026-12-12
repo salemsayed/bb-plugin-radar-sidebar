@@ -4,9 +4,16 @@ import { headline } from "./waits";
 
 export const assignment = z.object({
   source: z.string().optional(),
+  handoffId: z.string().optional(),
   id: z.string(), bot: z.string(), title: z.string(), thread: z.string(), note: z.string(),
   revision: z.number(), at: z.number(), due: z.number().nullable(), evidence: z.string().nullable(),
   dependency: z.string().nullable(), phase: z.enum(["active", "waiting", "blocked", "completed", "cancelled"]),
+});
+export const historyEntry = assignment.extend({
+  replies: z.array(z.object({
+    id: z.string(), thread: z.string(), at: z.number(), responder: z.string().nullable(), responderKey: z.string().nullable(),
+    request: z.string(), answer: z.string(),
+  })).optional(),
 });
 const receipt = z.object({
   id: z.string(), thread: z.string(), state: z.enum(["queued", "sent", "finished", "stopped", "removed", "failed"]),
@@ -27,6 +34,7 @@ export type WorkRow = {
   detail?: string; evidence?: string | null; link?: string | null; hidden?: boolean;
   revision?: number; original?: { thread: string; seq: number };
   receipt?: z.infer<typeof receipt>; source?: string; responder?: string; terms?: string;
+  handoffId?: string; requestedBy?: string; related?: WorkRow[];
   at: number; due?: number | null; risk?: boolean; result: boolean;
 };
 
@@ -46,7 +54,7 @@ export function itemWords(item: Item): string {
     ...item.body.fields.flatMap(field => [field.label, ...field.options])] : [];
   const body = detailOf(item);
   const singleLine = /[\r\n]/.test(body) ? body.replace(/[\r\n]/g, "") : "";
-  return [body, item.askerTitle, item.answer, ...extra, singleLine].filter(Boolean).join(" ");
+  return [body, item.askerTitle, item.answer, item.replyWait?.name, item.replyWait?.excerpt, ...extra, singleLine].filter(Boolean).join(" ");
 }
 
 export function workRows(overview: Overview, board: WorkBoard | null, now: number): WorkRow[] {
@@ -58,7 +66,7 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     for (const handoff of bot.owes) {
       const visible = !bot.private && publicBot(handoff.bot);
       const old = now - handoff.openedAt >= 86400000;
-      rows.push({ id: handoff.id, bot: bot.key, kind: "handoff", hidden: !visible,
+      rows.push({ id: handoff.id, bot: bot.key, kind: "handoff", hidden: !visible, requestedBy: visible ? handoff.bot : undefined,
         detail: visible && handoff.kind === "handoff" ? handoff.body.request : "", source: visible ? handoff.asker : undefined,
         thread: bot.chat, owner: bot.name, title: visible ? headline(handoff) : "Private handoff",
         text: visible ? "From " + bots.get(handoff.bot)!.name : "", state: old ? "Waiting over a day" : "Handoff",
@@ -71,9 +79,10 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     const result = job.phase === "completed" || job.phase === "cancelled";
     const late = !result && job.due !== null && job.due <= now;
     const linked = job.dependency && waiting.has(job.dependency);
-    const state = late ? "Overdue" : linked && !result ? "Waiting on an item" : job.phase;
-    const original = owner.private ? null : /^(thr_[a-z0-9]+):(\d+)$/i.exec(job.source ?? "");
+    const state = late ? "Overdue" : linked && !result && job.phase !== "blocked" ? "Waiting on an item" : job.phase;
+    const original = owner.private ? null : /^(thr_[a-z0-9_]+):(\d+)$/i.exec(job.source ?? "");
     rows.push({ id: job.id, revision: job.revision,
+      handoffId: owner.private ? undefined : job.handoffId,
       original: original ? { thread: original[1]!, seq: Number(original[2]) } : undefined, bot: owner.key, kind: "work", hidden: owner.private, link: job.dependency,
       evidence: owner.private ? null : job.evidence, detail: owner.private ? "" : job.note, thread: job.thread, owner: owner.name, title: owner.private ? "Private assignment" : job.title,
       text: owner.private ? "" : [job.note, job.evidence].filter(Boolean).join(" · "), state, at: job.at,
@@ -86,6 +95,7 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     const sent = receipts.get(decision.id);
     const status = sent ? [delivery[sent.state], sent.redirected ? "redirected" : "", sent.retries ? "resent" : ""].filter(Boolean).join(" · ") : null;
     rows.push({ id: decision.id, bot: owner.key, kind: "decision", hidden: owner.private, receipt: sent,
+      requestedBy: !owner.private && decision.state === "answered" && decision.kind !== "alert" ? owner.key : undefined,
       responder: decision.kind === "handoff" ? bots.get(decision.waitsOn)?.name : undefined,
       detail: owner.private ? "" : detailOf(decision), terms: owner.private ? "" : itemWords(decision),
       risk: sent && (sent.state === "failed" || sent.state === "removed" || sent.state === "stopped"),

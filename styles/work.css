@@ -11,6 +11,14 @@
 .rw-schedule button { min-height: 36px; text-align: start; }
 .rw-schedule label { font-size: 12px; color: var(--muted-foreground); }
 .rw-schedule input { display: block; margin-top: 4px; }
+.rw-schedule { grid-template-columns: minmax(0, 1fr); }
+.rw-schedule .rw-on-reply { min-height: 48px; overflow-wrap: anywhere; text-decoration: none; }
+.rw-on-reply small { display: block; font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+.rw-update, .rw-update p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rw-update { font-size: 13px; line-height: 19px; }
+.rw-update b { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.rw-update > .rw-link { margin-inline-start: 10px; min-height: 36px; }
+.rw-why summary { cursor: pointer; min-block-size: 28px; line-height: 28px; }
 .rw-review { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; }
 .rw-review .rw-input { width: 100%; }
 .rw-review button { min-height: 36px; }

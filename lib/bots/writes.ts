@@ -1,4 +1,4 @@
-import { ItemChanged, type ItemWrite } from "./calls";
+import { ItemChanged, type ItemWrite, type Reminder } from "./calls";
 import type { Item } from "./shapes";
 
 export const HOLD_MS = 3_000;
@@ -14,12 +14,12 @@ export interface WritesState {
 export interface Writes {
   get(): WritesState;
   subscribe(listener: () => void): () => void;
-  run(id: string, action: ItemWrite, answer?: string, until?: number | null, before?: Item): Promise<Item | null>;
+  run(id: string, action: ItemWrite, answer?: string, until?: Reminder, before?: Item): Promise<Item | null>;
   undo(id: string): Promise<Item | null>;
 }
 
 export interface WritesDeps {
-  write(action: ItemWrite, id: string, answer?: string, until?: number | null, before?: Item): Promise<Item>;
+  write(action: ItemWrite, id: string, answer?: string, until?: Reminder, before?: Item): Promise<Item>;
   written(): void;
   now(): number;
   later(ms: number, run: () => void): void;
@@ -54,7 +54,7 @@ export function createWrites(deps: WritesDeps): Writes {
     });
   }
 
-  async function send(id: string, action: ItemWrite, answer?: string, until?: number | null, before?: Item, undoing = false) {
+  async function send(id: string, action: ItemWrite, answer?: string, until?: Reminder, before?: Item, undoing = false) {
     const words = answer?.trim() ?? "";
     if (state.busy.has(id) || (!undoing && state.holds.has(id))) return null;
     if (action === "answer" && words === "") return null;
@@ -89,7 +89,10 @@ export function createWrites(deps: WritesDeps): Writes {
       if (!entry?.before || entry.action !== "later" || entry.conflict || entry.until <= deps.now()) return Promise.resolve(null);
       const { before, item } = entry;
       const scheduled = before.state === "later" && (before.laterUntil === null || before.laterUntil > deps.now());
-      return scheduled ? send(id, "later", undefined, before.laterUntil, item, true) : send(id, "reopen", undefined, undefined, item, true);
+      if (!scheduled) return send(id, "reopen", undefined, undefined, item, true);
+      const reminder = before.replyWait?.status === "armed" && before.laterUntil !== null
+        ? { onReply: before.replyWait.handoff, until: before.laterUntil } : before.laterUntil;
+      return send(id, "later", undefined, reminder, item, true);
     },
   };
 }

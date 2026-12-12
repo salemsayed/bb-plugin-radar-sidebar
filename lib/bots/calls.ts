@@ -11,6 +11,7 @@ export interface PluginCaller {
 }
 
 export type ItemWrite = "answer" | "later" | "seen" | "reopen";
+export type Reminder = number | null | { onReply: string; until?: number };
 
 export class ItemChanged extends Error {
   constructor(readonly current: Item) { super("This item changed elsewhere."); }
@@ -20,7 +21,7 @@ export interface BotsCalls {
   version(): Promise<number>;
   overview(): Promise<Overview>;
   directory(): Promise<DirectoryBot[]>;
-  write(action: ItemWrite, id: string, answer?: string, until?: number | null, before?: Item): Promise<Item>;
+  write(action: ItemWrite, id: string, answer?: string, until?: Reminder, before?: Item): Promise<Item>;
   place(id: string, thread?: string): Promise<Place>;
 }
 
@@ -38,8 +39,18 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
     overview: () => call("overview", null, overview),
     directory: async () => (await call("directory.list", null, directory)).bots,
     write: async (action, id, answer, until, before) => {
-      const input: Json = action === "answer" ? { id, answer: answer ?? "" } : action === "later" && until !== undefined ? { id, until } : { id };
-      if (before) input.expected = { state: before.state, openedAt: before.openedAt, laterUntil: before.laterUntil };
+      const input: Json = { id };
+      if (action === "answer") input.answer = answer ?? "";
+      if (action === "later" && until !== undefined) {
+        if (until !== null && typeof until === "object") {
+          input.onReply = until.onReply;
+          if (until.until !== undefined) input.until = until.until;
+        } else input.until = until;
+      }
+      if (before) input.expected = {
+        state: before.state, openedAt: before.openedAt, laterUntil: before.laterUntil,
+        ...(before.replyWait && { replyRevision: before.replyWait.revision }),
+      };
       const result = await call(WRITE_METHOD[action], input, itemResult);
       if (result.changedElsewhere) throw new ItemChanged(result.item);
       return result.item;

@@ -28,6 +28,10 @@ const itemBase = {
   askerTitle: nullableText,
   state: z.enum(["open", "later", "answered", "withdrawn"]),
   laterUntil: time.nullable().default(null),
+  replyWait: z.object({
+    handoff: text, name: text, revision: z.number(), excerpt: nullableText, truncated: z.literal(true).optional(),
+    status: z.enum(["offered", "armed", "elapsed", "answered", "withdrawn"]),
+  }).optional(),
   answer: nullableText,
   closedBy: nullableText,
   seenAt: time.nullable().default(null),

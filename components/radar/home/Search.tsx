@@ -60,7 +60,8 @@ export function SearchResults({ timeline, query, context, owners, loose, loading
   const match = ({ words }: { words: string }) => matches(words, terms);
   const bots = records.bots.filter(match);
   const items = records.items.filter(match);
-  const activity = records.activity.filter(match);
+  const linked = new Set(items.flatMap(({ row }) => row.kind === "item" && row.job && !row.job.risk ? [row.job.id] : []));
+  const activity = records.activity.filter(entry => !linked.has(entry.row.id) && match(entry));
   const covered = new Set(records.items.flatMap(({ row }) => row.kind === "thread" ? [row.threadId] : []));
   const threads = records.threads.filter(({ thread }) => !covered.has(thread.id)).filter(match);
   const handles = new Set([...items, ...activity].map(({ row }) => row.id));

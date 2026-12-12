@@ -64,16 +64,28 @@ function place(state: World, input: { id: string; thread?: string }): { thread: 
   return { thread: NAMED_THREAD.exec(JSON.stringify(item.body))?.[1] ?? item.asker, seq: 42 };
 }
 
-function write(state: World, method: string, input: { id: string; answer?: string; until?: number | null; expected?: Pick<ItemInput, "state" | "laterUntil" | "openedAt"> }): { item: ItemInput; changedElsewhere?: true } {
+interface Write {
+  id: string; answer?: string; until?: number | null; onReply?: string;
+  expected?: Pick<ItemInput, "state" | "laterUntil" | "openedAt"> & { replyRevision?: number };
+}
+
+function write(state: World, method: string, input: Write): { item: ItemInput; changedElsewhere?: true } {
   const { list, at, row } = findItem(state, input.id);
   const current = list[at]!;
-  if (input.expected && (input.expected.state !== current.state || input.expected.laterUntil !== current.laterUntil || input.expected.openedAt !== current.openedAt)) {
+  const wait = current.replyWait;
+  if (input.expected && (input.expected.state !== current.state || input.expected.laterUntil !== current.laterUntil ||
+    input.expected.openedAt !== current.openedAt || input.expected.replyRevision !== wait?.revision)) {
     return { item: current, changedElsewhere: true };
+  }
+  if (input.onReply && (input.onReply !== wait?.handoff || input.until === null || !input.expected)) throw new Error("Missing handoff");
+  if (wait && (method === "item.later" || method === "item.reopen")) {
+    const status = wait.status === "answered" || wait.status === "withdrawn" ? wait.status : input.onReply ? "armed" : "offered";
+    current.replyWait = { ...wait, revision: wait.revision + 1, status };
   }
   list.splice(at, 1);
   state.overview.version += 1;
   if (method === "item.answer") {
-    const item = { ...current, state: "answered" as const, answer: input.answer ?? "", closedBy: "card", closedAt: state.now };
+    const item = { ...current, replyWait: undefined, state: "answered" as const, answer: input.answer ?? "", closedBy: "card", closedAt: state.now };
     state.board ??= { work: [], results: [], receipts: [] };
     state.board.results.unshift(item);
     state.board.receipts.unshift({ id: item.id, state: "finished", thread: item.asker, redirected: false, retries: 0 });
@@ -111,7 +123,7 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
     if (method === "overview") return state.overview;
     if (method === "directory.list") return { bots: state.directory };
     if (method === "item.place") return place(state, input as { id: string; thread?: string });
-    if (method.startsWith("item.")) return write(state, method, input as { id: string; answer?: string; until?: number | null });
+    if (method.startsWith("item.")) return write(state, method, input as Write);
   }
   if (plugin === "desks") {
     if (!state.desks) throw new Error("Unknown plugin desks");

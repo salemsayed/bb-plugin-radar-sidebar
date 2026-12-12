@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
-import type { ItemWrite } from "@/lib/bots/calls";
+import type { ItemWrite, Reminder } from "@/lib/bots/calls";
 import { focusOf, inboxGroups, stackOf, type Picked } from "@/lib/bots/folds";
 import type { LiveWaits } from "@/lib/bots/live";
 import { opensAtPlace, opensWhereAsked } from "@/lib/bots/place";
@@ -28,7 +28,7 @@ export function cardActions({ writing, run, place, undo }: LiveWaits, nav: Waits
     busy: writing.busy.get(id),
     error: writing.errors.get(id),
     undo: undo ? () => { void undo(id); } : undefined,
-    run: (action: ItemWrite, answer?: string, until?: number | null) => {
+    run: (action: ItemWrite, answer?: string, until?: Reminder) => {
       void run(id, action, answer, until, item).then(result => {
         if (action === "reopen" && result?.state === "open") nav.restored?.(result.id);
       });

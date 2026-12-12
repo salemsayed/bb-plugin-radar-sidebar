@@ -15,6 +15,8 @@ import type { ItemRow } from "@/lib/bots/waits";
 import { BotFace } from "../BotFace";
 import { shortBotName } from "../bots";
 import { ItemCard, ItemSwipe } from "../needs/ItemCard";
+import { replyDeadline } from "../needs/reminder";
+import { JobHistory } from "./JobHistory";
 import { DeskTitle } from "../needs/DeskTitle";
 import { cardActions, type WaitsNavigation } from "../needs/WaitsList";
 
@@ -27,7 +29,7 @@ export interface ReviewContext {
 function RowLabel({ row, now }: { row: ReviewRow; now: number }) {
   const title = reviewTitle(row);
   const owner = "bot" in row ? shortBotName(row.bot.name) : null;
-  const note = row.kind === "item" && row.item.laterUntil ? "Scheduled " + clock(row.item.laterUntil, now) :
+  const note = row.kind === "item" && row.item.laterUntil ? replyDeadline(row.item, now, row.bot.private) ?? "Scheduled " + clock(row.item.laterUntil, now) :
     row.kind === "desk" && !row.bot.private && row.desk.summary ? row.desk.summary : reviewState(row);
   return <>
     {"bot" in row ? <BotFace botKey={row.bot.key} name={row.bot.name} size={24} /> : null}
@@ -53,6 +55,7 @@ function Destination({ row, context }: { row: Exclude<ReviewRow, ItemRow>; conte
 function Decision({ row, context, close }: { row: ItemRow; context: ReviewContext; close?: () => void }) {
   const [shown, reveal] = useState(false);
   return <ItemCard row={row} now={context.now} actions={cardActions(context.live, context.nav)(row)}
+    history={row.job ? <JobHistory key={row.job.id} row={row.job} now={context.now} open={context.nav.openThread} /> : null}
     hidden={row.bot.private && !shown} onReveal={() => reveal(true)} fold={close ? { open: true, toggle: close } : null} />;
 }
 
@@ -139,10 +142,13 @@ export function LaterToggle({ rows, now, open, waiting, toggle }: { rows: ItemRo
     <HugeiconsIcon icon={ArrowLeft01Icon} aria-hidden="true" />
     <span>{waiting ? "Back to " + waiting + " waiting" : "Back"}</span>
   </button>;
-  const next = rows[0]!.item.laterUntil;
+  const first = rows[0]!;
+  const next = first.item.laterUntil;
+  const wait = !first.bot.private && first.item.replyWait?.status === "armed" ? first.item.replyWait : null;
   return <button type="button" className="home-later" aria-expanded={open} onClick={toggle}>
     <HugeiconsIcon icon={Clock01Icon} aria-hidden="true" />
-    <span>{next !== null ? "Later · " + clock(next, now) : "Parked"}</span>
+    <span>{wait && next !== null ? <>Later · When {shortBotName(wait.name)} replies<small>Back by {clock(next, now)}</small></>
+      : next !== null ? "Later · " + clock(next, now) : "Parked"}</span>
     <span>{rows.length}</span>
     <HugeiconsIcon icon={ArrowDown01Icon} aria-hidden="true" />
   </button>;

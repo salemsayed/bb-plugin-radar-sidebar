@@ -364,7 +364,9 @@ With `botsSwitch`, the sidebar opens on the first question, desk, rule proposal,
 
 Choose an option or type an answer. Shift+Enter adds a line. Each field of a form keeps its own draft. Drafts stay in memory while switching between questions, search results and All threads. Closing the view or reloading may clear them. If a question changed elsewhere the card asks you to check it again. A receipt shows the result for three seconds. A rapid repeat tap in the same spot cannot answer the next card.
 
-Later can schedule a return or park the item indefinitely. Undo reverses a new reminder or parking while the receipt is visible. The saved row opens a second queue in the same space. Bring back returns to the restored item. Alerts that a bot closes itself have no manual Done action.
+Later can schedule a return or park the item indefinitely. If a bot linked a public request for another bot’s help, Later also offers to wait for that specific reply. The earlier of the reply and tomorrow at 09:00 Cairo brings the card back. A withdrawn request also brings it back. The original suggestion folds away when the context changes. Undo restores the previous reminder while the receipt is visible, including its reply trigger. The saved row opens a second queue in the same space. Bring back returns to the restored item. Alerts that a bot closes itself have no manual Done action.
+
+A question linked to a public assignment offers Job history, with the original request, earlier updates and recorded answers. Opening it loads the history on demand. The job moves back into Updates after the decision. Separate deadlines, overdue handoffs, failed deliveries and ambiguous links stay visible. View history keeps the underlying records. Open chat looks for the exact question message, including any GenUI comparison the bot included with it.
 
 Tap a face to open a chat. Use arrow keys between faces and Shift+F10 for work and settings. The list button next to Chats shows full status rows and their menus. Right-click or hold still opens the coordinator's thread menu. A bot's own panel shows its decisions, saved items, updates and history together.
 

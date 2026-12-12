@@ -6,6 +6,7 @@ import { launch } from "./browser.mjs";
 import { buildHarness } from "./build.mjs";
 import { checkDrawers, checkRepeatTap } from "./work-drawer.mjs";
 import { checkHistory } from "./work-history.mjs";
+import { checkJobs } from "./work-jobs.mjs";
 import { serve } from "./serve.mjs";
 
 const out = resolve(process.argv[2] ?? "shots");
@@ -276,6 +277,7 @@ try {
     check(width, "Host switch, bot settings and direct chat");
     await checkRepeatTap({ page, width, show, refetch, button, writes, check });
     await checkHistory({ page, width, show, shot, count, tap, button, refetch, writes, query, check });
+    await checkJobs({ page, width, show, shot, count, tap, button, refetch, writes, query, check });
     if (width === 390) await checkDrawers({ page, origin, out, check });
     await page.close();
   }

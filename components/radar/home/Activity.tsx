@@ -1,12 +1,10 @@
-import { useState } from "react";
 import { Exchange } from "./Exchange";
-import { z } from "zod";
-import { useSdk } from "@get-bb/plugin-sdk/app";
+import { Revisions, Related } from "./JobHistory";
 import { useReveal } from "./useReveal";
 import { HugeiconsIcon } from "@hugeicons/react";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import { assignment, type WorkRow } from "@/lib/bots/work";
+import type { WorkRow } from "@/lib/bots/work";
 import { plainText } from "@/lib/bots/refs";
 import { deskHref, clock } from "@/lib/bots/words";
 import { openRoute, plainClick } from "@/lib/bots/route";
@@ -19,34 +17,6 @@ import type { WaitsNavigation } from "../needs/WaitsList";
 
 type Open = WaitsNavigation["openThread"];
 
-function Revisions({ row, now }: { row: WorkRow; now: number }) {
-  const sdk = useSdk();
-  const [entries, set] = useState<z.infer<typeof assignment>[]>();
-  const [busy, setBusy] = useState(false);
-  const [failed, fail] = useState(false);
-  const load = async () => {
-    setBusy(true);
-    try {
-      const result = await sdk.plugins.callRpc({
-        pluginId: "bots", method: "work.revisions", input: { bot: row.bot, id: row.id }, outputSchema: z.array(assignment),
-      });
-      set(result.filter(entry => entry.bot === row.bot && entry.id === row.id && entry.revision < row.revision!).reverse());
-    } catch { fail(true); }
-    finally { setBusy(false); }
-  };
-  if (!entries) return <button type="button" className="home-older" disabled={busy} onClick={() => void load()}>
-    {busy ? "Loading updates…" : failed ? "Retry earlier updates" : "Earlier updates"}
-  </button>;
-  if (!entries.length) return <p className="home-status">No earlier updates available.</p>;
-  return <ol className="home-log">
-    {entries.map(entry => <li key={entry.revision}>
-      <small>{entry.phase} · {clock(entry.at, now)}</small>
-      <p dir="auto">{entry.note}</p>
-      {entry.evidence ? <p dir="auto">{entry.evidence}</p> : null}
-    </li>)}
-  </ol>;
-}
-
 function Details({ row, now, open, onFind }: { row: WorkRow; now: number; open: Open; onFind?: (id: string) => void }) {
   if (row.kind === "decision" && row.receipt && !row.hidden) return <Exchange row={row} open={open} />;
   return <div className="home-detail">
@@ -55,7 +25,8 @@ function Details({ row, now, open, onFind }: { row: WorkRow; now: number; open: 
       <LinkedText text={row.text} onOpen={open} />
     </p> : null}
     {row.evidence ? <p dir="auto" className="home-proof"><b>Checked </b><LinkedText text={row.evidence} onOpen={open} /></p> : null}
-    {row.kind === "work" && row.revision && row.revision > 1 ? <Revisions key={row.revision} row={row} now={now} /> : null}
+    {row.related?.map(entry => <Related key={entry.id} row={entry} open={open} />)}
+    {row.kind === "work" ? <Revisions key={row.revision} row={row} now={now} open={open} /> : null}
     <div className="home-links">
       {row.link && onFind ? <button type="button" onClick={() => onFind(row.link!)}>Show related item</button> : null}
       {row.original ? <button type="button" onClick={() => open(row.original!.thread, row.original!.seq)}>Original request</button> : null}

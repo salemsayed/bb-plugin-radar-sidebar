@@ -3,9 +3,10 @@ import { effectiveIndicator, isHeldThread } from "../../components/radar/time";
 import type { DeskRow, Overview, Queue } from "./shapes";
 import { headline, type ItemRow, type WaitRow, type Waits } from "./waits";
 import { itemWords, workRows, type WorkBoard, type WorkRow } from "./work";
+import { linkJobs } from "./links";
 
 export type ReviewRow = WaitRow | { id: "rules"; kind: "rules"; count: number };
-export type Timeline = { now: ReviewRow[]; saved: ItemRow[]; activity: WorkRow[]; receipts: ItemRow[] };
+export type Timeline = ReturnType<typeof linkJobs>;
 
 export function rank(row: ReviewRow) {
   if (row.kind === "rules") return 2;
@@ -93,7 +94,7 @@ export function homeTimeline(waits: Waits, overview: Overview | null, board: Wor
   }
   activity.sort((a, b) => Number(!!b.risk) - Number(!!a.risk) || Number(a.result) - Number(b.result)
     || (a.due ?? Infinity) - (b.due ?? Infinity) || b.at - a.at);
-  return { ...review, activity };
+  return linkJobs(review, activity);
 }
 
 export function normalize(text: string): string {
@@ -122,7 +123,8 @@ export function reviewState(row: ReviewRow): string {
 export function reviewWords(row: ReviewRow): string {
   const bot = "bot" in row ? row.bot : null;
   let words = "";
-  if (row.kind === "item" && !row.bot.private) words = [itemWords(row.item), row.desk?.title, row.desk?.kind].join(" ");
+  if (row.kind === "item" && !row.bot.private) words = [itemWords(row.item), row.desk?.title, row.desk?.kind,
+    row.job ? activityWords(row.job) : ""].join(" ");
   if (row.kind === "desk" && !row.bot.private) words = [row.desk.summary, row.desk.kind].join(" ");
   return normalize([reviewTitle(row), bot?.name, bot?.key, reviewState(row), words].join(" "));
 }

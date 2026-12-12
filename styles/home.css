@@ -97,6 +97,7 @@
 }
 .home-select { position: relative; touch-action: pan-y; }
 .home .rw-source { gap: 8px; }
+.home .rw-history { flex: none; font-weight: 500; color: var(--home-muted); min-height: var(--home-target); margin-block: -8px; }
 .home .rw-source b { font-weight: 500; color: var(--foreground); }
 .home .rw-question { font-size: 14px; line-height: 20px; font-weight: 500; }
 .home .rw-why { font-size: 13px; line-height: 18px; margin: 0; color: var(--home-muted); }
@@ -213,6 +214,28 @@
 .home .home-links .home-expand { color: var(--home-muted); }
 .home-log { margin: 0; padding: 0 0 0 12px; display: grid; list-style: none; gap: 12px; border-inline-start: 2px solid var(--border); }
 .home-log small { font-size: 12px; color: var(--home-muted); text-transform: capitalize; }
+.home-detail.home-job { padding: 0 8px 0 10px; }
+.home .rw-card .home-log { padding-inline-start: 12px; }
+.home-job ol.home-log small { text-transform: capitalize; }
+.home-job small { text-transform: none; overflow-wrap: anywhere; }
+.home-log:empty, .home-job .home-links:empty { display: none; }
+.home-related { border-inline-start: 2px solid var(--border); padding-inline-start: 10px; }
+.home-log .home-related { border: 0; padding-inline-start: 0; }
+.home-related > button {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-align: start;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-height: var(--home-target);
+  width: 100%;
+}
+.home-related > button > b { margin-inline-end: 4px; color: var(--home-muted); text-decoration: underline; text-underline-offset: 3px; }
+.home-related > button[aria-expanded=true] { -webkit-line-clamp: unset; }
+.home-related .home-detail { padding-inline: 0 8px; }
+.home-later > span { overflow-wrap: anywhere; }
+.home-later small { display: block; font-size: 12px; font-weight: 400; }
 .home-excerpt { padding-inline-start: 12px; border-inline-start: 2px solid var(--stage-selection); }
 .home-excerpt > b { font-size: 12px; color: var(--home-muted); }
 .home-links { justify-content: space-between; gap: 4px; margin-inline: -8px; flex-wrap: wrap; color: var(--home-muted); font-size: 12px; }

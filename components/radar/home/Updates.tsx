@@ -14,9 +14,9 @@ export function Updates({ timeline, history, setHistory, find, now, open, loadin
 }) {
   const [selected, select] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  const active = timeline.activity.filter(row => !row.result || row.risk);
+  const active = timeline.updates.filter(row => !row.result || row.risk);
   const risks = active.filter(row => row.risk).length;
-  const preview = timeline.activity.filter(row => !row.result || row.risk || row.kind === "work" || row.kind === "decision" && row.receipt);
+  const preview = timeline.updates.filter(row => !row.result || row.risk || row.kind === "work" || row.kind === "decision" && row.receipt);
   const visible = history ? timeline.activity.slice(0, limit) : preview.slice(0, Math.max(only ? 4 : 2, risks));
   const pending = new Set([...timeline.now, ...timeline.saved].map(row => row.id));
   const toggle = () => { setHistory(!history); setLimit(PAGE); };

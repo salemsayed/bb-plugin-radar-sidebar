@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
-import type { ItemWrite } from "@/lib/bots/calls";
+import type { ItemWrite, Reminder } from "@/lib/bots/calls";
 import type { Alert, Item, Question } from "@/lib/bots/shapes";
 import { headline, type BotRef, type ItemRow } from "@/lib/bots/waits";
 import { choicesOf, clock, direction, MAX_ANSWER, offersDone, stacked } from "@/lib/bots/words";
@@ -11,6 +11,8 @@ import { LinkedText } from "./LinkedText";
 import { BotFace } from "../BotFace";
 import { useAnswerDraft } from "./Drafts";
 import { QuestionForm } from "./QuestionForm";
+import { replyDeadline } from "./reminder";
+import { ReplyPreview } from "./ReplyPreview";
 
 const LATER: SwipeActionView = { id: "snooze", label: "Later", icon: "Clock", removes: false };
 const DONE: SwipeActionView = { id: "done", label: "Done", icon: "Check", removes: false };
@@ -20,7 +22,7 @@ const SEEN: SwipeActionView = { id: "done", label: "Seen", icon: "Check", remove
 export interface CardActions {
   busy: ItemWrite | undefined;
   error: string | undefined;
-  run(action: ItemWrite, answer?: string, until?: number | null): void;
+  run(action: ItemWrite, answer?: string, until?: Reminder): void;
   openThread(threadId: string, messageSeq?: number): void;
   openAsked(): void;
   openDesk?: () => void;
@@ -29,8 +31,9 @@ export interface CardActions {
 
 export interface CardFold { open: boolean; toggle(): void }
 
-export function ItemCard({ row, now, hidden, fold, onReveal, actions }: {
+export function ItemCard({ row, now, hidden, fold, onReveal, actions, history }: {
   row: ItemRow; now: number; hidden: boolean; fold: CardFold | null; onReveal: () => void; actions: CardActions;
+  history?: ReactNode;
 }) {
   const { item, hold } = row;
   if (hold?.conflict) return <p className="rw-row" role="status">Changed elsewhere. Your action wasn’t applied.</p>;
@@ -38,7 +41,7 @@ export function ItemCard({ row, now, hidden, fold, onReveal, actions }: {
     actions={actions} reversible={!!hold.before} />;
   if (item.state === "withdrawn") return <ClosedRow item={item} botName={row.bot.name} hidden={hidden} onReveal={onReveal} actions={actions} />;
   if (fold && !fold.open) return <Peek item={item} bot={row.bot} now={now} hidden={hidden} onOpen={fold.toggle} actions={actions} />;
-  return <OpenCard item={item} bot={row.bot} now={now} hidden={hidden} onFold={fold ? fold.toggle : null} onReveal={onReveal} actions={actions} />;
+  return <OpenCard item={item} bot={row.bot} now={now} hidden={hidden} onFold={fold ? fold.toggle : null} onReveal={onReveal} actions={actions} history={hidden ? null : history} />;
 }
 
 function privateLabel(kind: Item["kind"]): string {
@@ -76,7 +79,7 @@ function Swipe({ right, left, enabled, restoreKey, onCommit, children, className
   </div>;
 }
 
-function Source({ item, bot, hidden, now, actions, onFold }: { item: Item; bot: BotRef; hidden: boolean; now: number; actions: CardActions; onFold: (() => void) | null }) {
+function Source({ item, bot, hidden, now, actions, onFold, children }: { item: Item; bot: BotRef; hidden: boolean; now: number; actions: CardActions; onFold: (() => void) | null; children?: ReactNode }) {
   const elsewhere = item.asker !== bot.chat;
   const verb = item.kind === "alert" ? "tells you" : "asks";
   return <header className="rw-source">
@@ -89,6 +92,7 @@ function Source({ item, bot, hidden, now, actions, onFold }: { item: Item; bot: 
       </> : null}
       <time className="rw-time" dateTime={new Date(item.openedAt).toISOString()}>{clock(item.openedAt, now)}</time>
     </span>
+    {children}
     {onFold ? <button type="button" className="rw-fold" aria-expanded={true} aria-label="Show less" title="Show less" onClick={onFold}>
       <Icon name="ChevronDown" aria-hidden="true" />
     </button> : null}
@@ -108,7 +112,7 @@ function Peek({ item, bot, now, hidden, onOpen, actions }: { item: Item; bot: Bo
       <span className="rw-row-text">
         <span className="rw-row-title">{hidden ? privateLabel(item.kind) : <bdi dir="auto">{headline(item)}</bdi>}</span>
         <span className="rw-row-state">
-          {item.state === "later" ? laterText(item, bot, now) : <>
+          {item.state === "later" ? replyDeadline(item, now, hidden) ?? laterText(item, bot, now) : <>
             {alert ? "Tells you" : "Asks you"}
             {" · "}
             <time dateTime={new Date(item.openedAt).toISOString()}>{clock(item.openedAt, now)}</time>
@@ -132,13 +136,18 @@ function Hidden({ kind, onReveal }: { kind: Item["kind"]; onReveal: () => void }
   </div>;
 }
 
-function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions }: {
+function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions, history }: {
   item: Item; bot: BotRef; now: number; hidden: boolean; onFold: (() => void) | null; onReveal: () => void; actions: CardActions;
+  history?: ReactNode;
 }) {
+  const [expanded, expand] = useState(false);
   return <Swipe className="rw-card" {...swipeOf(item, hidden, actions)}>
-    <Source item={item} bot={bot} hidden={hidden} now={now} actions={actions} onFold={onFold} />
+    <Source item={item} bot={bot} hidden={hidden} now={now} actions={actions} onFold={onFold}>
+      {history ? <button className="rw-link rw-history" type="button" aria-expanded={expanded} onClick={() => expand(!expanded)}>Job history</button> : null}
+    </Source>
+    {expanded ? history : null}
     {hidden ? <Hidden kind={item.kind} onReveal={onReveal} />
-      : item.kind === "question" ? <OpenQuestion key={JSON.stringify([item.id, item.body])} item={item} actions={actions} />
+      : item.kind === "question" ? <OpenQuestion key={JSON.stringify([item.id, item.body])} item={item} actions={actions} now={now} />
       : item.kind === "alert" ? <OpenAlert item={item} actions={actions} />
       : <p className="rw-question" dir="auto">{headline(item)}</p>}
     {actions.error ? <p className="rw-note" role="alert">{actions.error}</p> : null}
@@ -147,11 +156,19 @@ function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions }: {
 
 function Foot({ item, actions }: { item: Item; actions: CardActions }) {
   const busy = actions.busy !== undefined;
+  const wait = item.replyWait;
   const [choosing, choose] = useState(false);
   const [date, setDate] = useState("");
   const until = Date.parse(date);
   return <>
     {choosing ? <div className="rw-schedule">
+      {wait && (wait.status === "offered" || wait.status === "elapsed") ? (
+        <button type="button" className="rw-link rw-on-reply" disabled={busy}
+          onClick={() => actions.run("later", undefined, { onReply: wait.handoff })}>
+          When {shortBotName(wait.name)} replies
+          <small>Back tomorrow at 9 Cairo if there’s no reply.</small>
+        </button>
+      ) : null}
       <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("later")}>Tomorrow at 9 Cairo</button>
       <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("later", undefined, Date.now() + 7 * 86400000)}>In a week</button>
       <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("later", undefined, null)}>Park without reminder</button>
@@ -166,8 +183,10 @@ function Foot({ item, actions }: { item: Item; actions: CardActions }) {
   </footer></>;
 }
 
-function OpenQuestion({ item, actions }: { item: Question; actions: CardActions }) {
-  const { body } = item;
+function OpenQuestion({ item, actions, now }: { item: Question; actions: CardActions; now: number }) {
+  const { body, replyWait } = item;
+  const updated = replyWait?.status === "answered" || replyWait?.status === "withdrawn";
+  const name = replyWait && shortBotName(replyWait.name);
   const { text, fields, update } = useAnswerDraft(item);
   const busy = actions.busy !== undefined;
   const form = body.fields.length > 0;
@@ -187,14 +206,29 @@ function OpenQuestion({ item, actions }: { item: Question; actions: CardActions 
   return <>
     <div className="rw-body" dir="auto">
       <p className="rw-question"><LinkedText text={body.question} onOpen={actions.openThread} /></p>
-      {body.why ? <p className="rw-why"><LinkedText text={body.why} onOpen={actions.openThread} /></p> : null}
+      {replyWait?.status === "answered" ? (
+        <ReplyPreview key={replyWait.revision} id={item.id} wait={replyWait} open={actions.openThread} />
+      ) : replyWait?.status === "withdrawn" ? (
+        <p className="rw-update">The request to {name} was withdrawn.</p>
+      ) : replyWait?.status === "elapsed" ? (
+        <p className="rw-update">Still waiting for {name}.</p>
+      ) : replyWait?.status === "armed" ? (
+        <p className="rw-update">{replyDeadline(item, now)}</p>
+      ) : null}
+      {updated && (body.why || body.recommend) ? (
+        <details className="rw-why">
+          <summary>{body.recommend ? "Original suggestion" : "Original context"}</summary>
+          {body.recommend ? <bdi dir="auto"><b>{body.recommend}</b> </bdi> : null}
+          {body.why ? <LinkedText text={body.why} onOpen={actions.openThread} /> : null}
+        </details>
+      ) : body.why ? <p className="rw-why"><LinkedText text={body.why} onOpen={actions.openThread} /></p> : null}
     </div>
     {form ? <QuestionForm values={fields} onChange={values => update({ fields: values })} fields={body.fields} dir={direction(body.question)} busy={busy} sending={actions.busy === "answer"} onSend={answer => actions.run("answer", answer)} /> : null}
     {choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
-      {choices.map(option => <button key={option} type="button" className="rw-option" data-suggested={option === body.recommend || undefined}
+      {choices.map(option => <button key={option} type="button" className="rw-option" data-suggested={!updated && option === body.recommend || undefined}
         disabled={busy} aria-busy={actions.busy === "answer" || undefined} onClick={() => actions.run("answer", option)}>
         <bdi dir="auto">{option}</bdi>
-        {option === body.recommend ? <small>suggested</small> : null}
+        {!updated && option === body.recommend ? <small>suggested</small> : null}
       </button>)}
     </div> : null}
     <form className="rw-type" onSubmit={typed}>
@@ -236,15 +270,15 @@ function Check() {
   </svg>;
 }
 
-export function receiptText(item: Item, action: "answer" | "later" | "seen", now: number): string {
-  if (action === "later") return item.laterUntil !== null ? `Later, back ${clock(item.laterUntil, now)}` : "Later";
+export function receiptText(item: Item, action: "answer" | "later" | "seen", now: number, hidden = false): string {
+  if (action === "later") return replyDeadline(item, now, hidden) ?? (item.laterUntil !== null ? `Later, back ${clock(item.laterUntil, now)}` : "Later");
   if (action === "seen") return item.state === "withdrawn" ? "Seen" : "Done";
   return item.answer ? `You answered: ${item.answer}` : "You answered";
 }
 
 function Receipt({ item, action, botName, hidden, now, actions, reversible }: { actions: CardActions; reversible: boolean; item: Item; action: "answer" | "later" | "seen"; botName: string; hidden: boolean; now: number }) {
   const later = action === "later";
-  const text = hidden && action === "answer" ? "Answered" : receiptText(item, action, now);
+  const text = hidden && action === "answer" ? "Answered" : receiptText(item, action, now, hidden);
   return <div className="rw-row" data-state={later ? "later" : "answered"} role="status" aria-label={`${botName}: ${text}`}>
     {later ? <span className="rw-dot" aria-hidden="true" /> : <Check />}
     <span className="rw-row-text">
