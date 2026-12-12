@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Exchange } from "./Exchange";
 import { z } from "zod";
 import { useSdk } from "@get-bb/plugin-sdk/app";
 import { useReveal } from "./useReveal";
@@ -16,42 +17,7 @@ import { LinkedText } from "../needs/LinkedText";
 import { DeskTitle } from "../needs/DeskTitle";
 import type { WaitsNavigation } from "../needs/WaitsList";
 
-const reply = z.object({
-  thread: z.string(), seq: z.number(), kind: z.enum(["answer", "reply"]), excerpt: z.string().nullable(),
-}).nullable();
-
 type Open = WaitsNavigation["openThread"];
-
-function Reply({ row, open }: { row: WorkRow; open: Open }) {
-  const sdk = useSdk();
-  const [place, set] = useState<z.infer<typeof reply> | undefined>();
-  const [failed, fail] = useState(false);
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    let valid = true;
-    set(undefined);
-    fail(false);
-    sdk.plugins.callRpc({ pluginId: "bots", method: "item.reply", input: { id: row.id }, outputSchema: reply }).then(result => {
-      if (valid) set(result);
-    }, () => {
-      if (valid) { set(null); fail(true); }
-    });
-    return () => { valid = false; };
-  }, [sdk, row.id, row.state, attempt]);
-  return <>
-    {place?.excerpt ? <div className="home-excerpt">
-      <b>Reply from {shortBotName(row.owner)}</b>
-      <p dir="auto"><LinkedText text={place.excerpt} onOpen={open} /></p>
-    </div> : null}
-    <div className="home-links">
-      {place === undefined ? <span role="status">Finding the reply…</span> : null}
-      {failed ? <button type="button" onClick={() => retry(n => n + 1)}>Retry reply lookup</button> : null}
-      <button type="button" onClick={() => open(place?.thread ?? row.thread, place?.seq)}>
-        {place ? place.kind === "reply" ? "Open reply" : "Open answer" : "Open chat"}
-      </button>
-    </div>
-  </>;
-}
 
 function Revisions({ row, now }: { row: WorkRow; now: number }) {
   const sdk = useSdk();
@@ -82,21 +48,20 @@ function Revisions({ row, now }: { row: WorkRow; now: number }) {
 }
 
 function Details({ row, now, open, onFind }: { row: WorkRow; now: number; open: Open; onFind?: (id: string) => void }) {
-  const showReply = row.kind === "decision" && row.receipt && !row.hidden;
+  if (row.kind === "decision" && row.receipt && !row.hidden) return <Exchange row={row} open={open} />;
   return <div className="home-detail">
     {row.detail ? <p dir="auto"><LinkedText text={row.detail} onOpen={open} /></p> : null}
     {row.text && row.kind !== "work" ? <p dir="auto" className="home-answer">
-      {row.kind === "decision" && row.receipt ? <b>{row.responder ? shortBotName(row.responder) + " answered " : "You answered "}</b> : null}
       <LinkedText text={row.text} onOpen={open} />
     </p> : null}
     {row.evidence ? <p dir="auto" className="home-proof"><b>Checked </b><LinkedText text={row.evidence} onOpen={open} /></p> : null}
     {row.kind === "work" && row.revision && row.revision > 1 ? <Revisions key={row.revision} row={row} now={now} /> : null}
-    {showReply ? <Reply row={row} open={open} /> : <div className="home-links">
+    <div className="home-links">
       {row.link && onFind ? <button type="button" onClick={() => onFind(row.link!)}>Show related item</button> : null}
       {row.original ? <button type="button" onClick={() => open(row.original!.thread, row.original!.seq)}>Original request</button> : null}
       {row.source ? <button type="button" onClick={() => open(row.source!)}>Open request</button> : null}
       <button type="button" onClick={() => open(row.thread)}>{row.kind === "handoff" ? "Open " + shortBotName(row.owner) : "Open chat"}</button>
-    </div>}
+    </div>
   </div>;
 }
 
