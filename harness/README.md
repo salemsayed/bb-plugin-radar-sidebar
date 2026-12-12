@@ -26,6 +26,6 @@ npm run shoot -- --out shots
 - The clock is frozen at Thu 12 Nov 2026, 13:40 Cairo (`src/clock.ts`), so screenshots are comparable between runs.
 - `theme/bb.css` is bb's own base layer, theme variables and Inter, captured from a running bb. After a bb update run `npm run theme` (reads `BB_SERVER_URL`, default `http://127.0.0.1:38886`; read-only).
 
-Run `node work.mjs /tmp/radar-work-shots` for assertions and screenshots at 320, 390 and 1280 pixels. The desk-only scenario accepts `deskRead=hold` or `deskRead=error` to test incomplete data. Dispatch the window event `releaseDesk` to finish a held read. The fixture never contacts a bot.
+Run `node work.mjs /tmp/radar-work-shots` for assertions and screenshots at 320, 390 and 1280 pixels. Use `botsRead=hold` or `deskRead=hold` to delay either opening read. Dispatch `releaseBots` or `releaseDesk` on the window to finish it. Set either option to `error` to exercise retry. The fixture never contacts a bot.
 
 `npm run work -- /tmp/radar-work` runs the browser journeys, including delayed and failed reads, a previous server, concurrent changes, private items, RTL text, drafts, saved items, history and keyboard navigation. It also checks the actual sidebar widths of BB’s phone drawer at four viewport sizes, including label clipping and quick access to chats. To repeat against WebKit, set `HARNESS_WEBKIT` to a Playwright-compatible WebKit executable. Set `HARNESS_SKIP_BUILD=1` only when testing an unchanged build.

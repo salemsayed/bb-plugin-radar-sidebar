@@ -6,7 +6,7 @@ import { Home } from "./home/Home";
 import type { PanelAnchor } from "./panel/BotWorkPanel";
 import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/PanelSelection";
 import { useThreadClaims } from "./useThreadClaims";
-import { ThreadsSection, threadsSummary } from "./ThreadsSection";
+import { AllThreads, ThreadsSection, threadsSummary } from "./ThreadsSection";
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { experimental_lazy, experimental_useSidebarThreads, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { flushSync } from "react-dom";
@@ -229,7 +229,7 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
   const shown = rows.map(row => ({ ...row, current: opening ? opening === row.bot.current : activeThreadId === row.bot.current, here: !opening && hereKey === row.bot.key, needs: row.look.kind === "ask" ? live.waits.groups.find(group => group.bot.key === row.bot.key)?.rows.length ?? 0 : 0 }));
   return <div className="stage" ref={root}>
     <Home live={live} now={now} nav={nav} rows={rows} loose={claims.ready ? claims.loose : []}
-      threads={<ThreadsSection claims={claims} activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} />}
+      threads={!roster.length ? <AllThreads show={onShowThreads} /> : <ThreadsSection claims={claims} activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} />}
       chats={<section className="home-chats">
         <header className="home-head">
           <h2>Chats</h2>

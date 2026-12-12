@@ -65,9 +65,13 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
   const healthy = live.ready && !live.stale && !queue.data?.incomplete;
   const contacts = <Fragment key="chats">{chats}</Fragment>;
   const field = { input, query, clear, picking, launch: () => { if (!query) search(""); } };
-  return <div ref={home} className="home" onClickCapture={guard} onKeyDown={only ? undefined : event => searchKeys(event, field)}>
+  const shell = (content: ReactNode) => <div ref={home} className="home" onClickCapture={guard} onKeyDown={only ? undefined : event => searchKeys(event, field)}>
     {!only ? <SearchField {...field} search={search} /> : null}
-    <SyncStatus live={live} now={now} incomplete={queue.data?.incomplete} />
+    <SyncStatus live={live} now={now} incomplete={queue.data?.incomplete} resume={term ? () => input.current?.focus() : undefined} />
+    {content}
+  </div>;
+  if (!overview && !only && !rows.length) return shell(threads);
+  return shell(<>
     {error ? <div className="home-status" role="status">{error}<button type="button" onClick={retry}>Retry</button></div> : null}
     {timeline.receipts.length ? <div className="rw-list home-receipts">
       {timeline.receipts.map(row => <ReviewLine key={row.id} context={context} row={row} open onPick={() => {}} />)}
@@ -90,5 +94,5 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
         loading={loading} error={!!error} now={now} more={more} only={!!only} />
       {threads}
     </div>
-  </div>;
+  </>);
 }

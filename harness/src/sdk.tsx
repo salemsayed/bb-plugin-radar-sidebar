@@ -17,6 +17,14 @@ const sdk = {
       });
       await new Promise(resolve => setTimeout(resolve, 20));
       if (new URLSearchParams(location.search).has("legacy") && method.startsWith("sidebar")) throw new Error("Plugin has no RPC method " + method);
+      if (pluginId === "bots" && method === "sidebar") {
+        const mode = new URLSearchParams(location.search).get("botsRead");
+        if (mode === "hold") await new Promise<void>(resolve => {
+          document.documentElement.dataset.botsHeld = "true";
+          window.addEventListener("releaseBots", () => resolve(), { once: true });
+        });
+        if (mode === "error") throw new Error("Temporary unavailable");
+      }
       if (pluginId === "desks" && (method === "queue" || method === "sidebar")) {
         const mode = new URLSearchParams(location.search).get("deskRead");
         if (mode === "hold") await new Promise<void>(resolve => window.addEventListener("releaseDesk", () => resolve(), { once: true }));

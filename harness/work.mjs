@@ -51,6 +51,26 @@ try {
     const count = async value => page.waitForFunction(n => document.querySelector(".stage-waits")?.getAttribute("data-count") === String(n), value);
     const writes = () => page.evaluate(() => window.harnessCalls().filter(c => ["item.later", "item.reopen", "item.answer", "item.seen"].includes(c.method)));
     const refetch = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    for (const phase of ["hold", "error"]) {
+      await show("needs&botsRead=" + phase);
+      if (phase === "hold") await page.waitForSelector("html[data-bots-held]");
+      else await button("Retry").waitFor();
+      await button("All threads").waitFor();
+      await query.fill("booking hours");
+      assert.equal(await page.locator(".home-clear, [data-review], .home-results .home-line").count(), 0);
+      if (phase === "hold") await page.evaluate(() => window.dispatchEvent(new Event("releaseBots")));
+      else {
+        await page.evaluate(() => history.replaceState(null, "", location.href.replace("botsRead=error", "botsRead=ok")));
+        await button("Retry").press("Enter");
+      }
+      await page.locator(".home-results .home-line").waitFor();
+      assert.equal(await query.inputValue(), "booking hours");
+      assert.ok(await query.evaluate(input => document.activeElement === input));
+      await page.keyboard.press("ArrowDown");
+      assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("home-line")));
+      assert.equal((await writes()).length, 0);
+      check(width, "Search works before a " + (phase === "hold" ? "delayed first read" : "failed first read and keyboard retry"));
+    }
     await show("desk-only&deskRead=hold");
     await page.getByText("Checking desks…").waitFor();
     assert.equal(await page.locator(".home-clear").count(), 0);

@@ -18,8 +18,6 @@
   color: var(--foreground);
   container-type: inline-size;
 }
-.stage-needs-slot { position: relative; margin: 0 0 6px; overflow: clip; overflow-clip-margin: 4px; transition: height 260ms cubic-bezier(.4, 0, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .stage-needs-slot { transition: none; } }
 .stage-bots { display: flex; flex-direction: column; gap: 2px; }
 .stage-row {
   --stage-busy: var(--foreground);
@@ -391,14 +389,6 @@ body:has(.dispatch-overlay) [data-radix-popper-content-wrapper] { z-index: 100 !
 .radar-list-shell[data-radar-mode="bots"] .radar-list-body { scrollbar-gutter: stable; padding-inline-end: 0; }
 .radar-rtl-run { white-space: nowrap; }
 
-.stage-skeleton .stage-row[data-skeleton] .stage-chat { cursor: default; }
-.stage-skel-face { display: block; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in oklab, var(--foreground) 8%, transparent); }
-.stage-skel-bar { display: block; height: 10px; margin-block: 3px; border-radius: 5px; background: color-mix(in oklab, var(--foreground) 8%, transparent); animation: stage-skel-pulse 1.4s ease-in-out infinite; }
-.stage-skel-bar[data-w="name"] { width: 92px; height: 12px; }
-.stage-skel-bar[data-w="line"] { width: 70%; }
-@keyframes stage-skel-pulse { 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .stage-skel-bar { animation: none; } }
-
 .radar-answer-text { display: block; min-width: 0; }
 .radar-answer-text[data-rec] { display: flex; flex-direction: column; align-items: flex-start; }
 .radar-answer-rec { font-size: 11.5px; line-height: 14px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; }
@@ -406,7 +396,6 @@ body:has(.dispatch-overlay) [data-radix-popper-content-wrapper] { z-index: 100 !
 .radar-impact[data-open] .radar-impact-text { -webkit-line-clamp: none; line-clamp: none; display: block; }
 .radar-impact-more { flex: none; position: relative; padding: 0 2px; font-weight: 600; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in oklab, currentColor 40%, transparent); cursor: pointer; }
 .radar-impact-more::after { content: ""; position: absolute; inset: -8px -10px; }
-.stage:has(.stage-needs[data-open]) > .stage-needs-slot { margin-bottom: 2px; }
 @media (pointer: coarse) {
   .radar-list-shell[data-radar-mode="bots"] .radar-list-body { scrollbar-width: none; }
   .radar-list-shell[data-radar-mode="bots"] .radar-list-body::-webkit-scrollbar { display: none; }

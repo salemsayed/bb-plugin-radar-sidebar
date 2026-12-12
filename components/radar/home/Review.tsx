@@ -148,12 +148,15 @@ export function LaterToggle({ rows, now, open, waiting, toggle }: { rows: ItemRo
   </button>;
 }
 
-export function SyncStatus({ live, now, incomplete }: { live: LiveWaits; now: number; incomplete?: boolean }) {
+export function SyncStatus({ live, now, incomplete, resume }: { live: LiveWaits; now: number; incomplete?: boolean; resume?: () => void }) {
   const issue = live.stale ? staleText(live.stale.since, now) : live.checking;
   if (!issue && !incomplete) return null;
   return <div className="home-status" role="status">
     {issue}
-    {live.stale || live.retryable ? <button type="button" onClick={refreshInbox}>Retry</button> : null}
+    {live.stale || live.retryable ? <button type="button" onClick={event => {
+      if (event.detail === 0) resume?.();
+      refreshInbox();
+    }}>Retry</button> : null}
     {incomplete ? <a href="/plugins/desks/desks">Some desks were left out. Open Desks</a> : null}
   </div>;
 }
