@@ -368,7 +368,7 @@ Later can schedule a return or park the item indefinitely. Undo reverses a new r
 
 Tap a face to open a chat. Use arrow keys between faces and Shift+F10 for work and settings. The list button next to Chats shows full status rows and their menus. Right-click or hold still opens the coordinator's thread menu. A bot's own panel shows its decisions, saved items, updates and history together.
 
-Type in the search field, or press / with the sidebar focused. Use arrows to move, Enter to open and Escape to clear. Search covers bots, questions, form labels, answers, handoffs, work, evidence, desks and visible threads. A longer query can also find older closed desks. Private text is excluded from search. Reveal a private card explicitly to read it.
+Tap search or press / with the sidebar focused to bring chats into reach. Pick a bot immediately or type to search. Use arrows to move, Enter to open and Escape to clear. Search covers bots, questions, form labels, answers, handoffs, work, evidence, desks and visible threads. A longer query can also find older closed desks. Private text is excluded from search. Reveal a private card explicitly to read it.
 
 Updates shows current work and flags overdue jobs or handoffs open for at least a day. Open history for older decisions, finished assignments and past workers. Expand an assignment for its changes and original request. A decision shows its delivery receipt and links to the bot's matching reply when available. A finished turn acknowledges delivery. Only the assignment's completion evidence establishes that work finished.
 

@@ -110,21 +110,21 @@ export function Review({ rows, context, saved = false, focus, onFocus }: {
   const heading = saved ? current.kind === "item" && current.item.laterUntil === null ? "Parked" : "Scheduled" : "Needs you";
   return <section ref={root} className="home-review rw-list" aria-label={heading} data-count={count} data-list={showList || undefined}>
     <header className="home-head">
-      <h2>{heading}</h2>
-      {many ? <div className="home-pager">
-        <button type="button" className="home-position" aria-expanded={showList} onClick={toggle}
+      <h2 aria-label={heading}>
+        {many ? <button type="button" className="home-position" aria-expanded={showList} onClick={toggle}
           aria-label={showList ? "One at a time" : "Show all " + count}>
+          <span>{heading}</span>
           <span aria-live="polite">{showList ? "One at a time" : (cursor + 1) + " of " + count}</span>
           <HugeiconsIcon icon={ArrowDown01Icon} aria-hidden="true" />
+        </button> : heading}
+      </h2>
+      {many && !showList ? <div className="home-pager">
+        <button type="button" className="home-tool" disabled={cursor === 0} onClick={() => pick(cursor - 1)} aria-label="Previous">
+          <HugeiconsIcon icon={ArrowLeft01Icon} aria-hidden="true" />
         </button>
-        {!showList ? <>
-          <button type="button" className="home-tool" disabled={cursor === 0} onClick={() => pick(cursor - 1)} aria-label="Previous">
-            <HugeiconsIcon icon={ArrowLeft01Icon} aria-hidden="true" />
-          </button>
-          <button type="button" className="home-tool" disabled={cursor === count - 1} onClick={() => pick(cursor + 1)} aria-label="Next">
-            <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" />
-          </button>
-        </> : null}
+        <button type="button" className="home-tool" disabled={cursor === count - 1} onClick={() => pick(cursor + 1)} aria-label="Next">
+          <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" />
+        </button>
       </div> : null}
     </header>
     {showList ? rows.map((row, i) => <ReviewLine key={row.id} context={context} row={row} open={false} onPick={() => pick(i)} />)

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { SearchField, searchKeys } from "./SearchField";
@@ -14,12 +14,14 @@ import { SearchResults } from "./Search";
 export function Home({ live, now, nav, rows, loose, chats, threads, only }: ReviewContext & {
   rows: readonly BoardRow[]; loose: readonly PluginSidebarThread[]; chats?: ReactNode; threads?: ReactNode; only?: string;
 }) {
-  const [query, search] = useState("");
+  const [value, search] = useState<string | null>(null);
+  const query = value ?? "";
+  const picking = value !== null && !query.trim() && !!chats;
   const input = useRef<HTMLInputElement>(null);
   const home = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (query) home.current?.scrollIntoView({ block: "start" });
-  }, [query]);
+    if (value !== null) home.current?.scrollIntoView({ block: "start" });
+  }, [value]);
   const review = useRef<HTMLDivElement>(null);
   const saved = useRef<HTMLDivElement>(null);
   const [later, setLater] = useState(false);
@@ -37,20 +39,21 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
     if (!restored || !timeline.now.some(row => row.id === restored)) return;
     setLater(false);
     setFocus(restored);
-    search("");
+    search(null);
     onRestore(null);
     requestAnimationFrame(() => review.current?.scrollIntoView({ block: "nearest" }));
   }, [restored, timeline.now]);
   const find = (id: string) => {
-    search("");
+    search(null);
     const isLater = timeline.saved.some(row => row.id === id);
     if (isLater) { setLater(true); setParked(id); }
     else { setLater(false); setFocus(id); }
     requestAnimationFrame(() => (isLater ? saved : review).current?.scrollIntoView({ block: "start" }));
   };
-  const clear = () => { search(""); input.current?.focus(); };
+  const clear = () => { search(null); input.current?.focus(); };
   const healthy = live.ready && !live.stale && !queue.data?.incomplete;
-  const field = { input, query, clear };
+  const contacts = <Fragment key="chats">{chats}</Fragment>;
+  const field = { input, query, clear, picking, launch: () => { if (!query) search(""); } };
   return <div ref={home} className="home" onKeyDown={only ? undefined : event => searchKeys(event, field)}>
     {!only ? <SearchField {...field} search={search} /> : null}
     <SyncStatus live={live} now={now} incomplete={queue.data?.incomplete} />
@@ -60,7 +63,9 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
     </div> : null}
     {term ? <SearchResults query={term} find={find} owners={rows} loose={loose} context={context} timeline={timeline}
       loading={loading || !healthy} more={more} older={!!queue.data?.notListed} /> : null}
-    <div className="home-main" hidden={!!term}>
+    <div className="home-main" hidden={!!term} data-picking={picking || undefined}
+      onClick={picking ? event => { if ((event.target as Element).closest(".stage-chat")) search(null); } : undefined}>
+      {picking ? contacts : null}
       <div ref={review} hidden={reviewingSaved} className="stage-waits" data-count={timeline.now.length}>
         {timeline.now.length ? <Review context={context} rows={timeline.now} focus={focus} onFocus={setFocus} />
           : healthy && !timeline.receipts.length && (!only || !timeline.activity.length && !timeline.saved.length) ? <p className="home-clear" role="status"><HugeiconsIcon icon={CheckmarkCircle02Icon} aria-hidden="true" />No decisions waiting</p> : null}
@@ -72,7 +77,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
         }} />
         {reviewingSaved ? <Review context={context} rows={timeline.saved} saved focus={parked} onFocus={setParked} /> : null}
       </div>
-      {chats}
+      {picking ? null : contacts}
       <Updates timeline={timeline} history={history} setHistory={setHistory} find={find} open={nav.openThread}
         loading={loading} error={!!error} now={now} more={more} only={!!only} />
       {threads}

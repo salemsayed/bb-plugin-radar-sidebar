@@ -7,19 +7,30 @@ type Field = {
   input: RefObject<HTMLInputElement | null>;
   query: string;
   clear: () => void;
+  picking: boolean;
+  launch: () => void;
 };
 
-export function searchKeys(event: KeyboardEvent<HTMLDivElement>, { input, query, clear }: Field) {
+export function searchKeys(event: KeyboardEvent<HTMLDivElement>, { input, query, clear, picking, launch }: Field) {
   const term = query.trim();
   if (event.nativeEvent.isComposing) return;
   const target = event.target as HTMLElement;
-  if (event.key === "Escape" && query && (target === input.current || target.matches(".home-line"))) {
+  const inSearch = target === input.current || target.matches(".home-line");
+  const plain = !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey;
+  const inPicker = picking && (target === input.current || target.closest(".home-chats"));
+  if (event.key === "Escape" && (inPicker || query && inSearch)) {
     event.preventDefault();
     event.stopPropagation();
     clear();
     return;
   }
-  if (term && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey && (target === input.current || target.matches(".home-line"))) {
+  if (picking && target === input.current && event.key === "ArrowDown" && plain) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.querySelector<HTMLElement>('.stage-chat[tabindex="0"]')?.focus();
+    return;
+  }
+  if (term && plain && inSearch) {
     const results = [...event.currentTarget.querySelectorAll<HTMLElement>(".home-results .home-line")];
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -35,14 +46,15 @@ export function searchKeys(event: KeyboardEvent<HTMLDivElement>, { input, query,
   }
   if (event.key === "/" && !event.altKey && !event.metaKey && !event.ctrlKey && !(event.target as Element).closest("input,textarea,[contenteditable]")) {
     event.preventDefault();
+    launch();
     input.current?.focus();
   }
 }
 
-export function SearchField({ input, query, clear, search }: Field & { search: (value: string) => void }) {
+export function SearchField({ input, query, clear, picking, launch, search }: Field & { search: (value: string) => void }) {
   return <div className="home-search">
     <HugeiconsIcon icon={Search01Icon} aria-hidden="true" />
-    <input ref={input} type="search" autoComplete="off" dir="auto" aria-label="Search bots and work" aria-keyshortcuts="/"
+    <input ref={input} type="search" onClick={launch} autoComplete="off" dir="auto" aria-label="Search bots and work" aria-keyshortcuts="/"
       onPaste={event => {
         const text = event.clipboardData.getData("text/plain");
         if (!/[\r\n]/.test(text)) return;
@@ -54,7 +66,7 @@ export function SearchField({ input, query, clear, search }: Field & { search: (
         field.setRangeText(pasted, start, end, "end");
         search(field.value);
       }}
-      placeholder="Search bots, work and answers" value={query} onChange={event => search(event.target.value)} />
-    {query ? <button type="button" className="home-tool" aria-label="Clear search" onClick={clear}><HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" /></button> : null}
+      placeholder={picking ? "Type to search" : "Search bots and work"} value={query} onChange={event => search(event.target.value)} />
+    {query || picking ? <button type="button" className="home-tool" aria-label={query ? "Clear search" : "Close search"} onClick={clear}><HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" /></button> : null}
   </div>;
 }
