@@ -51,7 +51,7 @@ try {
     const next = () => tap(button("Next").first());
     const previous = () => tap(button("Previous").first());
     const count = async value => page.waitForFunction(n => document.querySelector(".stage-waits")?.getAttribute("data-count") === String(n), value);
-    const writes = () => page.evaluate(() => window.harnessCalls().filter(c => ["item.later", "item.reopen", "item.answer", "item.seen"].includes(c.method)));
+    const writes = () => page.evaluate(() => window.harnessCalls().filter(c => ["item.later", "item.reopen", "item.answer", "item.seen", "item.dismiss"].includes(c.method)));
     const refetch = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
     for (const phase of ["hold", "error"]) {
       await show("needs&botsRead=" + phase);

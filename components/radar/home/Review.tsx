@@ -14,7 +14,7 @@ import { clock, deskHref, offersDone, staleText } from "@/lib/bots/words";
 import type { ItemRow } from "@/lib/bots/waits";
 import { BotFace } from "../BotFace";
 import { shortBotName } from "../bots";
-import { ItemCard, ItemSwipe } from "../needs/ItemCard";
+import { Dismiss, ItemCard, ItemSwipe } from "../needs/ItemCard";
 import { replyDeadline } from "../needs/reminder";
 import { JobHistory } from "./JobHistory";
 import { ParkedContext } from "./ParkedContext";
@@ -58,11 +58,13 @@ function Destination({ row, context }: { row: Exclude<ReviewRow, ItemRow>; conte
 
 function Decision({ row, context, close }: { row: ItemRow; context: ReviewContext; close?: () => void }) {
   const [shown, reveal] = useState(false);
-  const card = <ItemCard row={row} now={context.now} actions={cardActions(context.live, context.nav)(row)}
+  const actions = cardActions(context.live, context.nav)(row);
+  const card = <ItemCard row={row} now={context.now} actions={actions}
     history={row.job ? <JobHistory key={row.job.id} row={row.job} now={context.now} open={context.nav.openThread} /> : null}
     hidden={row.bot.private && !shown} onReveal={() => reveal(true)} fold={close ? { open: true, toggle: close } : null} />;
   return row.review && !row.bot.private
-    ? <ParkedContext review={row.review} now={context.now} open={context.nav.openThread} close={close}>{card}</ParkedContext>
+    ? <ParkedContext review={row.review} now={context.now} open={context.nav.openThread} close={close}
+        dismiss={<Dismiss actions={actions} />} error={actions.error}>{card}</ParkedContext>
     : card;
 }
 

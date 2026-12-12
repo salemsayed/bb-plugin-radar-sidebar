@@ -154,6 +154,10 @@ function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions, history }
   </Swipe>;
 }
 
+export function Dismiss({ actions }: { actions: CardActions }) {
+  return <button type="button" className="rw-link" disabled={actions.busy !== undefined} onClick={() => actions.run("dismiss")}>Dismiss</button>;
+}
+
 function Foot({ item, actions }: { item: Item; actions: CardActions }) {
   const busy = actions.busy !== undefined;
   const wait = item.replyWait;
@@ -178,6 +182,7 @@ function Foot({ item, actions }: { item: Item; actions: CardActions }) {
     <footer className="rw-foot">
     <button type="button" className="rw-link" aria-expanded={choosing} disabled={busy} onClick={() => choose(!choosing)}>{choosing ? "Cancel" : item.state === "later" ? "Reschedule" : "Later"}</button>
     {item.state === "later" ? <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("reopen")}>Bring back</button> : null}
+    {item.kind === "question" && !choosing ? <Dismiss actions={actions} /> : null}
     {actions.openDesk ? <button type="button" className="rw-link rw-quiet" onClick={actions.openDesk}>Open desk</button> : null}
     <button type="button" className={actions.openDesk ? "rw-link" : "rw-link rw-quiet"} onClick={actions.openAsked}>Open chat</button>
   </footer></>;
@@ -270,21 +275,23 @@ function Check() {
   </svg>;
 }
 
-export function receiptText(item: Item, action: "answer" | "later" | "seen", now: number, hidden = false): string {
+export function receiptText(item: Item, action: Exclude<ItemWrite, "reopen">, now: number, hidden = false): string {
   if (action === "later") return replyDeadline(item, now, hidden) ?? (item.laterUntil !== null ? `Later, back ${clock(item.laterUntil, now)}` : "Later");
+  if (action === "dismiss") return "Dismissed";
   if (action === "seen") return item.state === "withdrawn" ? "Seen" : "Done";
   return item.answer ? `You answered: ${item.answer}` : "You answered";
 }
 
-function Receipt({ item, action, botName, hidden, now, actions, reversible }: { actions: CardActions; reversible: boolean; item: Item; action: "answer" | "later" | "seen"; botName: string; hidden: boolean; now: number }) {
+function Receipt({ item, action, botName, hidden, now, actions, reversible }: { actions: CardActions; reversible: boolean; item: Item; action: Exclude<ItemWrite, "reopen">; botName: string; hidden: boolean; now: number }) {
   const later = action === "later";
   const text = hidden && action === "answer" ? "Answered" : receiptText(item, action, now, hidden);
-  return <div className="rw-row" data-state={later ? "later" : "answered"} role="status" aria-label={`${botName}: ${text}`}>
+  return <div className="rw-row" data-state={item.state} role="status" aria-label={`${botName}: ${text}`}>
     {later ? <span className="rw-dot" aria-hidden="true" /> : <Check />}
     <span className="rw-row-text">
       <span className="rw-row-title">{hidden ? privateLabel(item.kind) : <bdi dir="auto">{headline(item)}</bdi>}</span>
       <span className="rw-row-state"><bdi dir="auto">{text}</bdi></span>
     </span>
+    {action === "dismiss" && actions.undo ? <button type="button" className="rw-link" disabled={!!actions.busy} onClick={actions.undo}>Reopen</button> : null}
     {later && actions.undo && reversible ? <button type="button" className="rw-link" disabled={!!actions.busy} onClick={actions.undo}>Undo</button> : null}
     {actions.error ? <span className="rw-note" role="alert">{actions.error}</span> : null}
     {!later && item.closedAt !== null ? <time className="rw-time">{clock(item.closedAt, now)}</time> : null}

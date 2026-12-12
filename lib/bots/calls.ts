@@ -10,7 +10,7 @@ export interface PluginCaller {
   };
 }
 
-export type ItemWrite = "answer" | "later" | "seen" | "reopen";
+export type ItemWrite = "answer" | "later" | "seen" | "dismiss" | "reopen";
 export type Reminder = number | null | { onReply: string; until?: number };
 
 export class ItemChanged extends Error {
@@ -30,7 +30,7 @@ export interface DesksCalls {
   queue(): Promise<Queue>;
 }
 
-const WRITE_METHOD: Record<ItemWrite, string> = { answer: "item.answer", later: "item.later", seen: "item.seen", reopen: "item.reopen" };
+const WRITE_METHOD: Record<ItemWrite, string> = { answer: "item.answer", later: "item.later", seen: "item.seen", dismiss: "item.dismiss", reopen: "item.reopen" };
 
 export function botsCalls(sdk: PluginCaller): BotsCalls {
   const call = <T>(method: string, input: Json, outputSchema: z.ZodType<T>) => sdk.plugins.callRpc({ pluginId: BOTS_PLUGIN, method, input, outputSchema });

@@ -28,6 +28,7 @@ export interface WritesDeps {
 const FAILED: Record<ItemWrite, string> = {
   answer: "Couldn't send the answer. Try again.",
   later: "Couldn't move it to Later. Try again.",
+  dismiss: "Couldn't dismiss the question. Try again.",
   seen: "Couldn't mark it done. Try again.",
   reopen: "Couldn't bring it back. Try again.",
 };
@@ -86,7 +87,9 @@ export function createWrites(deps: WritesDeps): Writes {
     run: send,
     undo(id) {
       const entry = state.holds.get(id);
-      if (!entry?.before || entry.action !== "later" || entry.conflict || entry.until <= deps.now()) return Promise.resolve(null);
+      if (!entry || entry.conflict || entry.until <= deps.now()) return Promise.resolve(null);
+      if (entry.action === "dismiss") return send(id, "reopen", undefined, undefined, entry.item, true);
+      if (!entry.before || entry.action !== "later") return Promise.resolve(null);
       const { before, item } = entry;
       const scheduled = before.state === "later" && (before.laterUntil === null || before.laterUntil > deps.now());
       if (!scheduled) return send(id, "reopen", undefined, undefined, item, true);

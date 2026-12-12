@@ -52,6 +52,10 @@ function findItem(state: World, id: string): { list: ItemInput[]; at: number; ro
       if (at >= 0) return { list, at, row };
     }
   }
+  const list = state.board?.results;
+  const at = list?.findIndex(entry => entry.id === id) ?? -1;
+  const row = state.overview.bots.find(bot => bot.key === list?.[at]?.bot);
+  if (list && row && at >= 0) return { list, at, row };
   throw new Error(`No item ${id}`);
 }
 
@@ -73,7 +77,7 @@ function write(state: World, method: string, input: Write): { item: ItemInput; c
   const { list, at, row } = findItem(state, input.id);
   const current = list[at]!;
   const wait = current.replyWait;
-  if (input.expected && (input.expected.state !== current.state || input.expected.laterUntil !== current.laterUntil ||
+  if (input.expected && (input.expected.state !== current.state || input.expected.laterUntil !== (current.laterUntil ?? null) ||
     input.expected.openedAt !== current.openedAt || input.expected.replyRevision !== wait?.revision)) {
     return { item: current, changedElsewhere: true };
   }
@@ -84,6 +88,12 @@ function write(state: World, method: string, input: Write): { item: ItemInput; c
   }
   list.splice(at, 1);
   state.overview.version += 1;
+  if (method === "item.dismiss") {
+    const item = { ...current, replyWait: undefined, state: "withdrawn" as const, answer: null, laterUntil: null, closedBy: "card", seenAt: state.now, closedAt: state.now };
+    state.board ??= { work: [], results: [], receipts: [] };
+    state.board.results.unshift(item);
+    return { item };
+  }
   if (method === "item.answer") {
     const item = { ...current, replyWait: undefined, state: "answered" as const, answer: input.answer ?? "", closedBy: "card", closedAt: state.now };
     state.board ??= { work: [], results: [], receipts: [] };
@@ -97,7 +107,7 @@ function write(state: World, method: string, input: Write): { item: ItemInput; c
     return { item: later };
   }
   if (method === "item.reopen") {
-    const open = { ...current, state: "open" as const, laterUntil: null };
+    const open = { ...current, state: "open" as const, laterUntil: null, closedAt: null, seenAt: null, closedBy: null, answer: null };
     (row.open as ItemInput[]).push(open);
     return { item: open };
   }

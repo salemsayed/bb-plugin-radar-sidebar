@@ -100,7 +100,7 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
       detail: owner.private ? "" : detailOf(decision), terms: owner.private ? "" : itemWords(decision),
       risk: sent && (sent.state === "failed" || sent.state === "removed" || sent.state === "stopped"),
       thread: sent?.thread ?? decision.asker, owner: owner.name, title: owner.private ? "Private item" : headline(decision),
-      text: owner.private ? "" : decision.answer ?? "", state: status ?? (decision.state === "withdrawn" ? "Withdrawn" :
+      text: owner.private ? "" : decision.answer ?? "", state: status ?? (decision.state === "withdrawn" ? (decision.closedBy === "card" ? "Dismissed" : "Withdrawn") :
         decision.kind === "alert" ? "Seen" : decision.kind === "handoff" ? "Bot replied" : "Answered"),
       at: decision.closedAt ?? decision.openedAt, result: true });
   }

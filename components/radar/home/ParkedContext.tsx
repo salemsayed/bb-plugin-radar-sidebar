@@ -7,7 +7,8 @@ import { clock } from "@/lib/bots/words";
 
 const labels = { focus: "Worth a look", decision: "Your decision", done: "Work completed", update: "Follow-up" };
 
-export function ParkedContext({ review, now, open, close, children }: {
+export function ParkedContext({ review, now, open, close, dismiss, error, children }: {
+  dismiss: ReactNode; error?: string;
   review: ParkedReview; now: number; open: (thread: string, seq?: number) => void; close?: () => void; children: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -27,7 +28,9 @@ export function ParkedContext({ review, now, open, close, children }: {
         {folded ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded ? "Hide question" : "Show original question"}
         </button> : null}
+        {folded && !expanded ? dismiss : null}
       </div>
+      {folded && !expanded && error ? <p className="rw-note" role="alert">{error}</p> : null}
     </div>
     {!folded || expanded ? children : null}
   </>;

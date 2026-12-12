@@ -89,4 +89,24 @@ export async function checkParked({ page, width, show, shot, tap, button, refetc
   assert.equal(await page.locator(".stage-waits .home-evidence").count(), 0);
   assert.deepEqual((await writes()).map(call => [call.method, call.input.id]), [["item.reopen", "print"]]);
   check(width, "Restoring a reviewed question selects only that question in Needs you");
+  await shot("dismiss-open");
+  await tap(page.locator(".stage-waits").getByRole("button", { name: "Dismiss", exact: true }));
+  await page.locator(".stage-waits [data-review=print] .rw-card").waitFor({ state: "hidden" });
+  if (!await line("link").isVisible()) {
+    if (!await line("time").isVisible()) await tap(overview);
+    if (!await line("link").isVisible()) await tap(group("Decided or done"));
+  }
+  await tap(line("link"));
+  await button("Show original question").waitFor();
+  await shot("dismiss-parked");
+  await tap(saved.getByRole("button", { name: "Dismiss", exact: true }));
+  await button("Show original question").waitFor({ state: "hidden" });
+  assert.deepEqual((await writes()).slice(1).map(({ method, input }) => [method, input.id, input.expected.state, input.answer]), [
+    ["item.dismiss", "print", "open", undefined], ["item.dismiss", "link", "later", undefined],
+  ]);
+  const receipt = page.locator(".home-receipts .rw-row").filter({ hasText: "Which catalogue link?" });
+  await tap(receipt.getByRole("button", { name: "Reopen" }));
+  await page.waitForFunction(() => window.harnessWorld().overview.bots.some(bot => bot.open.some(item => item.id === "link")));
+  assert.equal((await writes()).at(-1).method, "item.reopen");
+  check(width, "Dismiss open and folded parked questions without answering, then reopen from the receipt");
 }
