@@ -53,12 +53,16 @@ export function ActivityLine({ row, now, open, selected, pick, onFind, scoped }:
   const direct = row.kind === "desk" || row.kind === "worker" || row.hidden;
   const entry = useReveal(selected && !direct);
   const detailTitle = selected && !direct && row.kind !== "work" && row.detail;
-  const time = row.due ? "Due " + clock(row.due, now) : row.at === now ? "" : row.kind === "worker" && row.state === "Running" ? elapsed(row.at, now) : clock(row.at, now);
+  const duration = row.kind === "worker" && row.state === "Running" ? elapsed(row.at, now) : null;
   const content = <>
     {scoped ? null : <BotFace botKey={row.bot} name={row.owner} size={24} />}
     <span className="home-line-body">
       {row.kind === "desk" ? <DeskTitle title={row.title} /> : <bdi dir="auto">{detailTitle ? label(row, now) : plainText(row.title)}</bdi>}
-      <small>{scoped ? null : <b>{shortBotName(row.owner)}</b>}{detailTitle ? null : <span>{label(row, now)}</span>}{time ? <time>{time}</time> : null}</small>
+      <small>{scoped ? null : <b>{shortBotName(row.owner)}</b>}
+        {detailTitle ? null : <span>{label(row, now)}{duration ? " · " + duration : null}</span>}
+        <time dateTime={new Date(row.at).toISOString()}>{clock(row.at, now)}</time>
+      </small>
+      {row.due ? <small>Due {clock(row.due, now)}</small> : null}
     </span>
     <HugeiconsIcon icon={direct ? ArrowUpRight01Icon : ArrowDown01Icon} aria-hidden="true" />
   </>;

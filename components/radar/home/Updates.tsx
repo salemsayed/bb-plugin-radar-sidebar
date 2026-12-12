@@ -7,34 +7,51 @@ import type { WaitsNavigation } from "../needs/WaitsList";
 import { ActivityLine } from "./Activity";
 
 const PAGE = 20;
+const PREVIEW = 3;
+const WARNING_PREVIEW = 2;
 
-export function Updates({ timeline, history, setHistory, find, now, open, loading, error, more, only }: {
+export function Updates({ timeline, activity, history, setHistory, find, now, open, loading, error, more, only }: {
+  activity: Timeline["activity"];
   timeline: Timeline; history: boolean; setHistory: (value: boolean) => void; find: (id: string) => void;
   now: number; open: WaitsNavigation["openThread"]; loading: boolean; error: boolean; more?: () => void; only: boolean;
 }) {
   const [selected, select] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  const active = timeline.updates.filter(row => !row.result || row.risk);
-  const risks = active.filter(row => row.risk).length;
-  const preview = timeline.updates.filter(row => !row.result || row.risk || row.kind === "work" || row.kind === "decision" && row.receipt);
-  const visible = history ? timeline.activity.slice(0, limit) : preview.slice(0, Math.max(only ? 4 : 2, risks));
+  const [expanded, expand] = useState(false);
+  const { warnings, updates } = timeline;
+  const warned = new Set(warnings.map(row => row.id));
+  const entries = history ? activity.filter(row => !warned.has(row.id)) : updates;
+  const visible = entries.slice(0, history ? limit : only ? 4 : PREVIEW);
   const pending = new Set([...timeline.now, ...timeline.saved].map(row => row.id));
   const toggle = () => { setHistory(!history); setLimit(PAGE); };
-  if (!history && !visible.length) return <button type="button" className="home-history" aria-expanded={false} onClick={toggle}>
-    <HugeiconsIcon icon={Clock01Icon} aria-hidden="true" />Activity history<HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" />
-  </button>;
-  return <section className="home-activity" aria-label="Updates">
-    <header className="home-head">
-      <h2>{history ? "Activity" : "Updates"}</h2>
-      <button type="button" className="home-all" aria-expanded={history} onClick={toggle}>
-        {history ? "Show fewer" : active.length > visible.length ? "View all activity" : "View history"}
-      </button>
-    </header>
-    {visible.map(row => <ActivityLine key={row.id} row={row} now={now} open={open} selected={selected === row.id}
-      pick={select} scoped={only} onFind={row.link && pending.has(row.link) ? find : undefined} />)}
-    {history && loading ? <p className="home-status" role="status">Loading history…</p> : null}
-    {history && !visible.length && !loading && !error ? <p className="home-status">No activity yet.</p> : null}
-    {history && timeline.activity.length > limit ? <button type="button" className="home-older" onClick={() => setLimit(limit + PAGE)}>Show more</button> : null}
-    {history && timeline.activity.length <= limit && more ? <button type="button" className="home-older" onClick={() => { more(); setLimit(limit + PAGE); }}>Load older answers</button> : null}
-  </section>;
+  const line = (row: Timeline["activity"][number]) => <ActivityLine key={row.id} row={row} now={now} open={open} selected={selected === row.id}
+    pick={select} scoped={only} onFind={row.link && pending.has(row.link) ? find : undefined} />;
+  const title = history ? "Activity" : "Updates";
+  return <>
+    {!history && !visible.length ? <button type="button" className="home-history" aria-expanded={false} onClick={toggle}>
+      <HugeiconsIcon icon={Clock01Icon} aria-hidden="true" />Activity history<HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" />
+    </button> : <section className="home-activity" aria-label={title}>
+      <header className="home-head">
+        <h2>{title}</h2>
+        <button type="button" className="home-all" aria-expanded={history} onClick={toggle}>
+          {history ? "Show fewer" : "View all activity"}
+        </button>
+      </header>
+      {visible.map(line)}
+      {history && loading ? <p className="home-status" role="status">Loading history…</p> : null}
+      {history && !visible.length && !loading && !error ? <p className="home-status">No other activity yet.</p> : null}
+      {history && entries.length > limit ? <button type="button" className="home-older" onClick={() => setLimit(limit + PAGE)}>Show more</button> : null}
+      {history && entries.length <= limit && more ? <button type="button" className="home-older" onClick={() => { more(); setLimit(limit + PAGE); }}>Load older answers</button> : null}
+    </section>}
+    {warnings.length ? <section className="home-warnings" aria-label="Warnings">
+      <header className="home-head">
+        <h2>Warnings <span>{warnings.length}</span></h2>
+        {warnings.length > WARNING_PREVIEW ? <button type="button" className="home-all" aria-expanded={expanded}
+          aria-label={expanded ? "Show fewer warnings" : "Show all warnings"} onClick={() => expand(!expanded)}>
+          {expanded ? "Show fewer" : "Show all"}
+        </button> : null}
+      </header>
+      {(expanded ? warnings : warnings.slice(0, WARNING_PREVIEW)).map(line)}
+    </section> : null}
+  </>;
 }

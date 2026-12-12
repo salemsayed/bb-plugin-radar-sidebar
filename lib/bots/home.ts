@@ -1,13 +1,13 @@
 import type { BoardRow } from "@/components/radar/board";
-import { effectiveIndicator, isHeldThread } from "../../components/radar/time";
+import { effectiveIndicator, isHeldThread, isRunningThread } from "../../components/radar/time";
 import type { DeskRow, Overview, Queue } from "./shapes";
 import { headline, type ItemRow, type WaitRow, type Waits } from "./waits";
-import { itemWords, workRows, type WorkBoard, type WorkRow } from "./work";
+import { itemWords, newestFirst, workRows, type WorkBoard, type WorkRow } from "./work";
 import { linkJobs } from "./links";
 import { withReviews } from "./parked";
 
 export type ReviewRow = WaitRow | { id: "rules"; kind: "rules"; count: number };
-export type Timeline = ReturnType<typeof linkJobs>;
+export type Timeline = ReturnType<typeof homeTimeline>;
 
 export function rank(row: ReviewRow) {
   if (row.kind === "rules") return 2;
@@ -51,7 +51,29 @@ export function deskActivity(desk: DeskRow, bot: { name: string; private: boolea
   };
 }
 
-export function homeTimeline(waits: Waits, overview: Overview | null, board: WorkBoard | null, queue: Queue | null, rows: readonly BoardRow[], now: number, only?: string): Timeline {
+function threadActivity(thread: BoardRow["previous"][number], bot: BoardRow["bot"], tracked: boolean, resolved: boolean): WorkRow | null {
+  const coordinator = thread.id === bot.current;
+  const running = isRunningThread(thread);
+  const indicator = effectiveIndicator(thread);
+  const historical = resolved && indicator === "queued-failed" && thread.status === "idle" && !thread.hasPendingInteraction;
+  const failed = !historical && (indicator === "unread-error" || indicator === "queued-failed");
+  if (!failed && (tracked || coordinator && !running)) return null;
+  const pending = thread.hasPendingInteraction || indicator === "waiting-for-input";
+  const state = failed ? (indicator === "queued-failed" ? "Send failed" : "Failed")
+    : running ? "Running" : pending ? "Needs input" : historical ? "Resolved"
+    : thread.status === "error" ? "Failed" : isHeldThread(thread) ? "Queued" : thread.isUnread ? "Unread" : "Earlier work";
+  const title = coordinator ? (running && !failed ? "Chat in progress" : "Bot chat")
+    : bot.private ? "Private worker" : thread.displayTitle;
+  const at = running && !failed ? thread.experimental_statusChangedAt || thread.latestAttentionAt
+    : thread.latestAttentionAt || thread.experimental_statusChangedAt;
+  return {
+    id: thread.id, thread: thread.id, bot: bot.key, kind: "worker", owner: bot.name, hidden: bot.private,
+    title, state, text: "", risk: failed, at: at || thread.createdAt, result: !running && !pending,
+  };
+}
+
+export function homeTimeline(waits: Waits, overview: Overview | null, board: WorkBoard | null, queue: Queue | null,
+  rows: readonly BoardRow[], now: number, only?: string, resolved?: ReadonlySet<string>) {
   const review = nextUp(waits, only ? 0 : queue?.proposed);
   const known = new Set([...review.now, ...review.receipts, ...review.saved].map(row => row.id));
   const activity = overview ? workRows(overview, board, now).filter(row => (!only || row.bot === only) && !known.has(row.id)) : [];
@@ -68,35 +90,21 @@ export function homeTimeline(waits: Waits, overview: Overview | null, board: Wor
     if (desk.thread && !["done", "closed"].includes(desk.label)) tracked.add(desk.thread);
     activity.push(deskActivity(desk, byKey.get(desk.bot)));
   }
-  for (const { bot, running, chatting, previous } of rows) {
+  const listed = new Set<string>();
+  for (const { bot, running, chat, previous } of rows) {
     if (only && bot.key !== only) continue;
-    const add = (thread: string, title: string, at: number) => {
-      if (tracked.has(thread)) return;
-      tracked.add(thread);
-      activity.push({ id: thread, thread, bot: bot.key, kind: "worker", owner: bot.name, title, hidden: bot.private,
-        state: "Running", text: "", at, result: false });
-    };
-    for (const thread of running) add(thread.id, bot.private ? "Private worker" : thread.displayTitle, thread.experimental_statusChangedAt || thread.createdAt || thread.latestAttentionAt);
-    if (chatting) add(bot.current, "Chat in progress", now);
-    for (const thread of previous) {
-      if (tracked.has(thread.id)) continue;
-      tracked.add(thread.id);
-      const indicator = effectiveIndicator(thread);
-      const failed = indicator === "unread-error" || indicator === "queued-failed";
-      const pending = thread.hasPendingInteraction || indicator === "waiting-for-input";
-      const state = pending ? "Needs input" : failed || thread.status === "error" ? "Failed" :
-        isHeldThread(thread) ? "Queued" : thread.isUnread ? "Unread" : "Earlier work";
-      activity.push({
-        id: thread.id, thread: thread.id, bot: bot.key, kind: "worker", owner: bot.name, hidden: bot.private,
-        title: bot.private ? "Private worker" : thread.displayTitle, state, text: "", risk: failed,
-        at: thread.latestAttentionAt || thread.experimental_statusChangedAt || thread.createdAt, result: !pending,
-      });
+    for (const thread of [...running, ...previous, ...(chat ? [chat] : [])]) {
+      if (listed.has(thread.id)) continue;
+      listed.add(thread.id);
+      const entry = threadActivity(thread, bot, tracked.has(thread.id), resolved?.has(thread.id) ?? false);
+      if (entry) activity.push(entry);
     }
   }
-  activity.sort((a, b) => Number(!!b.risk) - Number(!!a.risk) || Number(a.result) - Number(b.result)
-    || (a.due ?? Infinity) - (b.due ?? Infinity) || b.at - a.at);
-  const timeline = linkJobs(review, activity);
-  return { ...timeline, saved: withReviews(timeline.saved, overview?.parked) };
+  const timeline = linkJobs(review, activity.sort(newestFirst));
+  const warnings = timeline.updates.filter(row => row.risk);
+  const updates = timeline.updates.filter(row => !row.risk &&
+    (!row.result || row.kind === "work" || row.kind === "decision" && !!row.receipt)).sort(newestFirst);
+  return { ...timeline, updates, warnings, saved: withReviews(timeline.saved, overview?.parked) };
 }
 
 export function normalize(text: string): string {

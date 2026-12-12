@@ -10,6 +10,7 @@ export interface BoardRow {
   look: RowLook;
   running: PluginSidebarThread[];
   previous: PluginSidebarThread[];
+  chat?: PluginSidebarThread;
   chatting: boolean;
   unread: boolean;
 }
@@ -29,7 +30,7 @@ export function boardRows({ roster, waits, threads, now, activeThreadId }: {
     }
     const chatting = !!chat && isRunningThread(chat);
     const look = botLook({ group: groups.get(bot.key), tally: waits.tally.get(bot.key), private: bot.private, running, chatting, lastReply: chat?.latestAttentionAt, now });
-    return { bot, look, running, previous, chatting, unread: !!chat?.isUnread && activeThreadId !== bot.current };
+    return { bot, look, running, previous, chat, chatting, unread: !!chat?.isUnread && activeThreadId !== bot.current };
   });
 }
 

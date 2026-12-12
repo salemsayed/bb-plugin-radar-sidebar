@@ -17,7 +17,7 @@ export const historyEntry = assignment.extend({
 });
 const receipt = z.object({
   id: z.string(), thread: z.string(), state: z.enum(["queued", "sent", "finished", "stopped", "removed", "failed"]),
-  redirected: z.boolean(), retries: z.number(),
+  redirected: z.boolean(), retries: z.number(), unconfirmed: z.literal(true).optional(), acknowledged: z.literal(true).optional(),
 });
 const delivery = {
   queued: "Queued", sent: "Sent to BB", finished: "Turn finished", stopped: "Turn stopped",
@@ -37,6 +37,8 @@ export type WorkRow = {
   handoffId?: string; requestedBy?: string; related?: WorkRow[];
   at: number; due?: number | null; risk?: boolean; result: boolean;
 };
+
+export const newestFirst = (a: WorkRow, b: WorkRow) => b.at - a.at || a.id.localeCompare(b.id);
 
 export function appendBoard(board: WorkBoard, page: WorkBoard): WorkBoard {
   if (board.version !== page.version) throw new Error("Cannot combine different versions of the history.");
@@ -93,16 +95,17 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     const owner = bots.get(decision.bot);
     if (!owner || (decision.kind === "handoff" && !publicBot(decision.waitsOn))) continue;
     const sent = receipts.get(decision.id);
-    const status = sent ? [delivery[sent.state], sent.redirected ? "redirected" : "", sent.retries ? "resent" : ""].filter(Boolean).join(" · ") : null;
+    const status = sent ? [sent.unconfirmed ? "Delivery unconfirmed" : delivery[sent.state], sent.redirected ? "redirected" : "",
+      sent.retries ? "resent" : "", sent.acknowledged ? "acknowledged" : ""].filter(Boolean).join(" · ") : null;
     rows.push({ id: decision.id, bot: owner.key, kind: "decision", hidden: owner.private, receipt: sent,
       requestedBy: !owner.private && decision.state === "answered" && decision.kind !== "alert" ? owner.key : undefined,
       responder: decision.kind === "handoff" ? bots.get(decision.waitsOn)?.name : undefined,
       detail: owner.private ? "" : detailOf(decision), terms: owner.private ? "" : itemWords(decision),
-      risk: sent && (sent.state === "failed" || sent.state === "removed" || sent.state === "stopped"),
+      risk: !!sent?.unconfirmed || sent?.state === "failed" && !sent.acknowledged,
       thread: sent?.thread ?? decision.asker, owner: owner.name, title: owner.private ? "Private item" : headline(decision),
       text: owner.private ? "" : decision.answer ?? "", state: status ?? (decision.state === "withdrawn" ? (decision.closedBy === "card" ? "Dismissed" : "Withdrawn") :
         decision.kind === "alert" ? "Seen" : decision.kind === "handoff" ? "Bot replied" : "Answered"),
       at: decision.closedAt ?? decision.openedAt, result: true });
   }
-  return rows.sort((a, b) => Number(!!b.risk) - Number(!!a.risk) || (a.due ?? Infinity) - (b.due ?? Infinity) || b.at - a.at);
+  return rows.sort(newestFirst);
 }

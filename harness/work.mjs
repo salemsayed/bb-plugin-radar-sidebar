@@ -8,6 +8,7 @@ import { checkDrawers, checkRepeatTap } from "./work-drawer.mjs";
 import { checkHistory } from "./work-history.mjs";
 import { checkJobs } from "./work-jobs.mjs";
 import { checkParked } from "./work-parked.mjs";
+import { checkUpdates } from "./work-updates.mjs";
 import { serve } from "./serve.mjs";
 
 const out = resolve(process.argv[2] ?? "shots");
@@ -280,6 +281,7 @@ try {
     await checkHistory({ page, width, show, shot, count, tap, button, refetch, writes, query, check });
     await checkJobs({ page, width, show, shot, count, tap, button, refetch, writes, query, check });
     await checkParked({ page, width, show, shot, tap, button, refetch, writes, query, check });
+    await checkUpdates({ page, width, show, shot, tap, button, refetch, writes, query, check });
     if (width === 390) await checkDrawers({ page, origin, out, check });
     await page.close();
   }

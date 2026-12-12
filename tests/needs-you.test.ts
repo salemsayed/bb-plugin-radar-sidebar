@@ -227,16 +227,16 @@ test("all-clear waits for both feeds, tolerates missing optional desks and signa
   }
 });
 
-test("work view masks private records and orders overdue work first", async () => {
+test("work view masks private records without sorting overdue work ahead of newer updates", async () => {
   const { workRows, workBoard } = await import("../lib/bots/work");
   const env = setup();
   await env.check();
   const data = env.bots.get().data!;
   const work = { thread: "thr_test", title: PRIVATE_TEXT, note: PRIVATE_TEXT, evidence: null, at: T, due: T - 10, dependency: null, phase: "active", revision: 1 };
-  const board = workBoard.parse({ work: [{ ...work, bot: "personal", id: "p" }, { ...work, id: "w", bot: "work", due: T + 10, title: "Test", note: "Started" }], results: [], version: 1 });
+  const board = workBoard.parse({ work: [{ ...work, bot: "personal", id: "p", at: T - 20 }, { ...work, id: "w", bot: "work", due: T + 10, title: "Test", note: "Started" }], results: [], version: 1 });
   const rows = workRows(data, board, T);
-  assert.equal(rows[0]?.id, "p");
-  assert.ok(rows[0]?.risk);
+  assert.equal(rows[0]?.id, "w");
+  assert.ok(rows.find(row => row.id === "p")?.risk);
   assert.equal(JSON.stringify(rows).includes(PRIVATE_TEXT), false);
 });
 

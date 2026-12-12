@@ -71,11 +71,12 @@ test("work with a deadline, failed delivery, and evidence are searchable in a bo
   const plan = example({ ...queue.parse(queueWire()), proposed: 3 }, board, undefined, "work");
   assert.ok(plan.now.every(row => "bot" in row && row.bot.key === "work"));
   assert.ok(plan.activity.every(row => row.bot === "work"));
-  assert.deepEqual(plan.activity.slice(0, 2).map(row => row.id), ["job", "receipt"]);
-  assert.deepEqual(plan.activity[0]?.original, { thread: "thr_home", seq: 42 });
-  assert.equal(plan.activity[0]?.link, "w3");
-  assert.ok(matches(activityWords(plan.activity[0]!), ["overdue", "carrier", "date"]));
-  assert.ok(matches(activityWords(plan.activity[1]!), ["failed", "redirected", "thursday"]));
+  assert.deepEqual(plan.warnings.map(row => row.id), ["job", "receipt"]);
+  assert.deepEqual(plan.warnings[0]?.original, { thread: "thr_home", seq: 42 });
+  assert.equal(plan.warnings[0]?.link, "w3");
+  assert.ok(matches(activityWords(plan.warnings[0]!), ["overdue", "carrier", "date"]));
+  assert.ok(matches(activityWords(plan.warnings[1]!), ["failed", "redirected", "thursday"]));
+  assert.ok(plan.activity.findIndex(row => row.id === "desk:d3") < plan.activity.findIndex(row => row.id === "receipt"));
 });
 
 test("the same query works with Arabic spelling, numerals, pasted line breaks and combining accents", () => {
@@ -201,7 +202,8 @@ test("ambiguity, missing or private questions and mismatched owners never collap
 test("an overdue assignment stays visible while its question is saved", () => {
   const plan = example({ desks: [] }, workBoard.parse({ version: 3, work: [{ ...linkedJob, due: T, dependency: "w3" }] }));
   assert.ok(plan.saved[0]?.job?.risk);
-  assert.equal(plan.updates[0]?.id, "job");
+  assert.ok(plan.warnings.some(row => row.id === "job"));
+  assert.ok(!plan.updates.some(row => row.id === "job"));
   const sooner = example({ desks: [] }, workBoard.parse({ version: 3, work: [{ ...linkedJob, due: T + 15000, dependency: "w3" }] }));
   assert.ok(sooner.updates.some(row => row.id === "job"));
 });
@@ -234,7 +236,8 @@ test("completed work keeps the answer, handoff and proof together while failed d
     const job = plan.updates.find(row => row.id === "job")!;
     assert.equal(job.evidence, "Scanned slip");
     assert.deepEqual(job.related?.map(row => row.text), ["Yes", "Twelve"]);
-    assert.equal(plan.updates.some(row => row.id === "closed"), state === "failed");
+    assert.ok(!plan.updates.some(row => row.id === "closed"));
+    assert.equal(plan.warnings.some(row => row.id === "closed"), state === "failed");
     assert.equal(plan.updates.some(row => row.id === "restock"), false);
     assert.equal(plan.activity.filter(row => row.kind === "decision").length, 2);
   }

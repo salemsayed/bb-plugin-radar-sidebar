@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useCardTapGuard } from "../needs/useCardTapGuard";
 import { SearchField, searchKeys } from "./SearchField";
 import { Updates } from "./Updates";
+import { useResolvedRepairs } from "./useResolvedRepairs";
 import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import { homeTimeline } from "@/lib/bots/home";
 import { useBotsLive } from "@/lib/bots/live";
@@ -49,8 +50,13 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
   const [history, setHistory] = useState(false);
   const term = query.trim();
   const { queue } = useBotsLive();
-  const { overview, board, loading, error, retry, more } = useWorkBoard(history || !!term);
-  const timeline = useMemo(() => homeTimeline(live.waits, overview, board, queue.data, rows, now, only), [live.waits, overview, board, queue.data, rows, now, only]);
+  const { overview, board, historyBoard, loading, error, retry, more } = useWorkBoard(history || !!term);
+  const resolved = useResolvedRepairs(rows, only);
+  const timeline = useMemo(() => homeTimeline(live.waits, overview, board, queue.data, rows, now, only, resolved),
+    [live.waits, overview, board, queue.data, rows, now, only, resolved]);
+  const archive = useMemo(() => historyBoard && historyBoard !== board
+    ? homeTimeline(live.waits, overview, historyBoard, queue.data, rows, now, only, resolved) : timeline,
+    [historyBoard, board, timeline, live.waits, overview, queue.data, rows, now, only, resolved]);
   const [restored, onRestore] = useState<string | null>(null);
   const context = { live, now, nav: { ...nav, restored: onRestore } };
   const reviewingSaved = !!destination?.saved && timeline.saved.length > 0;
@@ -83,7 +89,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
     {timeline.receipts.length ? <div className="rw-list home-receipts">
       {timeline.receipts.map(row => <ReviewLine key={row.id} context={context} row={row} open onPick={() => {}} />)}
     </div> : null}
-    {term ? <SearchResults query={term} find={find} owners={rows} loose={loose} context={context} timeline={timeline}
+    {term ? <SearchResults query={term} find={find} owners={rows} loose={loose} context={context} timeline={archive}
       loading={loading || !healthy} more={more} older={!!queue.data?.notListed} /> : null}
     <div className="home-main" hidden={!!term} data-picking={picking || undefined}
       onClick={picking ? event => { if ((event.target as Element).closest(".stage-chat")) search(null); } : undefined}>
@@ -97,7 +103,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
           focus={parked} onFocus={setParked} onJump={find} navigate={navigate} />
       </div>
       {picking ? null : contacts}
-      <Updates timeline={timeline} history={history} setHistory={setHistory} find={find} open={nav.openThread}
+      <Updates timeline={timeline} activity={archive.activity} history={history} setHistory={setHistory} find={find} open={nav.openThread}
         loading={loading} error={!!error} now={now} more={more} only={!!only} />
       {threads}
     </div>

@@ -62,7 +62,8 @@ export function useWorkBoard(history: boolean) {
 
   return {
     overview: overview.data,
-    board: current?.board ?? highlights ?? null,
+    board: highlights ?? current?.board ?? null,
+    historyBoard: history ? current?.board : undefined,
     loading: needed && !failed,
     error: failed ? "Couldn’t load the full history." : null,
     retry: () => { fail(null); refresh(n => n + 1); },
