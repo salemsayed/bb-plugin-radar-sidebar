@@ -147,8 +147,8 @@ export function Review({ rows, context, saved = false, focus, onFocus, onJump }:
   </section>;
 }
 
-export function LaterToggle({ rows, now, open, waiting, toggle, focus }: {
-  rows: ItemRow[]; now: number; open: boolean; waiting: number; toggle: () => void; focus?: number;
+export function LaterToggle({ rows, now, open, waiting, toggle, hint }: {
+  rows: ItemRow[]; now: number; open: boolean; waiting: number; toggle: () => void; hint?: string;
 }) {
   if (!rows.length) return null;
   if (open) return <button type="button" className="home-later home-back" aria-expanded={true} onClick={toggle}>
@@ -161,7 +161,7 @@ export function LaterToggle({ rows, now, open, waiting, toggle, focus }: {
   return <button type="button" className="home-later" aria-expanded={open} onClick={toggle}>
     <HugeiconsIcon icon={Clock01Icon} aria-hidden="true" />
     <span>{wait && next !== null ? <>Later · When {shortBotName(wait.name)} replies<small>Back by {clock(next, now)}</small></>
-      : next !== null ? "Later · " + clock(next, now) : <>Parked{focus ? <small className="home-hint">{focus} worth a look</small> : null}</>}</span>
+      : next !== null ? "Later · " + clock(next, now) : <>Parked{hint ? <small className="home-hint">{hint}</small> : null}</>}</span>
     <span>{rows.length}</span>
     <HugeiconsIcon icon={ArrowDown01Icon} aria-hidden="true" />
   </button>;

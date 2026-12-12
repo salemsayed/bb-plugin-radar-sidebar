@@ -34,7 +34,7 @@ export function Saved({ rows, context, open, waiting, focus, onFocus, onJump, na
     </section>;
   }
   return <>
-    <LaterToggle rows={rows} now={context.now} open={open} waiting={waiting} focus={overview?.focus}
+    <LaterToggle rows={rows} now={context.now} open={open} waiting={waiting} hint={overview?.hint}
       toggle={() => { if (overview) onFocus(null); navigate(!open); }} />
     {open && (overview ? overview.groups.map(group => <Section key={group.key} group={group} context={context}
       folded={folds[group.key] ?? group.folded}
@@ -49,7 +49,7 @@ function Section({ group, context, folded, toggle, pick }: {
   return <section className="home-parked rw-list" aria-label={group.title}>
     <h2>
       <button type="button" className="home-later" aria-expanded={!folded} onClick={() => toggle(!folded)}>
-        <span>{group.title}{group.updated ? <small>{group.updated} {group.updated === 1 ? "update" : "updates"}</small> : null}</span>
+        <span>{group.title}{group.note ? <small>{group.note}</small> : null}</span>
         <span>{group.rows.length}</span>
         <HugeiconsIcon icon={ArrowDown01Icon} aria-hidden="true" />
       </button>

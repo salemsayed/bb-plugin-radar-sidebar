@@ -20,26 +20,31 @@ export function groupParked(rows: ItemRow[]) {
   if (!rows.some(row => row.review || row.job && row.item.laterUntil === null)) return null;
   const scheduled: ItemRow[] = [];
   const focus: ItemRow[] = [];
+  const updates: ItemRow[] = [];
   const other: ItemRow[] = [];
   const covered: ItemRow[] = [];
   for (const row of rows) {
     if (row.item.laterUntil !== null) scheduled.push(row);
     else if (row.review?.kind === "focus" || row.job) focus.push(row);
+    else if (row.review?.kind === "update") updates.push(row);
     else if (row.review?.kind === "decision" || row.review?.kind === "done") covered.push(row);
     else other.push(row);
   }
   const recent = (a: ItemRow, b: ItemRow) => (b.review?.at ?? 0) - (a.review?.at ?? 0);
   focus.sort((a, b) => Number(!!b.job) - Number(!!a.job) || recent(a, b));
-  other.sort(recent);
+  updates.sort(recent);
   covered.sort(recent);
-  const updated = other.filter(row => row.review?.kind === "update").length;
+  const updateCount = updates.length ? updates.length + (updates.length === 1 ? " update" : " updates") : undefined;
+  const hint = focus.length ? focus.length + " worth a look" : updateCount ?? covered.length + " decided or done";
   const groups = [
     { key: "scheduled", title: "Scheduled", rows: scheduled, folded: false },
     { key: "focus", title: "Worth a look", rows: focus, folded: false },
-    { key: "other", title: focus.length ? "Other parked" : "Parked", rows: other, folded: !!focus.length, updated },
-    { key: "covered", title: "Decided or done", rows: covered, folded: true },
+    { key: "updates", title: "Follow-ups", rows: focus.length ? [] : updates, folded: false },
+    { key: "other", title: "Other parked", rows: focus.length ? [...updates, ...other] : other, folded: true,
+      note: focus.length ? updateCount : undefined },
+    { key: "covered", title: "Decided or done", rows: covered, folded: covered.length < rows.length },
   ].filter(group => group.rows.length);
-  return { groups, focus: focus.length };
+  return { groups, hint };
 }
 
 export type ParkedGroup = NonNullable<ReturnType<typeof groupParked>>["groups"][number];

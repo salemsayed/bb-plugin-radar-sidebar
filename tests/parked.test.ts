@@ -53,13 +53,26 @@ test("every group stays reachable, scheduled replies keep priority and a pending
     note("second", "focus", T + 1), note("job", "done"), note("done", "done", T), note("update", "update")]);
   assert.equal(reviewed.find(r => r.id === "job")!.review, undefined);
   const grouped = groupParked(reviewed)!;
-  assert.equal(grouped.focus, 3);
+  assert.equal(grouped.hint, "3 worth a look");
   assert.deepEqual(grouped.groups.map(g => [g.key, g.folded, g.rows.map(r => r.id)]), [
     ["scheduled", false, ["scheduled"]], ["focus", false, ["job", "second", "first"]],
     ["other", true, ["update", "unknown"]], ["covered", true, ["newer", "done", "old"]],
   ]);
-  assert.equal(grouped.groups[2]!.updated, 1);
+  assert.equal(grouped.groups[2]!.note, "1 update");
   assert.ok(rows.every(r => !r.review));
+});
+
+test("one follow-up in an otherwise quiet queue never expands weeks of unrelated questions", () => {
+  const rows = Array.from({ length: 32 }, (_, i) => row(String(i)));
+  const reviews = [note("12", "update"), note("30", "decision"), note("31", "done")];
+  const grouped = groupParked(withReviews(rows, reviews))!;
+  assert.equal(grouped.hint, "1 update");
+  assert.deepEqual(grouped.groups.map(g => [g.key, g.folded, g.rows.length]), [
+    ["updates", false, 1], ["other", true, 29], ["covered", true, 2],
+  ]);
+  const settled = groupParked(withReviews(rows.slice(-2), reviews))!;
+  assert.equal(settled.hint, "2 decided or done");
+  assert.deepEqual(settled.groups.map(g => [g.key, g.folded]), [["covered", false]]);
 });
 
 test("search finds the original, the reason and the short title without disclosing a private review", () => {
