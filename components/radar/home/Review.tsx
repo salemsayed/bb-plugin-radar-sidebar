@@ -111,7 +111,7 @@ export function Review({ rows, context, saved = false, focus, onFocus, onJump }:
   const heading = saved ? current.kind === "item" && current.item.laterUntil === null ? "Parked" : "Scheduled" : "Needs you";
   return <section className="home-review rw-list" aria-label={heading} data-count={count} data-list={showList || undefined}>
     <header className="home-head">
-      <h2 aria-label={heading}>
+      <h2 aria-label={heading} tabIndex={many ? undefined : -1}>
         {many ? <button type="button" className="home-position" aria-expanded={showList} onClick={toggle}
           aria-label={showList ? "One at a time" : "Show all " + count}>
           <span>{heading}</span>

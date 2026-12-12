@@ -26,7 +26,17 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
   }, [value]);
   const review = useRef<HTMLDivElement>(null);
   const saved = useRef<HTMLDivElement>(null);
-  const [later, setLater] = useState(false);
+  const [destination, jump] = useState<{ saved: boolean; keyboard: boolean }>();
+  const navigate = (saved: boolean) => jump({ saved, keyboard: !!home.current?.querySelector(":focus-visible") });
+  useLayoutEffect(() => {
+    if (!destination) return;
+    const target = (destination.saved ? saved : review).current;
+    if (destination.keyboard) {
+      const heading = target?.querySelector<HTMLElement>(".home-back, .home-position, h2[tabindex]");
+      (heading ?? saved.current?.querySelector<HTMLButtonElement>(".home-later"))?.focus({ preventScroll: true });
+    }
+    target?.scrollIntoView({ block: "start" });
+  }, [destination]);
   const [focus, setFocus] = useState<string | null>(null);
   const [parked, setParked] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
@@ -36,21 +46,20 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
   const timeline = useMemo(() => homeTimeline(live.waits, overview, board, queue.data, rows, now, only), [live.waits, overview, board, queue.data, rows, now, only]);
   const [restored, onRestore] = useState<string | null>(null);
   const context = { live, now, nav: { ...nav, restored: onRestore } };
-  const reviewingSaved = later && timeline.saved.length > 0;
+  const reviewingSaved = !!destination?.saved && timeline.saved.length > 0;
   useEffect(() => {
     if (!restored || !timeline.now.some(row => row.id === restored)) return;
-    setLater(false);
+    jump({ saved: false, keyboard: false });
     setFocus(restored);
     search(null);
     onRestore(null);
-    requestAnimationFrame(() => review.current?.scrollIntoView({ block: "nearest" }));
   }, [restored, timeline.now]);
   const find = (id: string) => {
     search(null);
     const isLater = timeline.saved.some(row => row.id === id);
-    if (isLater) { setLater(true); setParked(id); }
-    else { setLater(false); setFocus(id); }
-    requestAnimationFrame(() => (isLater ? saved : review).current?.scrollIntoView({ block: "start" }));
+    navigate(isLater);
+    if (isLater) setParked(id);
+    else setFocus(id);
   };
   const clear = () => { search(null); input.current?.focus(); };
   const healthy = live.ready && !live.stale && !queue.data?.incomplete;
@@ -73,10 +82,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
           : healthy && !timeline.receipts.length && (!only || !timeline.activity.length && !timeline.saved.length) ? <p className="home-clear" role="status"><HugeiconsIcon icon={CheckmarkCircle02Icon} aria-hidden="true" />No decisions waiting</p> : null}
       </div>
       <div ref={saved} className="home-saved">
-        <LaterToggle rows={timeline.saved} now={now} open={reviewingSaved} waiting={timeline.now.length} toggle={() => {
-          setLater(!reviewingSaved);
-          requestAnimationFrame(() => (reviewingSaved ? review : saved).current?.scrollIntoView({ block: "nearest" }));
-        }} />
+        <LaterToggle rows={timeline.saved} now={now} open={reviewingSaved} waiting={timeline.now.length} toggle={() => navigate(!reviewingSaved)} />
         {reviewingSaved ? <Review context={context} rows={timeline.saved} saved focus={parked} onFocus={setParked} onJump={find} /> : null}
       </div>
       {picking ? null : contacts}
