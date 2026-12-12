@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useReveal } from "./useReveal";
 import { HugeiconsIcon } from "@hugeicons/react";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
@@ -81,12 +81,11 @@ export function ReviewLine({ row, context, open, onPick, close }: {
   </div>;
 }
 
-export function Review({ rows, context, saved = false, focus, onFocus }: {
+export function Review({ rows, context, saved = false, focus, onFocus, onJump }: {
   rows: ReviewRow[]; context: ReviewContext; saved?: boolean;
-  focus: string | null; onFocus: (id: string | null) => void;
+  focus: string | null; onFocus: (id: string | null) => void; onJump: (id: string) => void;
 }) {
   const [list, setList] = useState(false);
-  const root = useRef<HTMLElement>(null);
   const [index, setIndex] = useState(0);
   const selected = rows.findIndex(row => row.id === focus);
   const cursor = selected >= 0 ? selected : Math.min(index, rows.length - 1);
@@ -100,9 +99,9 @@ export function Review({ rows, context, saved = false, focus, onFocus }: {
   }, [current, showList, focus, onFocus]);
   const pick = (at: number) => {
     setIndex(at);
-    onFocus(rows[at]!.id);
+    const select = showList ? onJump : onFocus;
+    select(rows[at]!.id);
     setList(false);
-    if ((root.current?.getBoundingClientRect().top ?? 0) < 0) root.current?.scrollIntoView({ block: "start" });
   };
   const toggle = () => {
     if (showList) pick(cursor);
@@ -110,7 +109,7 @@ export function Review({ rows, context, saved = false, focus, onFocus }: {
   };
   if (!current) return null;
   const heading = saved ? current.kind === "item" && current.item.laterUntil === null ? "Parked" : "Scheduled" : "Needs you";
-  return <section ref={root} className="home-review rw-list" aria-label={heading} data-count={count} data-list={showList || undefined}>
+  return <section className="home-review rw-list" aria-label={heading} data-count={count} data-list={showList || undefined}>
     <header className="home-head">
       <h2 aria-label={heading}>
         {many ? <button type="button" className="home-position" aria-expanded={showList} onClick={toggle}

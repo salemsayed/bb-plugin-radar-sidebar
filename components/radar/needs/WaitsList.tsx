@@ -101,7 +101,7 @@ function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor, foldFor,
       {group.owes ? <span className="rw-owes" title="Asks from other bots this bot has not answered yet">{plural(group.owes, "handoff", "handoffs")} from bots</span> : null}
     </header> : null}
     <ol className="rw-rows">
-      {stack.rows.map(row => <li key={row.id} className="rw-item" data-review={row.id} data-row={row.kind} data-held={row.kind === "item" && row.hold ? "" : undefined}>
+      {stack.rows.map(row => <li key={row.id} className="rw-item" data-row={row.kind} data-held={row.kind === "item" && row.hold ? "" : undefined}>
         {row.kind === "item"
           ? <ItemCard row={row} now={now} hidden={bot.private && !shown.has(row.id)} fold={foldFor(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row)} />
           : <DeskRow row={row} now={now} nav={nav} />}
@@ -178,7 +178,7 @@ function LaterFold({ rows, open, onToggle, now, shown, onReveal, actionsFor }: {
       </div> : null}
       {!matches.length ? <p className="rw-empty" role="status">No matches.</p> : null}
       <ol className="rw-rows" aria-label={next === null ? "Parked" : "Later"}>
-      {visible.map(row => <li key={row.id} className="rw-item" data-review={row.id} data-row="later">
+      {visible.map(row => <li key={row.id} className="rw-item" data-row="later">
         <ItemCard row={row} now={now} hidden={row.bot.private && !shown.has(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row)}
           fold={review ? null : { open: picked === row.id, toggle: () => setPicked(current => current === row.id ? null : row.id) }} />
       </li>)}

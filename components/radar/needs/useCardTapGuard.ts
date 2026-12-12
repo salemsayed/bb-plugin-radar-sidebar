@@ -1,6 +1,6 @@
 import { useRef, type MouseEvent } from "react";
 
-type Tap = { id: string; at: number; x: number; y: number };
+type Tap = { control: WeakRef<Element>; at: number; x: number; y: number };
 const REPEAT_MS = 450;
 const TAP_RADIUS = 24;
 
@@ -12,15 +12,14 @@ export function useCardTapGuard() {
       prior.current = null;
       return;
     }
-    const id = button.closest<HTMLElement>("[data-review]")?.dataset.review;
     const { clientX: x, clientY: y, timeStamp: at } = event;
     const last = prior.current;
-    if (last && last.id !== id && at - last.at < REPEAT_MS && Math.hypot(x - last.x, y - last.y) <= TAP_RADIUS) {
+    if (last && at - last.at < REPEAT_MS && !last.control.deref()?.isConnected && Math.hypot(x - last.x, y - last.y) <= TAP_RADIUS) {
       event.preventDefault();
       event.stopPropagation();
       prior.current = { ...last, at };
       return;
     }
-    prior.current = id ? { id, at, x, y } : null;
+    prior.current = button.closest(".rw-item") ? { control: new WeakRef(button), at, x, y } : null;
   };
 }

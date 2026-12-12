@@ -69,7 +69,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
       onClick={picking ? event => { if ((event.target as Element).closest(".stage-chat")) search(null); } : undefined}>
       {picking ? contacts : null}
       <div ref={review} hidden={reviewingSaved} className="stage-waits" data-count={timeline.now.length}>
-        {timeline.now.length ? <Review context={context} rows={timeline.now} focus={focus} onFocus={setFocus} />
+        {timeline.now.length ? <Review context={context} rows={timeline.now} focus={focus} onFocus={setFocus} onJump={find} />
           : healthy && !timeline.receipts.length && (!only || !timeline.activity.length && !timeline.saved.length) ? <p className="home-clear" role="status"><HugeiconsIcon icon={CheckmarkCircle02Icon} aria-hidden="true" />No decisions waiting</p> : null}
       </div>
       <div ref={saved} className="home-saved">
@@ -77,7 +77,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
           setLater(!reviewingSaved);
           requestAnimationFrame(() => (reviewingSaved ? review : saved).current?.scrollIntoView({ block: "nearest" }));
         }} />
-        {reviewingSaved ? <Review context={context} rows={timeline.saved} saved focus={parked} onFocus={setParked} /> : null}
+        {reviewingSaved ? <Review context={context} rows={timeline.saved} saved focus={parked} onFocus={setParked} onJump={find} /> : null}
       </div>
       {picking ? null : contacts}
       <Updates timeline={timeline} history={history} setHistory={setHistory} find={find} open={nav.openThread}

@@ -89,7 +89,43 @@ export async function checkDrawers({ page, origin, out, check }) {
 export async function checkRepeatTap({ page, width, show, refetch, button, writes, check }) {
   const drawer = width === 320 ? 214 : width === 390 ? 275 : 271;
   const settings = encodeURIComponent(JSON.stringify({ botsSwitch: true }));
-  await show("needs&surface=switched&width=" + drawer + "&settings=" + settings);
+  const scenario = "needs&surface=switched&width=" + drawer + "&settings=" + settings;
+  const point = async (target, fraction = 0.5) => {
+    const box = await target.boundingBox();
+    const x = Math.round(box.x + box.width * fraction);
+    const y = Math.round(box.y + box.height * 0.5);
+    return {
+      touch: () => width === 1280 ? page.mouse.click(x, y) : page.touchscreen.tap(x, y),
+      hits: el => el.evaluate((node, at) => node.contains(document.elementFromPoint(at.x, at.y)), { x, y }),
+    };
+  };
+  await show(scenario);
+  await page.evaluate(() => {
+    const world = window.harnessWorld();
+    const owner = world.overview.bots.find(b => b.key === "erbareeq");
+    const first = owner.open[0];
+    owner.open = Array.from({ length: 10 }, (_, n) => ({
+      ...first, id: "reveal-" + n, openedAt: first.openedAt - 1000 + n,
+      body: { question: "Review this?", options: ["Yes", "No"] },
+    }));
+    world.overview.version++;
+  });
+  await refetch();
+  await page.waitForFunction(() => +document.querySelector(".stage-waits").dataset.count >= 10);
+  await page.locator(".home-position").click();
+  const compact = page.locator('[data-review="reveal-1"] .home-line');
+  await compact.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const preview = await point(compact, 0.25);
+  await preview.touch();
+  await button("Yes").waitFor();
+  assert.ok(await preview.hits(button("Yes")), "The answer must occupy the tapped position");
+  await preview.touch();
+  await page.waitForTimeout(80);
+  assert.equal((await writes()).length, 0);
+  check(width, "Opening a compact row twice cannot choose an answer");
+
+  await show(scenario);
   await page.evaluate(lines => {
     const world = window.harnessWorld();
     const owner = world.overview.bots.find(b => b.key === "erbareeq");
@@ -102,15 +138,11 @@ export async function checkRepeatTap({ page, width, show, refetch, button, write
   await refetch();
   await button("First").waitFor();
   await page.evaluate(() => document.fonts.ready);
-  const box = await button("First").boundingBox();
-  const x = Math.round(box.x + box.width / 2);
-  const y = Math.round(box.y + box.height / 2);
-  const touch = () => width === 1280 ? page.mouse.click(x, y) : page.touchscreen.tap(x, y);
+  const { touch, hits } = await point(button("First"));
   await touch();
   await button("Yes").waitFor();
   await page.waitForTimeout(70);
-  const overlaps = await button("Yes").evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x, y });
-  assert.ok(overlaps, "The next choice must actually be under the first tap");
+  assert.ok(await hits(button("Yes")), "The next choice must actually be under the first tap");
   await touch();
   await page.waitForTimeout(80);
   assert.deepEqual((await writes()).map(c => c.input.answer), ["First"]);

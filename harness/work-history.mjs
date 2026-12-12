@@ -31,6 +31,22 @@ export async function checkHistory({ page, width, show, shot, count, tap, button
   });
   await shot("revealed");
   check(width, "Opening a decision at the bottom reveals the reply and link");
+  await show("shelf&surface=switched&settings=" + encodeURIComponent(JSON.stringify({ botsSwitch: true })));
+  await page.locator(".radar-bots-list .radar-list-body").evaluate(el => { el.style.maxHeight = "245px"; });
+  await tap(page.locator(".home-later"));
+  await tap(page.locator(".home-saved .home-position"));
+  const last = page.locator(".home-saved [data-review] .home-line").last();
+  await tap(last);
+  await page.locator(".home-saved .home-position[aria-expanded=false]").waitFor();
+  await page.waitForFunction(() => {
+    const bottom = document.querySelector(".home-search").getBoundingClientRect().bottom;
+    const back = document.querySelector(".home-back").getBoundingClientRect();
+    const card = document.querySelector(".home-saved [data-review]").getBoundingClientRect();
+    return back.top >= bottom - 1 && card.top > back.bottom;
+  });
+  await tap(page.locator(".home-back"));
+  await page.locator(".home-later[aria-expanded=false]").waitFor();
+  check(width, "Selecting a distant saved item keeps the way back in view");
   await show("history");
   assert.equal(await page.getByText("Warehouse opening checklist").count(), 0);
   await query.fill("warehouse");
