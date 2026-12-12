@@ -1,12 +1,12 @@
-import { useEffect, useState, useMemo, useSyncExternalStore } from "react";
-import { workBoard, type WorkBoard } from "./work";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useSdk, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { botsCalls, desksCalls, isAbsent, type PluginCaller } from "./calls";
+import { botsCalls, desksCalls, type PluginCaller } from "./calls";
 import { createFeed, inboxStatus } from "./feed";
 import { placeWithin, type FindPlace } from "./place";
-import { browserHost, createPoller } from "./poller";
+import { browserHost, createPoller, together } from "./poller";
+import { botScopeIds } from "@/components/radar/botScope";
 import { rosterOf, type RosterBot } from "./roster";
-import { overviewSource, queueSource } from "./sources";
+import { homeSource, deskSource } from "./sources";
 import type { DirectoryBot } from "./shapes";
 import { buildWaits, type WaitThread, type Waits } from "./waits";
 import { createWrites } from "./writes";
@@ -22,11 +22,12 @@ const caller: PluginCaller = {
   },
 };
 
+const time = () => Date.now();
 const bots = botsCalls(caller);
 const desks = desksCalls(caller);
 
-export const botsFeed = createFeed(overviewSource(bots, Date.now));
-export const desksFeed = createFeed(queueSource(desks, Date.now));
+export const botsFeed = createFeed(homeSource(caller, bots, time));
+export const desksFeed = createFeed(deskSource(caller, desks, time));
 
 let directory: DirectoryBot[] | null = null;
 let directoryKeys: string | null = null;
@@ -34,7 +35,9 @@ let directoryLoading = false;
 const directoryListeners = new Set<() => void>();
 
 function syncDirectory(): void {
-  const keys = botsFeed.get().data?.bots.map(bot => bot.key).sort().join(" ") ?? null;
+  const current = botsFeed.get().data;
+  if (current?.directory) return;
+  const keys = current?.bots.map(bot => [bot.key, bot.name, bot.chat, bot.private, bot.order].join(":")).sort().join(" ") ?? null;
   if (directoryLoading || keys === null || keys === directoryKeys) return;
   directoryLoading = true;
   bots.directory().then(list => {
@@ -49,8 +52,8 @@ function questionThreads(data: ReturnType<typeof botsFeed.get>["data"]) {
 }
 
 let deskQuestions: string | undefined;
-const poller = createPoller(browserHost(), () => {
-  void desksFeed.check();
+const poller = createPoller(browserHost(), together(() => {
+  void desksFeed.check(desksFeed.get().data?.questionsUnavailable);
   void botsFeed.check().then(() => {
     syncDirectory();
     const data = botsFeed.get().data;
@@ -59,12 +62,12 @@ const poller = createPoller(browserHost(), () => {
     if (deskQuestions !== undefined && next !== deskQuestions) void desksFeed.check(true);
     deskQuestions = next;
   });
-});
+}));
 
 export const writes = createWrites({
-  write: bots.write,
+  write: (action, id, answer, until, before) => bots.write(action, id, answer, until, botsFeed.get().data?.highlights ? before : undefined),
   written: () => poller.now(),
-  now: Date.now,
+  now: time,
   later: (ms, run) => { setTimeout(run, ms); },
 });
 
@@ -89,22 +92,25 @@ export function useBotsLive(enabled = true) {
 export function useBotRoster(enabled = true): RosterBot[] {
   const { overview, queue } = useBotsLive(enabled);
   const listed = useSyncExternalStore(enabled ? subscribeDirectory : idle, readDirectory);
-  return useMemo(() => (enabled ? rosterOf(listed, overview.data, queue.data) : []), [enabled, listed, overview.data, queue.data]);
+  return useMemo(() => (enabled ? rosterOf(overview.data?.directory ?? listed, overview.data, queue.data) : []), [enabled, listed, overview.data, queue.data]);
 }
 
-export function waitingThreads(threads: readonly PluginSidebarThread[]): WaitThread[] {
+export function waitingThreads(threads: readonly PluginSidebarThread[], roster: readonly RosterBot[]): WaitThread[] {
+  const hidden = new Set(roster.flatMap(bot => bot.private ? [...botScopeIds(threads, bot)] : []));
   return threads
     .filter(thread => !thread.isArchived && (thread.hasPendingInteraction || thread.indicator === "waiting-for-input"))
-    .map(thread => ({ id: thread.id, title: thread.displayTitle, at: thread.experimental_statusChangedAt || thread.latestAttentionAt }));
+    .map(thread => ({ id: thread.id, title: !roster.length || thread.isHidden || hidden.has(thread.id) ? "Private thread" : thread.displayTitle, at: thread.experimental_statusChangedAt || thread.latestAttentionAt }));
 }
 
 export interface LiveWaits {
   waits: Waits;
   ready: boolean;
   checking?: string | null;
+  retryable?: boolean;
   stale: { since: number | null } | null;
   writing: ReturnType<typeof writes.get>;
   run: typeof writes.run;
+  undo?: typeof writes.undo;
   place: FindPlace;
 }
 
@@ -117,50 +123,22 @@ export function useWaits({ enabled = true, threads = NO_THREADS, bot = null, now
     [overview.data, queue.data, threads, writing.holds, now, bot],
   );
   const staleFeed = overview.stale ? overview : queue.stale ? queue : null;
-  const checking = inboxStatus(overview.status, queue.status, queue.data !== null);
+  const checking = inboxStatus(overview.status, queue.status, queue.data !== null)
+    ?? (queue.data?.questionsUnavailable ? "Desk questions couldn’t be checked." : null);
   return {
     waits,
     checking,
+    retryable: !!checking && overview.status !== "loading" && queue.status !== "loading",
     ready: !checking,
     stale: staleFeed ? { since: staleFeed.okAt } : null,
     writing,
     run: writes.run,
+    undo: overview.data?.highlights ? writes.undo : undefined,
     place,
   };
 }
 
-export function useWorkBoard(results = false) {
-  const { overview } = useBotsLive();
-  const [board, setBoard] = useState<WorkBoard | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
-  const version = overview.data?.version;
-  useEffect(() => {
-    if (version === undefined) return;
-    let valid = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = (ms: number) => {
-      timer = setTimeout(() => {
-        if (document.visibilityState === "hidden") refresh(ms);
-        else setRetry(value => value + 1);
-      }, ms);
-    };
-    const read = (method: string) => caller.plugins.callRpc({ pluginId: "bots", method, input: null, outputSchema: workBoard });
-    const load = results ? read("work.board") : read("work.active").catch(cause => {
-      if (!isAbsent(cause)) throw cause;
-      return read("work.board");
-    });
-    load.then(data => {
-      if (!valid) return;
-      setBoard(data);
-      if (data.receipts.some(entry => entry.state === "queued" || entry.state === "sent")) refresh(5000);
-      setError(null);
-    }, () => {
-      if (!valid) return;
-      setError("Couldn't update assignments and decisions. Retrying…");
-      refresh(15000);
-    });
-    return () => { valid = false; clearTimeout(timer); };
-  }, [version, retry, results]);
-  return { overview: overview.data, board, loading: !board, error: overview.status === "failing" ? "Couldn't refresh bots." : error };
+export function refreshInbox() {
+  void botsFeed.check(true);
+  void desksFeed.check(true);
 }

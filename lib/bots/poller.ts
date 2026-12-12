@@ -39,6 +39,18 @@ export function createPoller(host: PollerHost, tick: () => void, ms = POLL_MS): 
   };
 }
 
+export function together(run: () => void): () => void {
+  let queued = false;
+  return () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      run();
+    });
+  };
+}
+
 export function browserHost(): PollerHost {
   return {
     visible: () => typeof document === "undefined" || document.visibilityState !== "hidden",

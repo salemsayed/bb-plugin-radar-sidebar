@@ -9,12 +9,9 @@ export interface BoardRow {
   bot: RosterBot;
   look: RowLook;
   running: PluginSidebarThread[];
+  previous: PluginSidebarThread[];
   chatting: boolean;
   unread: boolean;
-}
-
-export function runningWorkers(threads: readonly PluginSidebarThread[], bot: RosterBot): PluginSidebarThread[] {
-  return botWorkers(threads, bot).filter(isRunningThread);
 }
 
 export function boardRows({ roster, waits, threads, now, activeThreadId }: {
@@ -24,10 +21,15 @@ export function boardRows({ roster, waits, threads, now, activeThreadId }: {
   const groups = new Map(waits.groups.map(group => [group.bot.key, group]));
   return roster.map(bot => {
     const chat = byId.get(bot.current);
-    const running = runningWorkers(threads, bot);
+    const running: PluginSidebarThread[] = [];
+    const previous: PluginSidebarThread[] = [];
+    for (const thread of botWorkers(threads, bot)) {
+      if (isRunningThread(thread)) running.push(thread);
+      else previous.push(thread);
+    }
     const chatting = !!chat && isRunningThread(chat);
     const look = botLook({ group: groups.get(bot.key), tally: waits.tally.get(bot.key), private: bot.private, running, chatting, lastReply: chat?.latestAttentionAt, now });
-    return { bot, look, running, chatting, unread: !!chat?.isUnread && activeThreadId !== bot.current };
+    return { bot, look, running, previous, chatting, unread: !!chat?.isUnread && activeThreadId !== bot.current };
   });
 }
 

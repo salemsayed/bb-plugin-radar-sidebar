@@ -16,7 +16,7 @@ export const askBody = z.object({
   fields: z.array(z.object({ key: text, label: text, options: z.array(text).default([]) })).default([]),
 });
 
-export const alertBody = z.object({ title: text, text: text.default(""), link: nullableText });
+export const alertBody = z.object({ title: text, text: text.default(""), link: nullableText, closesItself: z.boolean().default(false) });
 
 export const handoffBody = z.object({ request: text, source: nullableText });
 
@@ -78,7 +78,7 @@ export const directoryBot = z.object({
 
 export const directory = z.object({ bots: rowsOf(directoryBot) });
 
-export const itemResult = z.object({ item });
+export const itemResult = z.object({ item, changedElsewhere: z.literal(true).optional() });
 
 export const place = z.object({ thread: text, seq: z.number().nullable() });
 
@@ -92,10 +92,17 @@ export const deskRow = z.object({
   summary: text.default(""),
   ready: z.number().default(0),
   openItems: z.number().default(0),
+  questionOnly: z.boolean().optional(),
   updatedAt: time,
 });
 
-export const queue = z.object({ desks: rowsOf(deskRow) });
+export const queue = z.object({
+  desks: rowsOf(deskRow),
+  proposed: z.number().optional(),
+  incomplete: z.boolean().optional(),
+  questionsUnavailable: z.boolean().optional(),
+  notListed: z.number().optional(),
+});
 
 export type AskBody = z.infer<typeof askBody>;
 export type Item = z.infer<typeof item>;

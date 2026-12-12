@@ -18,6 +18,7 @@ import { atMessage, useRadarThreadActions } from "./threadActions";
 import { useListSettings } from "./useListSettings";
 import { BotsView } from "./BotsView";
 import { CLOCK_STEP_MS, clockNow } from "./botLook";
+import { AnswerDrafts } from "./needs/Drafts";
 import { useBotRoster, useBotsLive, useWaits, waitingThreads } from "@/lib/bots/live";
 
 
@@ -39,7 +40,7 @@ function RadarSwitchedList(props: PluginThreadListProps) {
   const bots = mode === "bots";
   const roster = useBotRoster(bots);
   const { overview } = useBotsLive(bots);
-  const waiting = useMemo(() => waitingThreads(sidebar.threads), [sidebar.threads]);
+  const waiting = useMemo(() => waitingThreads(sidebar.threads, roster), [sidebar.threads, roster]);
   const actions = useRadarThreadActions();
   const navigation = useRef(hostOnNavigate);
   useLayoutEffect(() => { navigation.current = hostOnNavigate; }, [hostOnNavigate]);
@@ -67,26 +68,28 @@ function RadarSwitchedList(props: PluginThreadListProps) {
   const threadsQuery = useRef("");
   const keepQuery = useCallback((query: string) => { threadsQuery.current = query; }, []);
   return (
-    <div className={cn("radar-list-shell", isCompactViewport && "radar-list-compact")} data-radar-mode={mode}>
-      {mode === "threads" ? (
-        <>
-          <nav className="radar-all-threads-bar" aria-label="All threads">
-            <button ref={backButton} type="button" className="radar-back-to-bots" onClick={() => setMode("bots")}>
-              <Icon name="ChevronLeft" aria-hidden="true" />
-              Bots
-            </button>
-            <span className="radar-all-threads-title">All threads</span>
-          </nav>
-          <RadarThreadsList {...props} everyThread initialQuery={threadsQuery.current} onQueryChange={keepQuery} />
-        </>
-      ) : (
-        <div className={cn("radar-list", "radar-bots-list", isCompactViewport && "radar-list-compact")}>
-          <div className="radar-list-body">
-            <BotsView roster={roster} live={live} status={overview.status} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport}
-              now={now} onOpen={openThread} onShowThreads={showThreads} />
+    <AnswerDrafts waits={live.waits}>
+      <div className={cn("radar-list-shell", isCompactViewport && "radar-list-compact")} data-radar-mode={mode}>
+        {mode === "threads" ? (
+          <>
+            <nav className="radar-all-threads-bar" aria-label="All threads">
+              <button ref={backButton} type="button" className="radar-back-to-bots" onClick={() => setMode("bots")}>
+                <Icon name="ChevronLeft" aria-hidden="true" />
+                Bots
+              </button>
+              <span className="radar-all-threads-title">All threads</span>
+            </nav>
+            <RadarThreadsList {...props} everyThread initialQuery={threadsQuery.current} onQueryChange={keepQuery} />
+          </>
+        ) : (
+          <div className={cn("radar-list", "radar-bots-list", isCompactViewport && "radar-list-compact")}>
+            <div className="radar-list-body">
+              <BotsView roster={roster} live={live} status={overview.status} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport}
+                now={now} onOpen={openThread} onShowThreads={showThreads} />
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </AnswerDrafts>
   );
 }

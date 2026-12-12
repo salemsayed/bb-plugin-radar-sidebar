@@ -1,4 +1,4 @@
-import { deskNeedsYou } from "./waits";
+import { remainingDesk } from "./waits";
 import { SALEM, type DirectoryBot, type Overview, type Queue } from "./shapes";
 
 export interface RosterBot {
@@ -35,7 +35,7 @@ export function rosterOf(directory: readonly DirectoryBot[] | null, overview: Ov
       private: row?.private ?? entry?.private ?? false,
       order: row?.order ?? entry?.order ?? index,
       deskThreadIds: mine.flatMap(desk => desk.thread ? [desk.thread] : []),
-      actionableNeeds: (row?.open.length ?? 0) + mine.filter(deskNeedsYou).length,
+      actionableNeeds: (row?.open.length ?? 0) + mine.filter(desk => remainingDesk(desk, overview)).length,
       unseenAttention: row?.closedUnseen.filter(item => item.waitsOn === SALEM).length ?? 0,
     };
     return [{ bot, index }];

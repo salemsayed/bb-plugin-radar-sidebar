@@ -114,7 +114,7 @@ export function botLook(input: BotLookInput): RowLook {
     return { pose: "asking", line: askLine(asks), ...(ask ? { ask } : {}), extra: "", tone: "ask", kind: "ask", badge: "ask", ...when, helpers };
   }
   if (helpers) {
-    const title = running[0]!.displayTitle;
+    const title = input.private ? "Private worker" : running[0]!.displayTitle;
     return { pose: "working", ...fitted("Working: ", title), bare: "Working", extra: plural(helpers, "worker running", "workers running"), tone: "busy", kind: "live", badge: null, ...when, helpers };
   }
   if (chatting) return { pose: "working", line: "Chatting with you", extra: "", tone: "busy", kind: "live", badge: null, ...when, helpers };

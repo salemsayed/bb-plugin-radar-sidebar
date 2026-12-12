@@ -1,27 +1,4 @@
-.work-switch {
-  display: flex;
-  align-items: stretch;
-  margin: 0 0 6px;
-  border-bottom: 1px solid var(--border);
-}
-.work-switch button {
-  flex: 1 1 auto;
-  min-height: 42px;
-  padding-inline: 3px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--muted-foreground);
-  border-bottom: 2px solid transparent;
-}
-.work-switch button[aria-pressed=true] {
-  border-color: var(--stage-selection);
-  color: var(--foreground);
-}
-.work-switch b { padding-inline-start: 4px; color: var(--stage-ask); }
-.work-switch button:hover, .work-view button:hover { background: var(--accent); }
-.work-switch button:focus-visible, .work-view button:focus-visible { outline: 2px solid var(--stage-selection); outline-offset: -2px; }
-.work-view { display: grid; grid-template-columns: minmax(0,1fr); padding: 2px 6px; font-size: 13px; }
-.work-view input, .rw-schedule input {
+.rw-schedule input {
   min-width: 0;
   width: 100%;
   border: 1px solid var(--border);
@@ -30,67 +7,10 @@
   background: var(--background);
   color: var(--foreground);
 }
-.work-view button {
-  display: grid;
-  gap: 5px;
-  text-align: start;
-  border-bottom: 1px solid var(--border);
-  padding: 13px 4px;
-  overflow-wrap: anywhere;
-  line-height: 1.4;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 100px;
-}
-.work-view small { display: flex; justify-content: space-between; gap: 6px; }
-.work-view small, .work-view p, .work-view button > span { color: var(--muted-foreground); }
-.work-view b { font-size: 14px; font-weight: 600; }
-.work-view em { font-size: 12px; font-style: normal; color: var(--stage-news); }
-.work-view em::first-letter { text-transform: uppercase; }
-.work-view [data-risk] em, .work-view strong { color: var(--stage-ask); }
-.work-view strong, .work-view p { padding: 12px 4px 4px; }
 .rw-schedule { display: grid; gap: 3px; margin-block: 6px; }
 .rw-schedule button { min-height: 36px; text-align: start; }
 .rw-schedule label { font-size: 12px; color: var(--muted-foreground); }
 .rw-schedule input { display: block; margin-top: 4px; }
-@container (max-width: 270px) {
-  .work-switch button { font-size: 12px; padding-inline: 1px; }
-}
-.stage .stage-bots:is([data-view="Live"],[data-view="Results"]), .stage .stage-needs-slot[hidden] { display: none; }
-.stage-bots[data-view="Inbox"] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
-}
-.stage-bots[data-view="Inbox"] .stage-chat { min-height: 48px; height: 48px; padding: 0 4px; gap: 3px; }
-.stage-bots[data-view="Inbox"] .stage-figure { align-self: center; width: 36px; }
-.stage-bots[data-view="Inbox"] .stage-face { width: 34px; height: 36px; translate: none; }
-.stage-bots[data-view="Inbox"] .stage-copy { align-self: center; min-width: 0; padding: 0; }
-.stage-bots[data-view="Inbox"] .stage-head { padding: 0; }
-.stage-bots[data-view="Inbox"] .stage-head b { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.stage-bots[data-view="Inbox"] .stage-aside { display: contents; }
-.stage-bots[data-view="Inbox"] .stage-time { display: none; }
-.stage-bots[data-view="Inbox"] .stage-more { opacity: 0; pointer-events: none; }
-.stage-bots[data-view="Inbox"] .stage-more:focus-visible { opacity: 1; background: var(--background); }
-@container (max-width: 265px) {
-  .stage-bots[data-view="Inbox"] .stage-figure { width: 28px; }
-  .stage-bots[data-view="Inbox"] .stage-face { width: 28px; }
-  .stage-bots[data-view="Inbox"] .stage-head b { font-size: 12px; }
-}
-.work-attention {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 48px;
-  margin: 0 8px 8px;
-  padding: 4px 4px 8px;
-  border-bottom: 1px solid var(--border);
-  color: var(--stage-ask);
-  text-align: start;
-  font-size: 13px;
-}
-.work-attention span span { display: block; color: var(--muted-foreground); margin-top: 2px; }
-.work-attention:focus-visible { outline: 2px solid var(--stage-selection); }
 .rw-review { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; }
 .rw-review .rw-input { width: 100%; }
 .rw-review button { min-height: 36px; }

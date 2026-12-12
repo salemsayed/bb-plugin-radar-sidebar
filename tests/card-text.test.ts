@@ -84,3 +84,17 @@ test("opening a thread at a message hands the message number to bb's navigation,
   actions!.open("thr_abc123", { split: true });
   assert.deepEqual(calls, [["thr_def456", { messageSeq: 42 }], ["thr_abc123", undefined], ["thr_abc123", undefined], ["thr_abc123", { split: true }]]);
 });
+
+test("simple emphasis and inline code leave coordinates intact and unmatched punctuation alone", () => {
+  const title = "Choose **Thursday** for `v4.2`, see **@thread:thr_example#msg=26**";
+  assert.equal(plainText(title), "Choose Thursday for v4.2, see the thread");
+  assert.deepEqual(textParts(title).at(-1), { kind: "thread", thread: "thr_example", seq: 26 });
+  assert.equal(plainText("2 ** 3 + `unfinished"), "2 ** 3 + `unfinished");
+});
+
+test("self-clearing alerts never offer Done and inline markup stays text", () => {
+  const auto = itemShape.parse({ ...wire.alert("a", "work", ""), body: { title: "**A** `<span>`", closesItself: true } });
+  assert.doesNotMatch(card(auto), />Done</);
+  assert.match(card(auto), /<strong>A<.strong> <code>&lt;span&gt;<.code>/);
+  assert.match(card(itemShape.parse(wire.alert("a", "work", "A"))), />Done</);
+});

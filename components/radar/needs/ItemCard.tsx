@@ -1,13 +1,15 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { ItemWrite } from "@/lib/bots/calls";
 import type { Alert, Item, Question } from "@/lib/bots/shapes";
 import { headline, type BotRef, type ItemRow } from "@/lib/bots/waits";
-import { choicesOf, clock, direction, stacked } from "@/lib/bots/words";
+import { choicesOf, clock, direction, MAX_ANSWER, offersDone, stacked } from "@/lib/bots/words";
 import type { SwipeActionView } from "@/lib/swipe";
 import { shortBotName } from "../bots";
 import { useRowSwipe } from "../useRowSwipe";
 import { LinkedText } from "./LinkedText";
+import { BotFace } from "../BotFace";
+import { useAnswerDraft } from "./Drafts";
 import { QuestionForm } from "./QuestionForm";
 
 const LATER: SwipeActionView = { id: "snooze", label: "Later", icon: "Clock", removes: false };
@@ -21,6 +23,8 @@ export interface CardActions {
   run(action: ItemWrite, answer?: string, until?: number | null): void;
   openThread(threadId: string, messageSeq?: number): void;
   openAsked(): void;
+  openDesk?: () => void;
+  undo?: () => void;
 }
 
 export interface CardFold { open: boolean; toggle(): void }
@@ -29,7 +33,9 @@ export function ItemCard({ row, now, hidden, fold, onReveal, actions }: {
   row: ItemRow; now: number; hidden: boolean; fold: CardFold | null; onReveal: () => void; actions: CardActions;
 }) {
   const { item, hold } = row;
-  if (hold) return <Receipt item={hold.item} action={hold.action} botName={row.bot.name} hidden={hidden} now={now} />;
+  if (hold?.conflict) return <p className="rw-row" role="status">Changed elsewhere. Your action wasn’t applied.</p>;
+  if (hold) return <Receipt item={hold.item} action={hold.action} botName={row.bot.name} hidden={hidden} now={now}
+    actions={actions} reversible={!!hold.before} />;
   if (item.state === "withdrawn") return <ClosedRow item={item} botName={row.bot.name} hidden={hidden} onReveal={onReveal} actions={actions} />;
   if (fold && !fold.open) return <Peek item={item} bot={row.bot} now={now} hidden={hidden} onOpen={fold.toggle} actions={actions} />;
   return <OpenCard item={item} bot={row.bot} now={now} hidden={hidden} onFold={fold ? fold.toggle : null} onReveal={onReveal} actions={actions} />;
@@ -39,12 +45,18 @@ function privateLabel(kind: Item["kind"]): string {
   return kind === "alert" ? "Private alert" : "Private question";
 }
 
+export function ItemSwipe({ item, hidden, actions, children }: {
+  item: Item; hidden: boolean; actions: CardActions; children: ReactNode;
+}) {
+  return <Swipe className="home-select" {...swipeOf(item, hidden, actions)}>{children}</Swipe>;
+}
+
 function swipeOf(item: Item, hidden: boolean, actions: CardActions) {
   return {
     state: item.state,
     enabled: actions.busy === undefined && !hidden,
     restoreKey: `${item.id}:${item.state}`,
-    right: item.kind === "alert" ? DONE : null,
+    right: offersDone(item) ? DONE : null,
     left: item.state === "later" ? null : LATER,
     onCommit: (action: SwipeActionView) => actions.run(action.id === "done" ? "seen" : "later"),
   };
@@ -68,7 +80,7 @@ function Source({ item, bot, hidden, now, actions, onFold }: { item: Item; bot: 
   const elsewhere = item.asker !== bot.chat;
   const verb = item.kind === "alert" ? "tells you" : "asks";
   return <header className="rw-source">
-    <span className="rw-dot" aria-hidden="true" />
+    <BotFace botKey={bot.key} name={bot.name} size={20} />
     <span className="rw-who">
       <b>{`${shortBotName(bot.name)} ${verb}`}</b>
       {elsewhere && !hidden ? <>
@@ -89,7 +101,7 @@ function laterText(item: Item, bot: BotRef, now: number): string {
 
 function Peek({ item, bot, now, hidden, onOpen, actions }: { item: Item; bot: BotRef; now: number; hidden: boolean; onOpen: () => void; actions: CardActions }) {
   const alert = item.kind === "alert";
-  const tick = alert && !hidden;
+  const tick = offersDone(item) && !hidden;
   return <Swipe className="rw-peek" {...swipeOf(item, hidden, actions)}>
     <button type="button" className="rw-peek-open" aria-expanded={false} onClick={onOpen}>
       <span className="rw-dot" aria-hidden="true" />
@@ -126,7 +138,7 @@ function OpenCard({ item, bot, now, hidden, onFold, onReveal, actions }: {
   return <Swipe className="rw-card" {...swipeOf(item, hidden, actions)}>
     <Source item={item} bot={bot} hidden={hidden} now={now} actions={actions} onFold={onFold} />
     {hidden ? <Hidden kind={item.kind} onReveal={onReveal} />
-      : item.kind === "question" ? <OpenQuestion item={item} actions={actions} />
+      : item.kind === "question" ? <OpenQuestion key={JSON.stringify([item.id, item.body])} item={item} actions={actions} />
       : item.kind === "alert" ? <OpenAlert item={item} actions={actions} />
       : <p className="rw-question" dir="auto">{headline(item)}</p>}
     {actions.error ? <p className="rw-note" role="alert">{actions.error}</p> : null}
@@ -148,26 +160,36 @@ function Foot({ item, actions }: { item: Item; actions: CardActions }) {
     </div> : null}
     <footer className="rw-foot">
     <button type="button" className="rw-link" aria-expanded={choosing} disabled={busy} onClick={() => choose(!choosing)}>{choosing ? "Cancel" : item.state === "later" ? "Reschedule" : "Later"}</button>
-    <button type="button" className="rw-link rw-quiet" onClick={actions.openAsked}>Open chat</button>
+    {item.state === "later" ? <button type="button" className="rw-link" disabled={busy} onClick={() => actions.run("reopen")}>Bring back</button> : null}
+    {actions.openDesk ? <button type="button" className="rw-link rw-quiet" onClick={actions.openDesk}>Open desk</button> : null}
+    <button type="button" className={actions.openDesk ? "rw-link" : "rw-link rw-quiet"} onClick={actions.openAsked}>Open chat</button>
   </footer></>;
 }
 
 function OpenQuestion({ item, actions }: { item: Question; actions: CardActions }) {
   const { body } = item;
-  const [text, setText] = useState("");
+  const { text, fields, update } = useAnswerDraft(item);
   const busy = actions.busy !== undefined;
   const form = body.fields.length > 0;
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const length = text.trim().length;
+  useLayoutEffect(() => {
+    const field = editor.current;
+    if (!field || CSS.supports("field-sizing", "content")) return;
+    field.style.height = "auto";
+    field.style.height = (field.scrollHeight + 2) + "px";
+  }, [text]);
   const choices = form ? [] : choicesOf(body.options, body.recommend);
   const typed = (event: FormEvent) => {
     event.preventDefault();
-    actions.run("answer", text);
+    if (!busy && length && length <= MAX_ANSWER) actions.run("answer", text);
   };
   return <>
     <div className="rw-body" dir="auto">
       <p className="rw-question"><LinkedText text={body.question} onOpen={actions.openThread} /></p>
       {body.why ? <p className="rw-why"><LinkedText text={body.why} onOpen={actions.openThread} /></p> : null}
     </div>
-    {form ? <QuestionForm fields={body.fields} dir={direction(body.question)} busy={busy} sending={actions.busy === "answer"} onSend={answer => actions.run("answer", answer)} /> : null}
+    {form ? <QuestionForm values={fields} onChange={values => update({ fields: values })} fields={body.fields} dir={direction(body.question)} busy={busy} sending={actions.busy === "answer"} onSend={answer => actions.run("answer", answer)} /> : null}
     {choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
       {choices.map(option => <button key={option} type="button" className="rw-option" data-suggested={option === body.recommend || undefined}
         disabled={busy} aria-busy={actions.busy === "answer" || undefined} onClick={() => actions.run("answer", option)}>
@@ -176,10 +198,18 @@ function OpenQuestion({ item, actions }: { item: Question; actions: CardActions 
       </button>)}
     </div> : null}
     <form className="rw-type" onSubmit={typed}>
-      <input className="rw-input" dir="auto" value={text} disabled={busy} placeholder={form || choices.length > 0 ? "Or type an answer" : "Type an answer"}
-        aria-label="Your answer" onChange={event => setText(event.target.value)} />
-      <button type="submit" className="rw-send" disabled={busy || text.trim() === ""}>Send</button>
+      <textarea className="rw-input" ref={editor} dir="auto" rows={1} value={text} disabled={busy}
+        placeholder={form || choices.length > 0 ? "Or type an answer" : "Type an answer"} aria-label="Your answer"
+        aria-invalid={length > MAX_ANSWER || undefined}
+        onChange={event => update({ text: event.target.value })}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.form?.requestSubmit();
+        }} />
+      {length || !form && !choices.length ? <button type="submit" className="rw-send" disabled={busy || !length || length > MAX_ANSWER}>Send</button> : null}
     </form>
+    {length > MAX_ANSWER ? <span className="rw-note" role="alert">Shorten your answer by {length - MAX_ANSWER} characters.</span> : null}
     <Foot item={item} actions={actions} />
   </>;
 }
@@ -192,10 +222,10 @@ function OpenAlert({ item, actions }: { item: Alert; actions: CardActions }) {
       <p className="rw-question"><LinkedText text={body.title} onOpen={actions.openThread} /></p>
       {body.text ? <p className="rw-why"><LinkedText text={body.text} onOpen={actions.openThread} /></p> : null}
     </div>
-    <div className="rw-options">
-      <button type="button" className="rw-option" data-suggested disabled={busy} aria-busy={actions.busy === "seen" || undefined} onClick={() => actions.run("seen")}>Done</button>
+    {offersDone(item) || body.link ? <div className="rw-options">
+      {offersDone(item) ? <button type="button" className="rw-option" data-suggested disabled={busy} aria-busy={actions.busy === "seen" || undefined} onClick={() => actions.run("seen")}>Done</button> : null}
       {body.link ? <a className="rw-option" href={body.link} target="_blank" rel="noreferrer">Open</a> : null}
-    </div>
+    </div> : null}
     <Foot item={item} actions={actions} />
   </>;
 }
@@ -212,15 +242,17 @@ export function receiptText(item: Item, action: "answer" | "later" | "seen", now
   return item.answer ? `You answered: ${item.answer}` : "You answered";
 }
 
-function Receipt({ item, action, botName, hidden, now }: { item: Item; action: "answer" | "later" | "seen"; botName: string; hidden: boolean; now: number }) {
+function Receipt({ item, action, botName, hidden, now, actions, reversible }: { actions: CardActions; reversible: boolean; item: Item; action: "answer" | "later" | "seen"; botName: string; hidden: boolean; now: number }) {
   const later = action === "later";
-  const text = receiptText(item, action, now);
+  const text = hidden && action === "answer" ? "Answered" : receiptText(item, action, now);
   return <div className="rw-row" data-state={later ? "later" : "answered"} role="status" aria-label={`${botName}: ${text}`}>
     {later ? <span className="rw-dot" aria-hidden="true" /> : <Check />}
     <span className="rw-row-text">
       <span className="rw-row-title">{hidden ? privateLabel(item.kind) : <bdi dir="auto">{headline(item)}</bdi>}</span>
       <span className="rw-row-state"><bdi dir="auto">{text}</bdi></span>
     </span>
+    {later && actions.undo && reversible ? <button type="button" className="rw-link" disabled={!!actions.busy} onClick={actions.undo}>Undo</button> : null}
+    {actions.error ? <span className="rw-note" role="alert">{actions.error}</span> : null}
     {!later && item.closedAt !== null ? <time className="rw-time">{clock(item.closedAt, now)}</time> : null}
   </div>;
 }

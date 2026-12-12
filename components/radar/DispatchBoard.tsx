@@ -1,4 +1,8 @@
-import { FollowThrough, ViewSwitch, WorkViews, type View } from "./WorkViews";
+import { HugeiconsIcon } from "@hugeicons/react";
+import ListViewIcon from "@hugeicons/core-free-icons/ListViewIcon";
+import GridViewIcon from "@hugeicons/core-free-icons/GridViewIcon";
+import { AnswerDrafts } from "./needs/Drafts";
+import { Home } from "./home/Home";
 import type { PanelAnchor } from "./panel/BotWorkPanel";
 import { PanelSelectionProvider, SelectedPanel, useSelectPanel } from "./panel/PanelSelection";
 import { useThreadClaims } from "./useThreadClaims";
@@ -14,7 +18,6 @@ import { useDeskPress } from "./useDeskPress";
 import { botStyle, shortBotName } from "./bots";
 import { keepHyphens, sentenceEnd } from "./displayText";
 import { Icon } from "@/components/ui/icon";
-import { useGrowSlot } from "./useGrowSlot";
 import { CollapsedBots } from "./CollapsedBots";
 import { useRoving } from "./useRoving";
 import { StageFace } from "./StageFace";
@@ -22,7 +25,7 @@ import { useRailHomeCurrent } from "./useRailHomeCurrent";
 import type { RowLook } from "./botLook";
 import { boardRows, ownerOf, type BoardRow } from "./board";
 import { fitWords } from "./FitLines";
-import { WaitsList, type WaitsNavigation } from "./needs/WaitsList";
+import { type WaitsNavigation } from "./needs/WaitsList";
 
 const BotWorkPanel = experimental_lazy(() =>
   import("./panel/BotWorkPanel").then((module) => ({ default: module.BotWorkPanel })),
@@ -47,6 +50,7 @@ function StageRow({ bot, compact, look, current, here, marked, opening, unread, 
   const panelOpen = useContext(SelectedPanel)?.key === bot.key;
   const press = useDeskPress();
   const name = compact ? shortBotName(bot.name) : bot.name;
+  const label = compact && name === "Chief of Staff" ? "Chief" : name;
   const full = look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · ");
   const when = look.time === "<1m" ? "last reply under a minute ago" : look.time ? `last reply ${look.time} ago` : "";
   const spoken = [unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
@@ -71,13 +75,13 @@ function StageRow({ bot, compact, look, current, here, marked, opening, unread, 
         }
       }}>
       <button type="button" className="stage-chat" data-rove={bot.key} aria-current={marked && (current || here) ? "page" : undefined} aria-busy={opening || undefined}
-        aria-label={`${name}: ${sentenceEnd(spoken)} Open chat. Right arrow for its work and settings`} aria-keyshortcuts="ArrowRight" title={full} onClick={onChat}>
+        aria-label={`${name}: ${sentenceEnd(spoken)} Open chat. ${compact ? "Shift F10" : "Right arrow"} for its work and settings`} aria-keyshortcuts={compact ? "Shift+F10" : "ArrowRight"} title={full} onClick={onChat}>
         <span className="stage-figure">
-          <StageFace botKey={bot.key} name={bot.name} pose={look.pose} bare />
+          <StageFace botKey={bot.key} name={bot.name} pose={look.pose} size={compact ? 36 : 88} bare />
         </span>
         <span className="stage-copy">
           <span className="stage-head">
-            <b>{name}</b>
+            <b>{label}</b>
             {opening ? <span className="stage-opening" aria-hidden="true" />
               : <span className="stage-aside" aria-hidden="true">
                 {look.time ? <span className="stage-time" title={look.timeTitle}>{look.time}</span> : null}
@@ -173,23 +177,20 @@ const FitLine = memo(function FitLine({ look }: { look: RowLook }) {
     && previous.alts?.every((line, index) => line === next.alts?.[index]) === true));
 
 export function DispatchBoard(props: ComponentProps<typeof Board>) {
-  return <PanelSelectionProvider><Board {...props} /></PanelSelectionProvider>;
+  return <AnswerDrafts waits={props.live.waits}><PanelSelectionProvider><Board {...props} /></PanelSelectionProvider></AnswerDrafts>;
 }
 
 function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, onShowThreads }: {
   roster: readonly RosterBot[]; live: LiveWaits; activeThreadId: string | null; isCompactViewport: boolean; now: number;
   onOpen: (id: string, messageSeq?: number) => void; onShowThreads: () => void;
 }) {
-  const [view, choose] = useState<View>("Inbox");
+  const [expanded, expand] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const { threads } = experimental_useSidebarThreads();
   const byId = useMemo(() => new Map(threads.map(thread => [thread.id, thread])), [threads]);
   const select = useSelectPanel();
   const [opening, setOpening] = useState<string | null>(null);
-  const slot = useRef<HTMLDivElement>(null);
-  const slotInner = useRef<HTMLDivElement>(null);
-  useGrowSlot(slot, slotInner);
   const claims = useThreadClaims();
   useRailHomeCurrent(!!activeThreadId);
   useEffect(() => {
@@ -221,26 +222,30 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
   const hereKey = currentKey ?? (activeThreadId ? ownerOf(activeThreadId, roster, byId) : null);
   const askers = useMemo(() => new Set(live.waits.groups.flatMap(group => group.rows.map(row => row.kind === "item" ? row.item.asker : row.desk.thread ?? ""))), [live.waits]);
   const needMarked = !!activeThreadId && askers.has(activeThreadId);
-  const roving = useRoving(list, { item: ".stage-chat", row: ".stage-row", side: ".stage-more", preferred: hereKey });
+  const roving = useRoving(list, { item: ".stage-chat", row: ".stage-row", side: ".stage-more", preferred: hereKey, grid: !expanded });
   const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
   const loose = threadsSummary(claims.ready ? claims.loose : []);
   const collapsedThreads = { text: loose.text, tone: loose.needs ? "needs" as const : loose.failed ? "failed" as const : loose.loud ? "unread" as const : null, count: claims.ready ? claims.loose.length : null };
   const shown = rows.map(row => ({ ...row, current: opening ? opening === row.bot.current : activeThreadId === row.bot.current, here: !opening && hereKey === row.bot.key, needs: row.look.kind === "ask" ? live.waits.groups.find(group => group.bot.key === row.bot.key)?.rows.length ?? 0 : 0 }));
   return <div className="stage" ref={root}>
-    <ViewSwitch view={view} choose={choose} count={live.waits.count} />
-    {view === "Live" || view === "Results" ? <WorkViews key={view} view={view} rows={rows} now={now} open={open} /> : null}
-    {view === "Inbox" ? <FollowThrough now={now} show={() => choose("Live")} /> : null}
-    <div className="stage-needs-slot" ref={slot} hidden={view !== "Inbox"}><div ref={slotInner}>
-      <WaitsList prioritize heading={false} live={live} now={now} nav={nav} className="stage-waits" />
-    </div></div>
-    <div className="stage-bots" data-view={view} role="list" aria-label="Bots" ref={list} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
-    {shown.map(({ bot, unread, look, current, here, needs }) => <div role="listitem" key={bot.key}>
-      <StageRow compact={view === "Inbox"} bot={bot} look={look} current={current} here={here} marked={!needMarked} opening={opening === bot.current} unread={unread} needs={needs}
-        onChat={() => open(bot.current)}
-        onShowWork={showPanel(bot.key)} />
-    </div>)}
-    </div>
-    {view === "Team" || view === "Inbox" ? <ThreadsSection activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} /> : null}
+    <Home live={live} now={now} nav={nav} rows={rows} loose={claims.ready ? claims.loose : []}
+      threads={<ThreadsSection claims={claims} activeThreadId={activeThreadId} now={now} onOpen={open} onShowAll={onShowThreads} />}
+      chats={<section className="home-chats">
+        <header className="home-head">
+          <h2>Chats</h2>
+          <button type="button" className="home-tool" aria-expanded={expanded} aria-label={expanded ? "Compact chats" : "Show bot details and settings"}
+            title={expanded ? "Compact chats" : "Bot details and settings"} onClick={() => expand(!expanded)}>
+            <HugeiconsIcon icon={expanded ? GridViewIcon : ListViewIcon} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="stage-bots" data-compact={!expanded || undefined} role="list" aria-label="Bots" ref={list} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
+          {shown.map(({ bot, unread, look, current, here, needs }) => <div role="listitem" key={bot.key}>
+            <StageRow compact={!expanded} bot={bot} look={look} current={current} here={here} marked={!needMarked} opening={opening === bot.current} unread={unread} needs={needs}
+              onChat={() => open(bot.current)}
+              onShowWork={showPanel(bot.key)} />
+          </div>)}
+        </div>
+      </section>} />
     <CollapsedBots root={root} scope={scope} onOpen={open} threads={collapsedThreads} bots={shown.map(({ bot, unread, look, current, here, needs }) => ({
       key: bot.key, name: bot.name, pose: look.pose, status: look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · "), needs, unread, working: look.tone === "busy", current, here, threadId: bot.current,
     }))} />

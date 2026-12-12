@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+
+export async function checkHistory({ page, width, show, shot, count, tap, button, refetch, writes, query, check }) {
+  await show("history");
+  assert.equal(await page.getByText("Warehouse opening checklist").count(), 0);
+  await query.fill("warehouse");
+  const matches = page.locator(".home-results .home-line");
+  await matches.first().waitFor();
+  assert.equal(await matches.count(), 1);
+  assert.match(await matches.innerText(), /Warehouse opening checklist/);
+  await query.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.actions.some(action => action.startsWith("open thr_worker")));
+  await query.press("Escape");
+  assert.equal(await query.inputValue(), "");
+  check(width, "Inactive workers stay searchable by keyboard and private and hidden titles stay out");
+  await show("needs");
+  const target = await page.evaluate(() => {
+    const world = window.harnessWorld();
+    const desk = world.desks[0];
+    const clinic = world.overview.bots.find(b => b.key === "erbareeq").open[0];
+    const reminder = world.overview.bots.find(b => b.key === "store").later[0];
+    const work = { id: "shipment", bot: "work", thread: "thr_shipment", source: "thr_brief:91", revision: 3,
+      title: "Shipping windows", note: "Waiting for a slot", phase: "waiting", at: world.now - 200000, due: null,
+      evidence: null, dependency: reminder.id };
+    world.revisions = [
+      { ...work, revision: 1, note: "Confirmed the order" },
+      { ...work, revision: 2, note: "Carrier requested a delivery slot" },
+      { ...work, id: "different", revision: 1, note: "Unrelated work" },
+      work,
+    ];
+    const previous = { ...clinic, id: "archived", answer: "Wednesday", body: { question: "Backup delivery window?" },
+      state: "answered", closedAt: world.now - 800000 };
+    world.older = [
+      { ...desk, id: "archive", label: "closed", title: "Summer inventory report" },
+      { ...desk, id: "private", bot: "personal", label: "closed", title: "Summer inventory private" },
+    ];
+    world.board = { work: [work], results: [], receipts: [], next: { id: "edge", at: world.now - 500000 } };
+    world.olderBoard = { work: [], results: [previous], receipts: [], next: null };
+    world.proposed = 1;
+    world.desksVersion = 2;
+    world.overview.version++;
+    return { id: reminder.id, until: reminder.laterUntil, edge: world.board.next };
+  });
+  await refetch();
+  await count(8);
+  await query.fill("summer inventory");
+  await page.getByText("Summer inventory report").waitFor();
+  assert.equal(await page.getByText("Summer inventory private").count(), 0);
+  assert.equal(await page.locator(".home-results .home-line").count(), 1);
+  await query.fill("backup delivery window");
+  await tap(button("Search older answers"));
+  await page.getByText("Backup delivery window?").waitFor();
+  const reads = await page.evaluate(() => window.harnessCalls().filter(c => c.method === "work.board"));
+  assert.deepEqual(reads.map(read => read.input), [null, { before: target.edge }]);
+  assert.equal(await button("Search older answers").count(), 0);
+  await tap(page.locator(".home-results .home-entry button").first());
+  await page.getByText("Wednesday").waitFor();
+  await query.fill("shipping windows");
+  await tap(page.locator(".home-results .home-entry button").first());
+  await tap(button("Earlier updates"));
+  await page.getByText("Carrier requested a delivery slot").waitFor();
+  assert.equal(await page.getByText("Unrelated work").count(), 0);
+  assert.equal(await page.locator(".home-log li").count(), 2);
+  assert.match(await page.locator(".home-log li").first().innerText(), /Carrier requested/);
+  await shot("shipment");
+  await tap(button("Original request"));
+  await page.waitForFunction(() => window.actions.includes("open thr_brief at message 91"));
+  await tap(button("Show related item"));
+  assert.equal(await query.inputValue(), "");
+  const selected = page.locator(".home-saved [data-review]");
+  await selected.waitFor();
+  assert.equal(await selected.getAttribute("data-review"), target.id);
+  assert.equal((await writes()).length, 0);
+  check(width, "Desk archive, older answers, work revisions and linked reminder");
+
+  await tap(button("Reschedule"));
+  await tap(button("Park without reminder"));
+  await tap(button("Undo"));
+  await page.waitForFunction(() => window.harnessCalls().filter(c => c.method === "item.later" || c.method === "item.reopen").length === 2);
+  const changes = await writes();
+  assert.ok(target.until);
+  assert.equal(changes[1].method, "item.later");
+  assert.equal(changes[1].input.until, target.until);
+  assert.equal(changes[1].input.expected.laterUntil, null);
+  await page.waitForFunction(id => window.harnessWorld().overview.bots.some(bot => bot.later.some(i => i.id === id && !!i.laterUntil)), target.id);
+  assert.equal(await page.locator(".stage-waits").isVisible(), false);
+  await page.locator(".home-saved .home-position").first().waitFor();
+  await tap(page.locator(".home-saved .home-position"));
+  await tap(page.locator('.home-saved [data-review="' + target.id + '"] .home-line'));
+  await tap(button("Bring back"));
+  await page.locator('.stage-waits [data-review="' + target.id + '"] .rw-card').waitFor();
+  assert.equal(await page.locator(".home-saved .rw-card").count(), 0);
+  check(width, "Bring back focuses the same item and closes saved review");
+  await query.fill("proposed rule");
+  const link = page.locator(".home-results a.rw-desk");
+  assert.equal(await link.getAttribute("href"), "/plugins/desks/desks/rules");
+  await tap(link);
+  assert.equal(new URL(page.url()).pathname, "/plugins/desks/desks/rules");
+  check(width, "Undo restores the original time and a proposed rule opens its review");
+
+  await show("needs");
+  await page.evaluate(() => {
+    const world = window.harnessWorld();
+    const question = world.overview.bots.find(b => b.key === "erbareeq").open[0];
+    const alert = world.overview.bots.find(b => b.key === "bricks").open[0];
+    alert.body = { title: "Automatic reminder", closesItself: true };
+    world.desks.push({ ...world.desks[0], id: "linked", thread: question.asker, bot: "erbareeq",
+      questionOnly: true, ready: 0, openItems: 1, title: "Choose an opening date" });
+    world.desksVersion = 2;
+    world.overview.version++;
+  });
+  await refetch();
+  await button("Open desk").waitFor();
+  await count(7);
+  await query.fill("automatic reminder");
+  const results = page.locator(".home-results");
+  await results.getByText("Automatic reminder").waitFor();
+  assert.equal(await results.getByLabel(/^Done/).count(), 0);
+  await tap(results.locator(".home-line"));
+  assert.equal(await results.getByText("Done", { exact: true }).count(), 0);
+  await tap(button("Clear search"));
+  await tap(button("Open desk"));
+  assert.equal(new URL(page.url()).pathname, "/plugins/desks/desks/linked");
+  assert.equal((await writes()).length, 0);
+  check(width, "One linked question per desk, automatic alerts and navigation without approvals");
+}

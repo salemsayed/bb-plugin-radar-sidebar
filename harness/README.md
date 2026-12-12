@@ -27,3 +27,5 @@ npm run shoot -- --out shots
 - `theme/bb.css` is bb's own base layer, theme variables and Inter, captured from a running bb. After a bb update run `npm run theme` (reads `BB_SERVER_URL`, default `http://127.0.0.1:38886`; read-only).
 
 Run `node work.mjs /tmp/radar-work-shots` for assertions and screenshots at 320, 390 and 1280 pixels. The desk-only scenario accepts `deskRead=hold` or `deskRead=error` to test incomplete data. Dispatch the window event `releaseDesk` to finish a held read. The fixture never contacts a bot.
+
+`npm run work -- /tmp/radar-work` runs the browser journeys, including delayed and failed reads, a previous server, concurrent changes, private items, RTL text, drafts, saved items, history and keyboard navigation. To repeat against WebKit, set `HARNESS_WEBKIT` to a Playwright-compatible WebKit executable. Set `HARNESS_SKIP_BUILD=1` only when testing an unchanged build.

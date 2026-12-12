@@ -71,7 +71,7 @@ export interface BotContent {
   closedUnseen?: ItemInput[];
   owes?: number;
   desks?: DeskSketch[];
-  workers?: { title: string; started: number }[];
+  workers?: { title: string; started: number; inactive?: boolean; hidden?: boolean }[];
   chatting?: boolean;
   lastReply?: number;
   unread?: boolean;
@@ -117,7 +117,7 @@ export function buildWorld(sketch: Sketch): World {
     const lastReply = content.lastReply ?? ago((order + 2) * 17 * MINUTE);
     sidebarThreads.push(sidebarThread({ id: coordinator(key), projectId: `proj_${key}`, displayTitle: name, latestAttentionAt: lastReply, isPinned: true, isUnread: !!content.unread, status: content.chatting ? "active" : "idle", experimental_statusChangedAt: content.chatting ? ago(2 * MINUTE) : lastReply }));
     for (const worker of content.workers ?? []) {
-      sidebarThreads.push(sidebarThread({ id: nextId("thr_worker"), projectId: `proj_${key}`, displayTitle: worker.title, latestAttentionAt: NOW, parentThreadId: coordinator(key), lifecycleOwnerThreadId: coordinator(key), status: "active", createdAt: worker.started, experimental_statusChangedAt: worker.started }));
+      sidebarThreads.push(sidebarThread({ id: nextId("thr_worker"), projectId: `proj_${key}`, displayTitle: worker.title, latestAttentionAt: NOW, parentThreadId: coordinator(key), lifecycleOwnerThreadId: coordinator(key), status: worker.inactive ? "idle" : "active", isHidden: !!worker.hidden, createdAt: worker.started, experimental_statusChangedAt: worker.started }));
     }
     for (const chat of content.startedByYou ?? []) sidebarThreads.push(sidebarThread({ id: nextId("thr_yours"), projectId: `proj_${key}`, displayTitle: chat.title, latestAttentionAt: ago(chat.active), ...(chat.done ? { indicator: "unread-success" as const, isUnread: true } : {}) }));
     for (const desk of content.desks ?? []) {

@@ -8,6 +8,7 @@ import { StageFace } from "./StageFace";
 import { botStyle } from "./bots";
 import { boardRows } from "./board";
 import type { RowLook } from "./botLook";
+import { AnswerDrafts } from "./needs/Drafts";
 import { BotWork } from "./panel/BotWork";
 
 function useNow(): number {
@@ -50,7 +51,9 @@ function BotPanel({ bot, here }: { bot: RosterBot; here: string }) {
       </div>
     </header>
     <div className="bot-panel-body bot-work">
-      <BotWork bot={bot} running={row.running} chatting={row.chatting} yours={claims.byBot[bot.key] ?? []} here={here} now={now} onOpen={go} />
+      <AnswerDrafts waits={live.waits}>
+        <BotWork row={row} yours={claims.byBot[bot.key] ?? []} here={here} now={now} onOpen={go} />
+      </AnswerDrafts>
     </div>
   </div>;
 }

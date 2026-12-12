@@ -45,6 +45,17 @@ const needs: Sketch = {
   waiting: [{ title: "Move the photo backup to the new disk", at: ago(8 * MINUTE) }],
 };
 
+const history: Sketch = {
+  focus: "work",
+  bots: {
+    work: { workers: [
+      { title: "Warehouse opening checklist", started: ago(5 * HOUR), inactive: true },
+      { title: "Warehouse hidden task", started: ago(2 * HOUR), inactive: true, hidden: true },
+    ] },
+    personal: { private: true, workers: [{ title: "Warehouse private request", started: ago(HOUR), inactive: true }] },
+  },
+};
+
 const quiet: Sketch = {
   focus: "work",
   bots: {
@@ -175,6 +186,7 @@ export const SCENARIOS: Scenario[] = [
     focus: "bricks", bots: { bricks: { desks: [{ title: "Reply to Ahmed about the delivery date", summary: "Draft ready: delivery moves to Tuesday", label: "needs-you", at: ago(50 * MINUTE) }] } }
   } },
   { id: "needs", title: "Everything that can wait on you", look: "Questions with buttons, an alert, a private bot, a closed row, desks, a waiting thread, handoffs and Later.", sketch: needs },
+  { id: "history", title: "Earlier workers", look: "An earlier thread stays searchable. Hidden and private names stay out of search.", sketch: history },
   { id: "quiet", title: "Nothing waits on you", look: "Empty list, running workers and a chatting bot.", sketch: quiet },
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },
   { id: "crew", title: "Desk threads under a bot in the thread list", look: "With surface=crew: each desk row under ERBareeq shows enough of its title to tell the desks apart, at every sidebar width.", sketch: crew },

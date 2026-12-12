@@ -7,8 +7,24 @@ export type OverviewInput = z.input<typeof overview>;
 export type DirectoryInput = z.input<typeof directoryBot>;
 export type DeskInput = z.input<typeof deskRow>;
 
+interface BoardInput {
+  work: unknown[];
+  results: ItemInput[];
+  receipts: unknown[];
+  next?: { id: string; at: number } | null;
+}
+
 export interface World {
   now: number;
+  board?: BoardInput;
+  olderBoard?: BoardInput;
+  revisions?: unknown[];
+  desksVersion?: number;
+  proposed?: number;
+  reply?: unknown;
+  older?: DeskInput[];
+  unlisted?: number;
+  highlights?: unknown;
   overview: OverviewInput;
   directory: DirectoryInput[];
   desks: DeskInput[] | null;
@@ -48,12 +64,21 @@ function place(state: World, input: { id: string; thread?: string }): { thread: 
   return { thread: NAMED_THREAD.exec(JSON.stringify(item.body))?.[1] ?? item.asker, seq: 42 };
 }
 
-function write(state: World, method: string, input: { id: string; answer?: string; until?: number | null }): { item: ItemInput } {
+function write(state: World, method: string, input: { id: string; answer?: string; until?: number | null; expected?: Pick<ItemInput, "state" | "laterUntil" | "openedAt"> }): { item: ItemInput; changedElsewhere?: true } {
   const { list, at, row } = findItem(state, input.id);
   const current = list[at]!;
+  if (input.expected && (input.expected.state !== current.state || input.expected.laterUntil !== current.laterUntil || input.expected.openedAt !== current.openedAt)) {
+    return { item: current, changedElsewhere: true };
+  }
   list.splice(at, 1);
   state.overview.version += 1;
-  if (method === "item.answer") return { item: { ...current, state: "answered", answer: input.answer ?? "", closedBy: "card", closedAt: state.now } };
+  if (method === "item.answer") {
+    const item = { ...current, state: "answered" as const, answer: input.answer ?? "", closedBy: "card", closedAt: state.now };
+    state.board ??= { work: [], results: [], receipts: [] };
+    state.board.results.unshift(item);
+    state.board.receipts.unshift({ id: item.id, state: "finished", thread: item.asker, redirected: false, retries: 0 });
+    return { item };
+  }
   if (method === "item.later") {
     const later = { ...current, state: "later" as const, laterUntil: input.until === undefined ? state.now + 19 * 3_600_000 : input.until };
     (row.later as ItemInput[]).push(later);
@@ -71,10 +96,17 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
   const state = currentWorld();
   state.calls.push({ plugin, method, input });
   if (plugin === "bots") {
-    if (method === "work.active" || method === "work.board") return { version: state.overview.version, work: new URLSearchParams(location.search).get("work") === "demo" ? [
+    if (method === "work.revisions") return state.revisions ?? [];
+    if (method === "work.board" && input && state.olderBoard) return { version: state.overview.version, ...state.olderBoard };
+    if (method === "work.active" || method === "work.board" || method === "sidebar") {
+      const board = { version: state.overview.version, ...(state.board ?? { results: [], work: new URLSearchParams(location.search).get("work") === "demo" ? [
       { id: "demo", bot: "work", thread: "thr_demo", revision: 1, title: "Office installation", note: "Waiting for a date from the supplier", phase: "waiting", at: state.now - 9000000, due: state.now - 3600000, evidence: null, dependency: null },
       { id: "result", bot: "store", thread: "thr_result", revision: 4, title: "Reconcile returns", note: "12 of 12 matched", phase: "completed", at: state.now - 600000, due: null, evidence: "Checked against carrier receipts", dependency: null }
-    ] : [], results: [] };
+    ] : [] }) };
+      return method === "sidebar" ? { ...state.overview, directory: state.directory, highlights: state.highlights ?? board } : board;
+    }
+    if (method === "item.reply") return state.reply ?? null;
+    if (method === "sidebar.version") return { version: state.overview.version };
     if (method === "overview.version") return { version: state.overview.version };
     if (method === "overview") return state.overview;
     if (method === "directory.list") return { bots: state.directory };
@@ -83,7 +115,14 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
   }
   if (plugin === "desks") {
     if (!state.desks) throw new Error("Unknown plugin desks");
-    if (method === "version") return { version: 1 };
+    const version = state.desksVersion ?? 1;
+    if (method === "sidebar") {
+      const term = (input as { search?: string } | null)?.search;
+      const older = term ? state.older?.filter(row => row.title.toLowerCase().includes(term.toLowerCase())) ?? [] : [];
+      return { version, desks: input ? older : state.desks, proposed: state.proposed ?? 0,
+        notListed: input ? 0 : state.unlisted ?? state.older?.length ?? 0, incomplete: false };
+    }
+    if (method === "version") return { version };
     if (method === "queue") return { counts: {}, desks: state.desks, skipped: 0, skippedByRule: {} };
   }
   throw new Error(`The harness has no answer for ${plugin}.${method}`);

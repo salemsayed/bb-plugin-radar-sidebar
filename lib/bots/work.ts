@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { item, type Overview } from "./shapes";
+import { item, type Item, type Overview } from "./shapes";
 import { headline } from "./waits";
 
-const assignment = z.object({
+export const assignment = z.object({
+  source: z.string().optional(),
   id: z.string(), bot: z.string(), title: z.string(), thread: z.string(), note: z.string(),
   revision: z.number(), at: z.number(), due: z.number().nullable(), evidence: z.string().nullable(),
   dependency: z.string().nullable(), phase: z.enum(["active", "waiting", "blocked", "completed", "cancelled"]),
@@ -16,13 +17,37 @@ const delivery = {
   removed: "Removed from queue", failed: "Delivery failed",
 };
 export const workBoard = z.object({
+  next: z.object({ id: z.string(), at: z.number() }).nullable().optional(),
   version: z.number(), work: z.array(assignment), results: z.array(item).default([]), receipts: z.array(receipt).default([]),
 });
 export type WorkBoard = z.infer<typeof workBoard>;
 export type WorkRow = {
   id: string; thread: string; owner: string; title: string; text: string; state: string;
+  bot: string; kind: "handoff" | "work" | "decision" | "worker" | "desk";
+  detail?: string; evidence?: string | null; link?: string | null; hidden?: boolean;
+  revision?: number; original?: { thread: string; seq: number };
+  receipt?: z.infer<typeof receipt>; source?: string; responder?: string; terms?: string;
   at: number; due?: number | null; risk?: boolean; result: boolean;
 };
+
+export function appendBoard(board: WorkBoard, page: WorkBoard): WorkBoard {
+  if (board.version !== page.version) throw new Error("Cannot combine different versions of the history.");
+  return { ...board, next: page.next, results: [...board.results, ...page.results], receipts: [...board.receipts, ...page.receipts] };
+}
+
+export function detailOf(item: Item): string {
+  if (item.kind === "alert") return [item.body.title, item.body.text].filter(Boolean).join("\n");
+  if (item.kind === "handoff") return item.body.request;
+  return item.body.question;
+}
+
+export function itemWords(item: Item): string {
+  const extra = item.kind === "question" ? [item.body.why, item.body.recommend, ...item.body.options,
+    ...item.body.fields.flatMap(field => [field.label, ...field.options])] : [];
+  const body = detailOf(item);
+  const singleLine = /[\r\n]/.test(body) ? body.replace(/[\r\n]/g, "") : "";
+  return [body, item.askerTitle, item.answer, ...extra, singleLine].filter(Boolean).join(" ");
+}
 
 export function workRows(overview: Overview, board: WorkBoard | null, now: number): WorkRow[] {
   const rows: WorkRow[] = [];
@@ -33,7 +58,9 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     for (const handoff of bot.owes) {
       const visible = !bot.private && publicBot(handoff.bot);
       const old = now - handoff.openedAt >= 86400000;
-      rows.push({ id: handoff.id, thread: bot.chat, owner: bot.name, title: visible ? headline(handoff) : "Private handoff",
+      rows.push({ id: handoff.id, bot: bot.key, kind: "handoff", hidden: !visible,
+        detail: visible && handoff.kind === "handoff" ? handoff.body.request : "", source: visible ? handoff.asker : undefined,
+        thread: bot.chat, owner: bot.name, title: visible ? headline(handoff) : "Private handoff",
         text: visible ? "From " + bots.get(handoff.bot)!.name : "", state: old ? "Waiting over a day" : "Handoff",
         at: handoff.openedAt, risk: old, result: false });
     }
@@ -45,7 +72,10 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     const late = !result && job.due !== null && job.due <= now;
     const linked = job.dependency && waiting.has(job.dependency);
     const state = late ? "Overdue" : linked && !result ? "Waiting on an item" : job.phase;
-    rows.push({ id: job.id, thread: job.thread, owner: owner.name, title: owner.private ? "Private assignment" : job.title,
+    const original = owner.private ? null : /^(thr_[a-z0-9]+):(\d+)$/i.exec(job.source ?? "");
+    rows.push({ id: job.id, revision: job.revision,
+      original: original ? { thread: original[1]!, seq: Number(original[2]) } : undefined, bot: owner.key, kind: "work", hidden: owner.private, link: job.dependency,
+      evidence: owner.private ? null : job.evidence, detail: owner.private ? "" : job.note, thread: job.thread, owner: owner.name, title: owner.private ? "Private assignment" : job.title,
       text: owner.private ? "" : [job.note, job.evidence].filter(Boolean).join(" · "), state, at: job.at,
       due: result ? null : job.due, risk: late || job.phase === "blocked", result });
   }
@@ -55,7 +85,11 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     if (!owner || (decision.kind === "handoff" && !publicBot(decision.waitsOn))) continue;
     const sent = receipts.get(decision.id);
     const status = sent ? [delivery[sent.state], sent.redirected ? "redirected" : "", sent.retries ? "resent" : ""].filter(Boolean).join(" · ") : null;
-    rows.push({ id: decision.id, thread: sent?.thread ?? decision.asker, owner: owner.name, title: owner.private ? "Private item" : headline(decision),
+    rows.push({ id: decision.id, bot: owner.key, kind: "decision", hidden: owner.private, receipt: sent,
+      responder: decision.kind === "handoff" ? bots.get(decision.waitsOn)?.name : undefined,
+      detail: owner.private ? "" : detailOf(decision), terms: owner.private ? "" : itemWords(decision),
+      risk: sent && (sent.state === "failed" || sent.state === "removed" || sent.state === "stopped"),
+      thread: sent?.thread ?? decision.asker, owner: owner.name, title: owner.private ? "Private item" : headline(decision),
       text: owner.private ? "" : decision.answer ?? "", state: status ?? (decision.state === "withdrawn" ? "Withdrawn" :
         decision.kind === "alert" ? "Seen" : decision.kind === "handoff" ? "Bot replied" : "Answered"),
       at: decision.closedAt ?? decision.openedAt, result: true });

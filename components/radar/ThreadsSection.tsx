@@ -55,8 +55,7 @@ export function threadsSummary(threads: readonly PluginSidebarThread[]) {
   return { needs, loud: loud.length, failed: loud.includes("failed"), text: needs ? `${needs} ${needs === 1 ? "needs" : "need"} you` : loud.length ? `${loud.length} new` : "" };
 }
 
-export function ThreadsSection({ activeThreadId, now, onOpen, onShowAll }: { activeThreadId: string | null; now: number; onOpen: (id: string) => void; onShowAll?: () => void }) {
-  const claims = useThreadClaims();
+export function ThreadsSection({ claims, activeThreadId, now, onOpen, onShowAll }: { claims: ReturnType<typeof useThreadClaims>; activeThreadId: string | null; now: number; onOpen: (id: string) => void; onShowAll?: () => void }) {
   const [open, setOpen] = useThreadsOpen();
   const listId = useId();
   const rows = useMemo(() => withDepth(claims.loose), [claims.loose]);
@@ -65,6 +64,9 @@ export function ThreadsSection({ activeThreadId, now, onOpen, onShowAll }: { act
   const list = useRef<HTMLDivElement>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const roving = useRoving(list, { item: ".radar-thread-row", row: ".radar-thread-item", side: ".radar-thread-more", preferred: activeThreadId });
+  if (count === 0) return onShowAll ? <button type="button" className="home-history" onClick={onShowAll}>
+    All threads<Icon name="ChevronRight" aria-hidden="true" />
+  </button> : null;
   return (
     <section className="radar-threads" aria-label="Other threads" data-open={open || undefined} data-thread-count={count ?? undefined}>
       <button type="button" className="radar-threads-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>

@@ -1,4 +1,9 @@
+import type { Item } from "./shapes";
+
 const STACK_AT = 22;
+export const MAX_ANSWER = 4000;
+
+export const offersDone = (item: Item) => item.kind === "alert" && !item.body.closesItself;
 
 export function stacked(options: readonly string[]): boolean {
   return options.length > 2 || options.some(option => option.length > STACK_AT);
@@ -8,11 +13,25 @@ function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
+const formats = new Map<string, { time: Intl.DateTimeFormat; day: Intl.DateTimeFormat }>();
+
+function clockFormats(locale: string) {
+  let pair = formats.get(locale);
+  if (!pair) {
+    pair = {
+      time: new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false }),
+      day: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }),
+    };
+    formats.set(locale, pair);
+  }
+  return pair;
+}
+
 export function clock(at: number, now: number, locale = "en-GB"): string {
   const date = new Date(at);
-  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  const time = clockFormats(locale).time.format(date);
   if (sameDay(date, new Date(now))) return time;
-  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
+  const day = clockFormats(locale).day.format(date);
   return `${day}, ${time}`;
 }
 

@@ -12,11 +12,15 @@ export interface PluginCaller {
 
 export type ItemWrite = "answer" | "later" | "seen" | "reopen";
 
+export class ItemChanged extends Error {
+  constructor(readonly current: Item) { super("This item changed elsewhere."); }
+}
+
 export interface BotsCalls {
   version(): Promise<number>;
   overview(): Promise<Overview>;
   directory(): Promise<DirectoryBot[]>;
-  write(action: ItemWrite, id: string, answer?: string, until?: number | null): Promise<Item>;
+  write(action: ItemWrite, id: string, answer?: string, until?: number | null, before?: Item): Promise<Item>;
   place(id: string, thread?: string): Promise<Place>;
 }
 
@@ -33,9 +37,12 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
     version: async () => (await call("overview.version", null, version)).version,
     overview: () => call("overview", null, overview),
     directory: async () => (await call("directory.list", null, directory)).bots,
-    write: async (action, id, answer, until) => {
+    write: async (action, id, answer, until, before) => {
       const input: Json = action === "answer" ? { id, answer: answer ?? "" } : action === "later" && until !== undefined ? { id, until } : { id };
-      return (await call(WRITE_METHOD[action], input, itemResult)).item;
+      if (before) input.expected = { state: before.state, openedAt: before.openedAt, laterUntil: before.laterUntil };
+      const result = await call(WRITE_METHOD[action], input, itemResult);
+      if (result.changedElsewhere) throw new ItemChanged(result.item);
+      return result.item;
     },
     place: (id, thread) => call("item.place", thread === undefined ? { id } : { id, thread }, place),
   };

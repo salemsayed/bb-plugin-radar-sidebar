@@ -4,7 +4,7 @@ export const DAY = 24 * HOUR;
 
 const CAIRO_OFFSET_HOURS = 2;
 
-export const NOW = Date.UTC(2026, 10, 12, 13 - CAIRO_OFFSET_HOURS, 40);
+export const NOW = (globalThis as typeof globalThis & { harnessTime?: number }).harnessTime ?? Date.UTC(2026, 10, 12, 13 - CAIRO_OFFSET_HOURS, 40);
 
 export function ago(ms: number): number {
   return NOW - ms;

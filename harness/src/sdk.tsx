@@ -10,11 +10,14 @@ const sdk = {
   plugins: {
     async callRpc<T>({ pluginId, method, input, outputSchema }: RpcCall<T>): Promise<T> {
       await new Promise(resolve => setTimeout(resolve, 20));
-      if (pluginId === "desks" && method === "queue") {
+      if (new URLSearchParams(location.search).has("legacy") && method.startsWith("sidebar")) throw new Error("Plugin has no RPC method " + method);
+      if (pluginId === "desks" && (method === "queue" || method === "sidebar")) {
         const mode = new URLSearchParams(location.search).get("deskRead");
         if (mode === "hold") await new Promise<void>(resolve => window.addEventListener("releaseDesk", () => resolve(), { once: true }));
         if (mode === "error") throw new Error("Temporary unavailable");
       }
+      const fault = (window as Window & { harnessFault?: string }).harnessFault;
+      if (fault === pluginId + "." + method) throw new Error("Temporary unavailable");
       const answer = answerRpc(pluginId, method, input);
       return outputSchema ? outputSchema.parse(answer) : answer as T;
     },
@@ -33,7 +36,7 @@ const rpc = {
 };
 
 const navigate = {
-  toThread(threadId: string) { announce(`open thread ${threadId}`); },
+  toThread(threadId: string, options?: { messageSeq?: number }) { announce(`open ${threadId}` + (options?.messageSeq ? " at message " + options.messageSeq : "")); },
   openUrl(url: string) { announce(`open ${url}`); },
 };
 

@@ -124,6 +124,8 @@
 
 .rw-type { display: flex; gap: 6px; min-width: 0; }
 .rw-input { box-sizing: border-box; flex: 1 1 auto; min-inline-size: 0; min-block-size: 34px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; }
+textarea.rw-input { field-sizing: content; resize: none; max-block-size: 144px; overflow-y: auto; line-height: 20px; }
+.rw-type .rw-send { align-self: flex-end; }
 .rw-input::placeholder { color: var(--muted-foreground); }
 .rw-send { flex: none; min-block-size: 34px; padding: 6px 12px; border: 1px solid color-mix(in oklab, var(--foreground) 18%, var(--border)); border-radius: 10px; background: var(--background); color: var(--foreground); font: inherit; font-weight: 600; cursor: pointer; }
 .rw-send:disabled { cursor: default; opacity: .45; }

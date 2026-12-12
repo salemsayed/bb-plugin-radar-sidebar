@@ -18,6 +18,7 @@ export function inboxStatus(bots: FeedStatus, desks: FeedStatus, knownDesks: boo
 }
 
 export interface FeedSource<T> {
+  initial?(): Promise<{ data: T; version: number }>;
   version(): Promise<number>;
   read(version: number): Promise<{ data: T; version: number }>;
   absent(error: unknown): boolean;
@@ -68,6 +69,12 @@ export function createFeed<T>(source: FeedSource<T>): Feed<T> {
 
   const once = async (force: boolean) => {
     try {
+      if (seen === null && source.initial) {
+        const first = await source.initial();
+        seen = first.version;
+        succeed(first.data);
+        return;
+      }
       const current = await source.version();
       if (!force && seen !== null && current === seen && state.data !== null) {
         confirm();

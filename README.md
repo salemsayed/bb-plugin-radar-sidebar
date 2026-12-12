@@ -268,7 +268,7 @@ flowchart LR
 | --- | --- | --- |
 | `botRail` | `false` | Bot shortcuts and worker filtering in the list header. Off restores the in-list deck. |
 | `botsPage` | `false` | Leave bot coordinators and workers out of the whole list, with no bot shortcuts, deck or saved bot asks. Overrides `botRail` and `botsDeck`. The Bots sidebar already keeps bot chats out of its Threads section. |
-| `botsSwitch` | `false` | One list, no tabs (Salem, 2026-11-05). Bots on top: the Needs-you list, then one row per bot from the bots plugin; a bot's face and name open its chat, its right side opens its work panel (Chat · More, Needs you, Now, Desks, Started by you), and hold or right-click opens its coordinator's thread menu. A **Threads** section at the bottom, collapsed by default and remembered per device (`radar-sidebar:threads-open:v1`), lists only threads no bot owns: not a coordinator, not a coordinator's or desk's child or lifecycle-owned worker, not a desk, not made by a plugin (`originPluginId`), not hidden or archived, and not a child whose owner the list cannot see. It stays empty with "Checking which threads are yours…" until the bot roster has loaded, so nothing a bot owns can flash in. Collapsed, a dot shows when one of them is unread, waiting or failed; right-click or hold opens bb's thread menu. **All threads** in a bot's ⋯ menu opens the full thread list with a Bots button to come back. Off: the list exactly as before. |
+| `botsSwitch` | `false` | Show the Bots home. The current decision, saved items, chats, activity and other threads share one searchable list. Use the list button next to Chats for individual work and settings. All threads switches to the complete BB list. Bots brings you back. |
 | `botsDeck` | `true` | Registered bot coordinators as cards at the top of the list, with their workers folded beneath; used while `botRail` is off. |
 | `needsYouLane` | `true` | The Needs-you lane: one group above everything else for bot questions, alerts, desks and threads waiting on you. |
 | `nestByOwner` | `true` | A thread without a parent nests under the thread that owns its lifecycle, so plugin-run workers sit under their coordinator. |
@@ -358,33 +358,26 @@ No unit tests. Prove it live in the installed sidebar with real threads, a repro
 [MIT](LICENSE)
 
 
-## Needs you
+## Bots home
 
-Radar reads two plugins and keeps no copy of what they say:
+With `botsSwitch`, the sidebar opens on the first question, desk, rule proposal, waiting thread, alert or withdrawn item in priority order. The position button shows the whole queue. Arrows step through it. New arrivals leave the question you are reading in place. A desk covered by an open question links directly from that question. A separate approval, failed send or uncertain send stays in the queue. Opening a desk never sends or approves anything.
 
-- **bots**: `overview` (each bot's open questions and alerts for Salem, rows a bot closed that he has not seen, Later items and open handoffs between bots), `overview.version`, `directory.list`, and the writes `item.answer`, `item.later`, `item.seen` and `item.reopen`.
-- **desks**: `queue` and `version`. A desk labelled needs-you is a row, unless it waits only on its own bot's open items.
+Choose an option or type an answer. Shift+Enter adds a line. Each field of a form keeps its own draft. Drafts stay in memory while switching between questions, search results and All threads. Closing the view or reloading may clear them. If a question changed elsewhere the card asks you to check it again. A receipt shows the result for three seconds.
 
-While the page is visible Radar asks both for their version number every 5 seconds, on window focus and right after its own write, and reads `overview` or `queue` only when the number changed. If a plugin stops answering, the last list stays and after 30 seconds "Not updated since HH:MM" shows; it clears on the next good answer. A server without `desks` has no desk rows and shows no error.
+Later can schedule a return or park the item indefinitely. Undo reverses a new reminder or parking while the receipt is visible. The saved row opens a second queue in the same space. Bring back returns to the restored item. Alerts that a bot closes itself have no manual Done action.
 
-One list, grouped by bot in the bots' order:
+Tap a face to open a chat. Use arrow keys between faces and Shift+F10 for work and settings. The list button next to Chats shows full status rows and their menus. Right-click or hold still opens the coordinator's thread menu. A bot's own panel shows its decisions, saved items, updates and history together.
 
-- A question shows its options as buttons, the bot's recommendation marked "suggested", a text answer with Send, then Later and Open chat. A question with a form shows each field on the card: its choices as a row to tap, or a box to type in, then Send answers once every field has an answer, sent as one "field: answer" line for each; the text answer stays for an answer in your own words. An open card shows its whole text, however long. The "for …" link in its header and a thread link in its text that names no message open that thread at the reply the bot wrote when it raised the item (the bots plugin's `item.place`). Open chat opens the place the bots plugin picks: that reply in the asking chat, or when the asking chat has none, as for a question carried from the old plugin into a bot's new chat, the reply in the thread the item's own text names. When no place comes back within 1.5 seconds, the thread opens as usual.
-- An alert offers Done and Later, and Open when it carries a link. Swipe right for Done, left for Later.
-- A row the bot closed stays until Seen (or a swipe right), with Reopen.
-- A desk row opens that desk in the Desks panel (`/plugins/desks/desks/<id>`). Radar never approves or sends a desk.
-- Threads waiting for input that no item or desk already covers come last, under Threads.
-- After an answer the row shows what was sent for three seconds, then leaves. Another tap while a write or that receipt is on screen sends nothing.
-- A private bot's text stays behind Show; its count still shows.
-- Later folds to "Later · N · next back HH:MM". Under it each item is a row that opens in place as its card: the whole text, the buttons or the answer box, and Open chat. It is answered there; a Later card has no Later button. In a bot's work panel the fold starts open when nothing else of that bot waits.
-- Handoffs are a quiet count per bot, never rows to answer.
+Type in the search field, or press / with the sidebar focused. Use arrows to move, Enter to open and Escape to clear. Search covers bots, questions, form labels, answers, handoffs, work, evidence, desks and visible threads. A longer query can also find older closed desks. Private text is excluded from search. Reveal a private card explicitly to read it.
 
-The heading count is exactly the rows shown, a row in its three-second receipt included. Bot rows, the Bot work action, bot shortcuts and hover cards count from the same read. With `botsSwitch` the list sits at the top of the Bots sidebar; with `needsYouLane` it is the lane at the top of the thread list, folded to "Needs you · N" in the All view and remembered per client (`radar-sidebar:needs-lane-open:v1`).
+Updates shows current work and flags overdue jobs or handoffs open for at least a day. Open history for older decisions, finished assignments and past workers. Expand an assignment for its changes and original request. A decision shows its delivery receipt and links to the bot's matching reply when available. A finished turn acknowledges delivery. Only the assignment's completion evidence establishes that work finished.
 
-Running work in a bot's row and panel comes from bb's own sidebar threads.
+Other threads lists unowned threads once ownership is known. It excludes hidden, archived and plugin-created threads, bot chats and workers, desk threads and children with unknown owners. Its expansion is remembered per device in `radar-sidebar:threads-open:v1`. All threads remains available for the full list.
 
-### Bot views
+## Reads and refresh
 
-Inbox orders bot groups by questions, desks, alerts and receipts. Groups at the same priority are sorted oldest first. Tap a face to open chat. Team shows the full rows and work menus. Parked questions have no reminder. Later returns scheduled questions. Live lists active assignments, handoffs and visible workers. Results includes finished assignments and the last 100 closed items, with decisions labelled separately. Both views support text search. Opening a row goes to its thread.
+The two opening calls are `bots.sidebar` and `desks.sidebar`. Radar asks for `bots.sidebar.version` and `desks.version` while visible every five seconds, on focus and after a write. Delivery changes refresh the bot summary. A failed refresh keeps the last snapshot and marks it stale. An absent Desks plugin is supported. An incomplete read never means the queue is clear.
 
-Inbox links to Live when a job is blocked or overdue, or a handoff has been open for a day. Parked and Later support local search and one-at-a-time review. Search excludes the text of unrevealed private questions. Results shows the answer delivery status where available. A finished turn does not prove that the assignment succeeded.
+Search and history request `work.board` only when needed. Older decisions page by close time and id. Assignment revisions and reply excerpts load on expansion. Servers without the summary methods use the previous reads. The separate `needsYouLane` setting keeps the grouped list in the thread view.
+
+Radar writes only through the Bots item actions `item.answer`, `item.later`, `item.reopen` and `item.seen`. Open chat uses `item.place` with a thread fallback. A reply link uses `item.reply` when the exact message can be located.

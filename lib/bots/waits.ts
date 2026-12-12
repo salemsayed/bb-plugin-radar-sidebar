@@ -4,7 +4,7 @@ import type { Hold } from "./writes";
 
 export interface BotRef { key: string; name: string; chat: string; private: boolean }
 
-export interface ItemRow { kind: "item"; id: string; bot: BotRef; item: Item; hold: Hold | null }
+export interface ItemRow { kind: "item"; id: string; bot: BotRef; item: Item; hold: Hold | null; desk?: DeskRow }
 export interface DeskWaitRow { kind: "desk"; id: string; bot: BotRef; desk: DeskRow }
 export interface ThreadWaitRow { kind: "thread"; id: string; threadId: string; title: string; at: number }
 export type WaitRow = ItemRow | DeskWaitRow | ThreadWaitRow;
@@ -31,8 +31,15 @@ export interface WaitsInput {
   bot?: string | null;
 }
 
-export function deskNeedsYou(desk: Pick<DeskRow, "label" | "ready" | "openItems">): boolean {
-  return desk.label === "needs-you" && !(desk.openItems > 0 && desk.ready === 0);
+export function deskNeedsYou(desk: Pick<DeskRow, "label" | "ready" | "openItems" | "questionOnly">): boolean {
+  return desk.label === "needs-you" && !(desk.questionOnly ?? (desk.openItems > 0 && desk.ready === 0));
+}
+
+export function remainingDesk(desk: DeskRow, overview: Overview | null) {
+  if (!desk.questionOnly) return deskNeedsYou(desk);
+  const owner = overview?.bots.find(bot => bot.key === desk.bot);
+  const represented = owner?.open.filter(item => item.asker === desk.thread).length ?? 0;
+  return desk.label === "needs-you" && (!represented || represented < desk.openItems);
 }
 
 const byOpened = (a: ItemRow | DeskWaitRow, b: ItemRow | DeskWaitRow) => {
@@ -57,9 +64,15 @@ export function buildWaits({ overview, queue, threads = [], holds = new Map(), n
     if (!found) { found = { asks: 0, closed: 0, later: 0, owes: 0 }; tally.set(key, found); }
     return found;
   };
+  const desks = new Map<string, DeskRow>();
+  for (const desk of queue?.desks ?? []) if (desk.thread) desks.set(desk.thread, desk);
+  const itemRow = (item: Item, bot: BotRef): ItemRow => {
+    const desk = desks.get(item.asker);
+    return { kind: "item", id: item.id, bot, item, hold: null, ...(desk?.bot === bot.key ? { desk } : {}) };
+  };
   const refs = new Map<string, BotRef>();
   for (const row of ordered) refs.set(row.key, { key: row.key, name: row.name, chat: row.chat, private: row.private });
-  const refOf = (key: string) => refs.get(key) ?? { key, name: key, chat: "", private: false };
+  const refOf = (key: string) => refs.get(key) ?? { key, name: key, chat: "", private: true };
 
   for (const row of ordered) {
     const ref = refOf(row.key);
@@ -67,9 +80,9 @@ export function buildWaits({ overview, queue, threads = [], holds = new Map(), n
     const closed = row.closedUnseen.filter(item => item.waitsOn === SALEM);
     for (const item of [...row.open, ...closed]) {
       if (live.has(item.id)) continue;
-      target.rows.push({ kind: "item", id: item.id, bot: ref, item, hold: null });
+      target.rows.push(itemRow(item, ref));
     }
-    for (const item of row.later) if (!live.has(item.id)) later.push({ kind: "item", id: item.id, bot: ref, item, hold: null });
+    for (const item of row.later) if (!live.has(item.id)) later.push(itemRow(item, ref));
     target.owes = row.owes.length;
     const tallied = count(row.key);
     tallied.asks += row.open.filter(item => !live.has(item.id)).length;
@@ -82,7 +95,7 @@ export function buildWaits({ overview, queue, threads = [], holds = new Map(), n
     group(ref).rows.push({ kind: "item", id, bot: ref, item: hold.item, hold });
   }
   for (const desk of queue?.desks ?? []) {
-    if (!deskNeedsYou(desk)) continue;
+    if (!remainingDesk(desk, overview)) continue;
     const ref = refOf(desk.bot);
     group(ref).rows.push({ kind: "desk", id: `desk:${desk.id}`, bot: ref, desk });
     count(desk.bot).asks += 1;

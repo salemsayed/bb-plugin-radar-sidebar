@@ -6,6 +6,7 @@ import "./harness.css";
 import { experimental_useSidebarThreads } from "@get-bb/plugin-sdk/app";
 import { BotPanelTab } from "@/components/radar/BotPanelTab";
 import { BotsView } from "@/components/radar/BotsView";
+import { RadarThreadList } from "@/components/radar/RadarThreadList";
 import { RadarThreadsList } from "@/components/radar/RadarThreadsList";
 import { NeedsYouLane } from "@/components/radar/needs/NeedsYouLane";
 import { useBotRoster, useBotsLive, useWaits, waitingThreads } from "@/lib/bots/live";
@@ -16,8 +17,8 @@ import { SCENARIOS, type Scenario } from "./scenarios";
 import { currentWorld, setWorld } from "./world";
 
 type View = "desktop" | "phone";
-type Surface = "board" | "tab" | "lane" | "crew";
-const SURFACES: readonly Surface[] = ["board", "tab", "lane", "crew"];
+type Surface = "board" | "tab" | "lane" | "crew" | "switched";
+const SURFACES: readonly Surface[] = ["board", "tab", "lane", "crew", "switched"];
 const PHONE_MAX_WIDTH = 640;
 
 function readParams() {
@@ -71,7 +72,7 @@ function Board({ view }: { view: View }) {
   const { threads } = experimental_useSidebarThreads();
   const roster = useBotRoster(true);
   const { overview } = useBotsLive(true);
-  const waiting = useMemo(() => waitingThreads(threads), [threads]);
+  const waiting = useMemo(() => waitingThreads(threads, roster), [threads, roster]);
   const live = useWaits({ threads: waiting, now: NOW });
   return <div className="radar-list-shell" data-radar-mode="bots"><div className={`radar-list radar-bots-list${view === "phone" ? " radar-list-compact" : ""}`}><div className="radar-list-body">
     <BotsView roster={roster} live={live} status={overview.status} activeThreadId={null} isCompactViewport={view === "phone"} now={NOW}
@@ -124,12 +125,18 @@ function Stage({ scenario, view, surface, panel, sidebarWidth }: { scenario: Sce
   if (surface === "lane") return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     <aside className="harness-sidebar"><Lane /></aside>
   </div>;
+  if (surface === "switched") return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
+    <aside className="harness-sidebar" style={sidebarWidth ? { width: sidebarWidth } : undefined}>
+      <RadarThreadList activeThreadId={null} activeProjectId={null} experimental_scrollElement={document.body}
+        isCompactViewport={view === "phone"} onNavigate={() => announce("navigate")} />
+    </aside>
+  </div>;
   if (surface === "crew") return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     <aside className="harness-sidebar" style={sidebarWidth ? { width: sidebarWidth } : undefined}><Crew view={view} /></aside>
   </div>;
   return <div className="harness-app" data-view={view} data-bb-plugin="radar-sidebar">
     {view === "desktop" ? <div className="harness-rail" aria-hidden="true" /> : null}
-    <aside className="harness-sidebar"><Board view={view} /></aside>
+    <aside className="harness-sidebar" style={sidebarWidth ? { width: sidebarWidth } : undefined}><Board view={view} /></aside>
     {view === "desktop" ? <section className="harness-main">
       <a href="?">All scenarios</a>
       <h1>{scenario.title}</h1>
@@ -151,6 +158,10 @@ function App() {
 freezeClock();
 try { localStorage.clear(); } catch { void 0; }
 const chosen = readParams().scenario;
-if (chosen) setWorld(buildWorld(chosen.sketch));
-Object.assign(window, { harnessCalls: () => currentWorld().calls });
+if (chosen) {
+  const mock = buildWorld(chosen.sketch);
+  const snapshot = (window as Window & { harnessSnapshot?: Partial<typeof mock> }).harnessSnapshot;
+  setWorld({ ...mock, ...snapshot, calls: [] });
+}
+Object.assign(window, { harnessCalls: () => currentWorld().calls, harnessWorld: currentWorld });
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

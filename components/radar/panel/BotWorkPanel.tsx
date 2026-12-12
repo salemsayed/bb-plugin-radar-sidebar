@@ -31,7 +31,7 @@ function anchoredStyle(anchor: PanelAnchor): CSSProperties {
 }
 
 function trapTab(panel: HTMLElement, event: React.KeyboardEvent): void {
-  const stops = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], [tabindex="0"]'));
+  const stops = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), [tabindex="0"]')).filter(node => node.getClientRects().length);
   const first = stops[0], last = stops.at(-1);
   if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) { event.preventDefault(); last?.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -47,7 +47,7 @@ export function BotWorkPanel({ row, yours, anchor, keyboard = false, activeThrea
   const openingUntil = useRef(isCompactViewport ? performance.now() + SETTLE_MS : 0);
   useEffect(() => {
     if (document.activeElement !== panel.current && panel.current?.contains(document.activeElement)) return;
-    const first = keyboard ? panel.current?.querySelector<HTMLElement>(".rw-option, .rw-desk, .bot-item") : null;
+    const first = keyboard ? panel.current?.querySelector<HTMLElement>(".rw-option, .rw-desk, .home-line") : null;
     if (first) (first as HTMLElement & { focus(options: FocusOptions & { focusVisible?: boolean }): void }).focus({ preventScroll: true, focusVisible: true });
     else panel.current?.focus({ preventScroll: true });
   }, [keyboard]);
@@ -98,7 +98,7 @@ export function BotWorkPanel({ row, yours, anchor, keyboard = false, activeThrea
         <BotMenu thread={{ id: bot.current }} botName={bot.name} sheet={isCompactViewport} onShowThreads={() => { window.dispatchEvent(new Event("radar:show-all-threads")); onShowThreads?.(); }} onClose={onClose} />
       </nav>
       <div className="dispatch-panel-body bot-work">
-        <BotWork bot={bot} running={row.running} chatting={row.chatting} yours={yours} here={activeThreadId} now={now} onOpen={onNavigate} />
+        <BotWork row={row} onExit={onClose} yours={yours} here={activeThreadId} now={now} onOpen={onNavigate} />
       </div>
     </div>
   </div>, document.body);

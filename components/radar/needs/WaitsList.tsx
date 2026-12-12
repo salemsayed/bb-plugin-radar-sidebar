@@ -17,13 +17,30 @@ import { ItemCard, type CardActions, type CardFold } from "./ItemCard";
 
 export interface WaitsNavigation {
   openThread(threadId: string, messageSeq?: number): void;
+  restored?(id: string): void;
   openDesk?(desk: DeskWaitRow["desk"]): void;
+}
+
+export function cardActions({ writing, run, place, undo }: LiveWaits, nav: WaitsNavigation) {
+  return ({ id, item, desk }: ItemRow): CardActions => ({
+    openDesk: desk && nav.openDesk ? () => nav.openDesk?.(desk) : undefined,
+    busy: writing.busy.get(id),
+    error: writing.errors.get(id),
+    undo: undo ? () => { void undo(id); } : undefined,
+    run: (action: ItemWrite, answer?: string, until?: number | null) => {
+      void run(id, action, answer, until, item).then(result => {
+        if (action === "reopen" && result?.state === "open") nav.restored?.(result.id);
+      });
+    },
+    openThread: opensAtPlace(place, nav.openThread, id),
+    openAsked: opensWhereAsked(place, nav.openThread, id, item.asker),
+  });
 }
 
 export function WaitsList({ live, now, nav, heading = true, groupHeads = true, threadRows = true, prioritize = false, laterStartsOpen = false, outside = 0, className }: {
   live: LiveWaits; now: number; nav: WaitsNavigation; heading?: boolean; groupHeads?: boolean; threadRows?: boolean; prioritize?: boolean; laterStartsOpen?: boolean; outside?: number; className?: string;
 }) {
-  const { waits, writing, run, place, stale, ready } = live;
+  const { waits, stale, ready } = live;
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
   const [parkedOpen, setParkedOpen] = useState(laterStartsOpen);
   const [laterOpen, setLaterOpen] = useState(laterStartsOpen);
@@ -38,13 +55,7 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
     return next;
   });
   const count = waits.count - (threadRows ? 0 : waits.threads.length);
-  const actionsFor = ({ id, item }: ItemRow): CardActions => ({
-    busy: writing.busy.get(id),
-    error: writing.errors.get(id),
-    run: (action: ItemWrite, answer?: string, until?: number | null) => { void run(id, action, answer, until); },
-    openThread: opensAtPlace(place, nav.openThread, id),
-    openAsked: opensWhereAsked(place, nav.openThread, id, item.asker),
-  });
+  const actionsFor = cardActions(live, nav);
   const reveal = (id: string) => setShown(previous => new Set(previous).add(id));
   const empty = count + outside === 0;
   const owesOnly = groupHeads ? waits.groups.filter(group => group.rows.length === 0 && group.owes > 0) : [];
@@ -110,8 +121,8 @@ function DeskRow({ row, now, nav }: { row: DeskWaitRow; now: number; nav: WaitsN
   }}>
     <span className="rw-desk-tag">Desk</span>
     <span className="rw-desk-text">
-      <DeskTitle title={desk.title} />
-      {desk.summary ? <bdi dir="auto" className="rw-desk-summary">{desk.summary}</bdi> : null}
+      <DeskTitle title={row.bot.private ? "Private desk" : desk.title} />
+      {!row.bot.private && desk.summary ? <bdi dir="auto" className="rw-desk-summary">{desk.summary}</bdi> : null}
     </span>
     <time className="rw-time">{clock(desk.updatedAt, now)}</time>
   </a>;
