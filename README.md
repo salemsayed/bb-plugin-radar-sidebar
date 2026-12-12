@@ -360,6 +360,8 @@ No unit tests. Prove it live in the installed sidebar with real threads, a repro
 
 ## Bots home
 
+Parked shows scheduled reminders first, then questions worth a look. A linked active job stays visible. Other parked questions and those with a later decision or completed work remain searchable. A follow-up alone keeps the question unresolved. Select a row to see the source and page through its group. Show original question reveals the earlier options. Bring back returns to Needs you. The sidebar accepts an older bots plugin without reviews and drops unusable reviews individually.
+
 With `botsSwitch`, the sidebar opens on the first question, desk, rule proposal, waiting thread, alert or withdrawn item in priority order. The position button shows the whole queue. Arrows step through it. New arrivals leave the question you are reading in place. A desk covered by an open question links directly from that question. A separate approval, failed send or uncertain send stays in the queue. Opening a desk never sends or approves anything.
 
 Choose an option or type an answer. Shift+Enter adds a line. Each field of a form keeps its own draft. Drafts stay in memory while switching between questions, search results and All threads. Closing the view or reloading may clear them. If a question changed elsewhere the card asks you to check it again. A receipt shows the result for three seconds. A rapid repeat tap in the same spot cannot answer the next card.

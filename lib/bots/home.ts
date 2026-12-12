@@ -4,6 +4,7 @@ import type { DeskRow, Overview, Queue } from "./shapes";
 import { headline, type ItemRow, type WaitRow, type Waits } from "./waits";
 import { itemWords, workRows, type WorkBoard, type WorkRow } from "./work";
 import { linkJobs } from "./links";
+import { withReviews } from "./parked";
 
 export type ReviewRow = WaitRow | { id: "rules"; kind: "rules"; count: number };
 export type Timeline = ReturnType<typeof linkJobs>;
@@ -94,7 +95,8 @@ export function homeTimeline(waits: Waits, overview: Overview | null, board: Wor
   }
   activity.sort((a, b) => Number(!!b.risk) - Number(!!a.risk) || Number(a.result) - Number(b.result)
     || (a.due ?? Infinity) - (b.due ?? Infinity) || b.at - a.at);
-  return linkJobs(review, activity);
+  const timeline = linkJobs(review, activity);
+  return { ...timeline, saved: withReviews(timeline.saved, overview?.parked) };
 }
 
 export function normalize(text: string): string {
@@ -107,7 +109,7 @@ export function reviewTitle(row: ReviewRow): string {
   if (row.kind === "rules") return row.count === 1 ? "Review a proposed rule" : "Review " + row.count + " proposed rules";
   if (row.kind === "desk") return row.bot.private ? "Private desk" : row.desk.title;
   if (row.bot.private) return row.item.kind === "alert" ? "Private alert" : "Private question";
-  return headline(row.item);
+  return row.review?.title ?? headline(row.item);
 }
 
 export function reviewState(row: ReviewRow): string {
@@ -123,7 +125,7 @@ export function reviewState(row: ReviewRow): string {
 export function reviewWords(row: ReviewRow): string {
   const bot = "bot" in row ? row.bot : null;
   let words = "";
-  if (row.kind === "item" && !row.bot.private) words = [itemWords(row.item), row.desk?.title, row.desk?.kind,
+  if (row.kind === "item" && !row.bot.private) words = [itemWords(row.item), row.desk?.title, row.desk?.kind, row.review?.detail,
     row.job ? activityWords(row.job) : ""].join(" ");
   if (row.kind === "desk" && !row.bot.private) words = [row.desk.summary, row.desk.kind].join(" ");
   return normalize([reviewTitle(row), bot?.name, bot?.key, reviewState(row), words].join(" "));

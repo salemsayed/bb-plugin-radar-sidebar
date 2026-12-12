@@ -9,7 +9,8 @@ import { homeTimeline } from "@/lib/bots/home";
 import { useBotsLive } from "@/lib/bots/live";
 import { useWorkBoard } from "@/lib/bots/history";
 import type { BoardRow } from "../board";
-import { LaterToggle, Review, ReviewLine, SyncStatus, type ReviewContext } from "./Review";
+import { Review, ReviewLine, SyncStatus, type ReviewContext } from "./Review";
+import { Saved } from "./Saved";
 import { SearchResults } from "./Search";
 
 export function Home({ live, now, nav, rows, loose, chats, threads, only }: ReviewContext & {
@@ -26,11 +27,17 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
   }, [value]);
   const review = useRef<HTMLDivElement>(null);
   const saved = useRef<HTMLDivElement>(null);
-  const [destination, jump] = useState<{ saved: boolean; keyboard: boolean }>();
-  const navigate = (saved: boolean) => jump({ saved, keyboard: !!home.current?.querySelector(":focus-visible") });
+  const [destination, jump] = useState<{ saved: boolean; keyboard: boolean; returnTo?: string }>();
+  const navigate = (saved: boolean, returnTo?: string) => jump({ saved, returnTo, keyboard: !!home.current?.querySelector(":focus-visible") });
   useLayoutEffect(() => {
     if (!destination) return;
     const target = (destination.saved ? saved : review).current;
+    const line = destination.returnTo && target?.querySelector<HTMLButtonElement>(`[data-review="${CSS.escape(destination.returnTo)}"] .home-line`);
+    if (line) {
+      if (destination.keyboard) line.focus({ preventScroll: true });
+      line.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (destination.keyboard) {
       const heading = target?.querySelector<HTMLElement>(".home-back, .home-position, h2[tabindex]");
       (heading ?? saved.current?.querySelector<HTMLButtonElement>(".home-later"))?.focus({ preventScroll: true });
@@ -86,8 +93,8 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
           : healthy && !timeline.receipts.length && (!only || !timeline.activity.length && !timeline.saved.length) ? <p className="home-clear" role="status"><HugeiconsIcon icon={CheckmarkCircle02Icon} aria-hidden="true" />No decisions waiting</p> : null}
       </div>
       <div ref={saved} className="home-saved">
-        <LaterToggle rows={timeline.saved} now={now} open={reviewingSaved} waiting={timeline.now.length} toggle={() => navigate(!reviewingSaved)} />
-        {reviewingSaved ? <Review context={context} rows={timeline.saved} saved focus={parked} onFocus={setParked} onJump={find} /> : null}
+        <Saved context={context} rows={timeline.saved} open={reviewingSaved} waiting={timeline.now.length}
+          focus={parked} onFocus={setParked} onJump={find} navigate={navigate} />
       </div>
       {picking ? null : contacts}
       <Updates timeline={timeline} history={history} setHistory={setHistory} find={find} open={nav.openThread}

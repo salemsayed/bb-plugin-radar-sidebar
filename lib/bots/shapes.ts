@@ -66,7 +66,16 @@ export const botOverview = z.object({
   owes: items,
 });
 
-export const overview = z.object({ bots: z.array(botOverview), version: z.number() });
+export const parkedReview = z.object({
+  id: text, bot: text, openedAt: time,
+  kind: z.enum(["focus", "update", "decision", "done"]),
+  title: text.trim().min(1).max(100), detail: text.trim().min(1).max(240), thread: text.min(1),
+  seq: time.int().positive().nullable(), at: time,
+});
+
+export type ParkedReview = z.infer<typeof parkedReview>;
+
+export const overview = z.object({ bots: z.array(botOverview), version: z.number(), parked: rowsOf(parkedReview).catch([]).optional() });
 
 export const version = z.object({ version: z.number() });
 

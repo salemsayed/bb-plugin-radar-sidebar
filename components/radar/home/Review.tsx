@@ -17,6 +17,7 @@ import { shortBotName } from "../bots";
 import { ItemCard, ItemSwipe } from "../needs/ItemCard";
 import { replyDeadline } from "../needs/reminder";
 import { JobHistory } from "./JobHistory";
+import { ParkedContext } from "./ParkedContext";
 import { DeskTitle } from "../needs/DeskTitle";
 import { cardActions, type WaitsNavigation } from "../needs/WaitsList";
 
@@ -29,13 +30,16 @@ export interface ReviewContext {
 function RowLabel({ row, now }: { row: ReviewRow; now: number }) {
   const title = reviewTitle(row);
   const owner = "bot" in row ? shortBotName(row.bot.name) : null;
+  const review = row.kind === "item" && !row.bot.private ? row.review : undefined;
   const note = row.kind === "item" && row.item.laterUntil ? replyDeadline(row.item, now, row.bot.private) ?? "Scheduled " + clock(row.item.laterUntil, now) :
     row.kind === "desk" && !row.bot.private && row.desk.summary ? row.desk.summary : reviewState(row);
   return <>
     {"bot" in row ? <BotFace botKey={row.bot.key} name={row.bot.name} size={24} /> : null}
     <span className="home-line-body">
       {row.kind === "desk" ? <DeskTitle title={title} /> : <bdi dir="auto">{title}</bdi>}
-      <small>{owner ? <b>{owner}</b> : null}<span dir="auto">{note}</span></small>
+      {review ? <small className="home-reason" dir="auto">
+        <span className="sr-only">{owner} · </span>{review.detail}
+      </small> : <small>{owner ? <b>{owner}</b> : null}<span dir="auto">{note}</span></small>}
     </span>
   </>;
 }
@@ -54,9 +58,12 @@ function Destination({ row, context }: { row: Exclude<ReviewRow, ItemRow>; conte
 
 function Decision({ row, context, close }: { row: ItemRow; context: ReviewContext; close?: () => void }) {
   const [shown, reveal] = useState(false);
-  return <ItemCard row={row} now={context.now} actions={cardActions(context.live, context.nav)(row)}
+  const card = <ItemCard row={row} now={context.now} actions={cardActions(context.live, context.nav)(row)}
     history={row.job ? <JobHistory key={row.job.id} row={row.job} now={context.now} open={context.nav.openThread} /> : null}
     hidden={row.bot.private && !shown} onReveal={() => reveal(true)} fold={close ? { open: true, toggle: close } : null} />;
+  return row.review && !row.bot.private
+    ? <ParkedContext review={row.review} now={context.now} open={context.nav.openThread} close={close}>{card}</ParkedContext>
+    : card;
 }
 
 export function ReviewLine({ row, context, open, onPick, close }: {
@@ -71,7 +78,7 @@ export function ReviewLine({ row, context, open, onPick, close }: {
     {row.kind !== "item" ? <Destination row={row} context={context} />
       : preview && action ? <>
         <ItemSwipe item={row.item} hidden={row.bot.private} actions={action}>
-          <button type="button" className="home-line" onClick={onPick} aria-expanded={false}>
+          <button type="button" className="home-line" data-noted={row.review ? true : undefined} onClick={onPick} aria-expanded={false}>
             <RowLabel row={row} now={now} />
             {!tick ? <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" /> : null}
           </button>
@@ -81,6 +88,17 @@ export function ReviewLine({ row, context, open, onPick, close }: {
         </ItemSwipe>
         {action.error ? <span className="rw-note" role="alert">{action.error}</span> : null}
       </> : <Decision key={row.id} context={context} row={row} close={close} />}
+  </div>;
+}
+
+export function Pager({ cursor, count, pick }: { cursor: number; count: number; pick: (at: number) => void }) {
+  return <div className="home-pager">
+    <button type="button" className="home-tool" disabled={cursor === 0} onClick={() => pick(cursor - 1)} aria-label="Previous">
+      <HugeiconsIcon icon={ArrowLeft01Icon} aria-hidden="true" />
+    </button>
+    <button type="button" className="home-tool" disabled={cursor === count - 1} onClick={() => pick(cursor + 1)} aria-label="Next">
+      <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" />
+    </button>
   </div>;
 }
 
@@ -122,21 +140,16 @@ export function Review({ rows, context, saved = false, focus, onFocus, onJump }:
           <HugeiconsIcon icon={ArrowDown01Icon} aria-hidden="true" />
         </button> : heading}
       </h2>
-      {many && !showList ? <div className="home-pager">
-        <button type="button" className="home-tool" disabled={cursor === 0} onClick={() => pick(cursor - 1)} aria-label="Previous">
-          <HugeiconsIcon icon={ArrowLeft01Icon} aria-hidden="true" />
-        </button>
-        <button type="button" className="home-tool" disabled={cursor === count - 1} onClick={() => pick(cursor + 1)} aria-label="Next">
-          <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" />
-        </button>
-      </div> : null}
+      {many && !showList ? <Pager cursor={cursor} count={count} pick={pick} /> : null}
     </header>
     {showList ? rows.map((row, i) => <ReviewLine key={row.id} context={context} row={row} open={false} onPick={() => pick(i)} />)
       : <ReviewLine key={current.id} context={context} row={current} open onPick={toggle} />}
   </section>;
 }
 
-export function LaterToggle({ rows, now, open, waiting, toggle }: { rows: ItemRow[]; now: number; open: boolean; waiting: number; toggle: () => void }) {
+export function LaterToggle({ rows, now, open, waiting, toggle, focus }: {
+  rows: ItemRow[]; now: number; open: boolean; waiting: number; toggle: () => void; focus?: number;
+}) {
   if (!rows.length) return null;
   if (open) return <button type="button" className="home-later home-back" aria-expanded={true} onClick={toggle}>
     <HugeiconsIcon icon={ArrowLeft01Icon} aria-hidden="true" />
@@ -148,7 +161,7 @@ export function LaterToggle({ rows, now, open, waiting, toggle }: { rows: ItemRo
   return <button type="button" className="home-later" aria-expanded={open} onClick={toggle}>
     <HugeiconsIcon icon={Clock01Icon} aria-hidden="true" />
     <span>{wait && next !== null ? <>Later · When {shortBotName(wait.name)} replies<small>Back by {clock(next, now)}</small></>
-      : next !== null ? "Later · " + clock(next, now) : "Parked"}</span>
+      : next !== null ? "Later · " + clock(next, now) : <>Parked{focus ? <small className="home-hint">{focus} worth a look</small> : null}</>}</span>
     <span>{rows.length}</span>
     <HugeiconsIcon icon={ArrowDown01Icon} aria-hidden="true" />
   </button>;

@@ -1,11 +1,11 @@
-import { SALEM, type DeskRow, type Item, type Overview, type Queue } from "./shapes";
+import { SALEM, type DeskRow, type Item, type Overview, type ParkedReview, type Queue } from "./shapes";
 import { plainText } from "./refs";
 import type { Hold } from "./writes";
 import type { WorkRow } from "./work";
 
 export interface BotRef { key: string; name: string; chat: string; private: boolean }
 
-export interface ItemRow { kind: "item"; id: string; bot: BotRef; item: Item; hold: Hold | null; desk?: DeskRow; job?: WorkRow }
+export interface ItemRow { kind: "item"; id: string; bot: BotRef; item: Item; hold: Hold | null; desk?: DeskRow; job?: WorkRow; review?: ParkedReview }
 export interface DeskWaitRow { kind: "desk"; id: string; bot: BotRef; desk: DeskRow }
 export interface ThreadWaitRow { kind: "thread"; id: string; threadId: string; title: string; at: number }
 export type WaitRow = ItemRow | DeskWaitRow | ThreadWaitRow;
