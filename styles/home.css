@@ -26,7 +26,7 @@
   color: var(--home-muted);
 }
 .home-tool:disabled { opacity: .35; }
-.stage .home :is(button, input, textarea, .stage-waits, .home-saved) { scroll-margin-block-start: calc(var(--home-target) + 12px); }
+.stage .home :is(button, input, textarea, .stage-waits, .home-saved, .home-entry, [data-review]) { scroll-margin-block-start: calc(var(--home-target) + 12px); }
 .home-search {
   position: sticky;
   inset-block-start: 4px;

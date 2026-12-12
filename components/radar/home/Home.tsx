@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useCardTapGuard } from "../needs/useCardTapGuard";
 import { SearchField, searchKeys } from "./SearchField";
 import { Updates } from "./Updates";
 import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
@@ -14,6 +15,7 @@ import { SearchResults } from "./Search";
 export function Home({ live, now, nav, rows, loose, chats, threads, only }: ReviewContext & {
   rows: readonly BoardRow[]; loose: readonly PluginSidebarThread[]; chats?: ReactNode; threads?: ReactNode; only?: string;
 }) {
+  const guard = useCardTapGuard();
   const [value, search] = useState<string | null>(null);
   const query = value ?? "";
   const picking = value !== null && !query.trim() && !!chats;
@@ -54,7 +56,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
   const healthy = live.ready && !live.stale && !queue.data?.incomplete;
   const contacts = <Fragment key="chats">{chats}</Fragment>;
   const field = { input, query, clear, picking, launch: () => { if (!query) search(""); } };
-  return <div ref={home} className="home" onKeyDown={only ? undefined : event => searchKeys(event, field)}>
+  return <div ref={home} className="home" onClickCapture={guard} onKeyDown={only ? undefined : event => searchKeys(event, field)}>
     {!only ? <SearchField {...field} search={search} /> : null}
     <SyncStatus live={live} now={now} incomplete={queue.data?.incomplete} />
     {error ? <div className="home-status" role="status">{error}<button type="button" onClick={retry}>Retry</button></div> : null}

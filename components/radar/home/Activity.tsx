@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { useSdk } from "@get-bb/plugin-sdk/app";
+import { useReveal } from "./useReveal";
 import { HugeiconsIcon } from "@hugeicons/react";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
@@ -114,6 +115,7 @@ export function ActivityLine({ row, now, open, selected, pick, onFind, scoped }:
   row: WorkRow; now: number; open: Open; selected: boolean; scoped?: boolean; pick: (id: string | null) => void; onFind?: (id: string) => void;
 }) {
   const direct = row.kind === "desk" || row.kind === "worker" || row.hidden;
+  const entry = useReveal(selected && !direct);
   const detailTitle = selected && !direct && row.kind !== "work" && row.detail;
   const time = row.due ? "Due " + clock(row.due, now) : row.at === now ? "" : row.kind === "worker" && row.state === "Running" ? elapsed(row.at, now) : clock(row.at, now);
   const content = <>
@@ -125,7 +127,7 @@ export function ActivityLine({ row, now, open, selected, pick, onFind, scoped }:
     <HugeiconsIcon icon={direct ? ArrowUpRight01Icon : ArrowDown01Icon} aria-hidden="true" />
   </>;
   const href = deskHref(row.id.slice(5));
-  return <div className="home-entry" data-id={row.id} data-kind={row.kind} data-risk={row.risk || undefined} data-live={!row.result || undefined} data-open={selected || undefined}>
+  return <div ref={entry} className="home-entry" data-id={row.id} data-kind={row.kind} data-risk={row.risk || undefined} data-live={!row.result || undefined} data-open={selected || undefined}>
     {row.kind === "desk" ? <a href={href} className="home-line" onClick={event => {
       if (plainClick(event)) { event.preventDefault(); openRoute(href); }
     }}>{content}</a> : <button type="button" className="home-line" aria-expanded={direct ? undefined : selected}

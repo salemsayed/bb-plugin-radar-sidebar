@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReveal } from "./useReveal";
 import { HugeiconsIcon } from "@hugeicons/react";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
@@ -60,9 +61,10 @@ export function ReviewLine({ row, context, open, onPick, close }: {
 }) {
   const { live, now, nav } = context;
   const action = row.kind === "item" ? cardActions(live, nav)(row) : null;
+  const entry = useReveal(open && !!close);
   const preview = row.kind === "item" && !open && !row.hold && row.item.state !== "withdrawn";
   const tick = row.kind === "item" && offersDone(row.item) && !row.bot.private;
-  return <div className="rw-item" data-row={row.kind === "item" && row.item.state === "later" ? "later" : row.kind} data-review={row.id}>
+  return <div ref={entry} className="rw-item" data-row={row.kind === "item" && row.item.state === "later" ? "later" : row.kind} data-review={row.id}>
     {row.kind !== "item" ? <Destination row={row} context={context} />
       : preview && action ? <>
         <ItemSwipe item={row.item} hidden={row.bot.private} actions={action}>

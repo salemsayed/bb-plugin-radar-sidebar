@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { webkit } from "playwright-core";
 import { launch } from "./browser.mjs";
 import { buildHarness } from "./build.mjs";
-import { checkDrawers } from "./work-drawer.mjs";
+import { checkDrawers, checkRepeatTap } from "./work-drawer.mjs";
 import { checkHistory } from "./work-history.mjs";
 import { serve } from "./serve.mjs";
 
@@ -254,6 +254,7 @@ try {
     await tap(page.locator('.stage-row[data-bot="store"] .stage-chat'));
     await page.waitForFunction(() => window.actions.includes("navigate"));
     check(width, "Host switch, bot settings and direct chat");
+    await checkRepeatTap({ page, width, show, refetch, button, writes, check });
     await checkHistory({ page, width, show, shot, count, tap, button, refetch, writes, query, check });
     if (width === 390) await checkDrawers({ page, origin, out, check });
     await page.close();

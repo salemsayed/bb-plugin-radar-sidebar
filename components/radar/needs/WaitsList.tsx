@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useCardTapGuard } from "./useCardTapGuard";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import { Icon } from "@/components/ui/icon";
@@ -40,6 +41,7 @@ export function cardActions({ writing, run, place, undo }: LiveWaits, nav: Waits
 export function WaitsList({ live, now, nav, heading = true, groupHeads = true, threadRows = true, prioritize = false, laterStartsOpen = false, outside = 0, className }: {
   live: LiveWaits; now: number; nav: WaitsNavigation; heading?: boolean; groupHeads?: boolean; threadRows?: boolean; prioritize?: boolean; laterStartsOpen?: boolean; outside?: number; className?: string;
 }) {
+  const guard = useCardTapGuard();
   const { waits, stale, ready } = live;
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
   const [parkedOpen, setParkedOpen] = useState(laterStartsOpen);
@@ -59,7 +61,7 @@ export function WaitsList({ live, now, nav, heading = true, groupHeads = true, t
   const reveal = (id: string) => setShown(previous => new Set(previous).add(id));
   const empty = count + outside === 0;
   const owesOnly = groupHeads ? waits.groups.filter(group => group.rows.length === 0 && group.owes > 0) : [];
-  return <section className={cn("rw-list", className)} aria-label="Needs you" data-count={count}>
+  return <section onClickCapture={guard} className={cn("rw-list", className)} aria-label="Needs you" data-count={count}>
     {heading ? <h2 className="rw-title">
       <span>Needs you</span>
       {count ? <b className="rw-count">{count}</b> : null}
@@ -99,7 +101,7 @@ function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor, foldFor,
       {group.owes ? <span className="rw-owes" title="Asks from other bots this bot has not answered yet">{plural(group.owes, "handoff", "handoffs")} from bots</span> : null}
     </header> : null}
     <ol className="rw-rows">
-      {stack.rows.map(row => <li key={row.id} className="rw-item" data-row={row.kind} data-held={row.kind === "item" && row.hold ? "" : undefined}>
+      {stack.rows.map(row => <li key={row.id} className="rw-item" data-review={row.id} data-row={row.kind} data-held={row.kind === "item" && row.hold ? "" : undefined}>
         {row.kind === "item"
           ? <ItemCard row={row} now={now} hidden={bot.private && !shown.has(row.id)} fold={foldFor(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row)} />
           : <DeskRow row={row} now={now} nav={nav} />}
@@ -176,7 +178,7 @@ function LaterFold({ rows, open, onToggle, now, shown, onReveal, actionsFor }: {
       </div> : null}
       {!matches.length ? <p className="rw-empty" role="status">No matches.</p> : null}
       <ol className="rw-rows" aria-label={next === null ? "Parked" : "Later"}>
-      {visible.map(row => <li key={row.id} className="rw-item" data-row="later">
+      {visible.map(row => <li key={row.id} className="rw-item" data-review={row.id} data-row="later">
         <ItemCard row={row} now={now} hidden={row.bot.private && !shown.has(row.id)} onReveal={() => onReveal(row.id)} actions={actionsFor(row)}
           fold={review ? null : { open: picked === row.id, toggle: () => setPicked(current => current === row.id ? null : row.id) }} />
       </li>)}

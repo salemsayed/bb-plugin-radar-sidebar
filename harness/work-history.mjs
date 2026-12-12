@@ -1,6 +1,36 @@
 import assert from "node:assert/strict";
 
 export async function checkHistory({ page, width, show, shot, count, tap, button, refetch, writes, query, check }) {
+  await show("needs&surface=switched&settings=" + encodeURIComponent(JSON.stringify({ botsSwitch: true })));
+  await page.evaluate(() => {
+    const world = window.harnessWorld();
+    const question = world.overview.bots.find(b => b.key === "erbareeq").open[0];
+    const results = Array.from({ length: 14 }, (_, index) => ({
+      ...question, id: "past-" + index, answer: "Thursday", body: { question: "Delivery window " + index + "?" },
+      state: "answered", closedAt: world.now - 1000 * (index + 1),
+    }));
+    const receipts = results.map(row => ({ id: row.id, state: "finished", thread: row.asker, redirected: false, retries: 0 }));
+    world.board = { work: [], results, receipts };
+    world.reply = { thread: question.asker, seq: 301, kind: "reply", excerpt: "The carrier has confirmed delivery. It is scheduled for Thursday morning." };
+    world.overview.version++;
+    document.querySelector(".radar-bots-list .radar-list-body").style.maxHeight = "440px";
+  });
+  await refetch();
+  await query.fill("delivery window");
+  const entry = page.locator('.home-results [data-id="past-9"]');
+  await entry.waitFor();
+  await entry.evaluate(row => row.scrollIntoView({ block: "end" }));
+  await tap(entry.locator(".home-line"));
+  await entry.locator(".home-excerpt").waitFor();
+  await page.waitForFunction(() => {
+    const row = document.querySelector(".home-results [data-open]");
+    const top = document.querySelector(".home-search").getBoundingClientRect().bottom;
+    const bottom = row.closest(".radar-list-body").getBoundingClientRect().bottom;
+    const box = row.getBoundingClientRect();
+    return box.top >= top - 1 && box.bottom <= bottom + 1;
+  });
+  await shot("revealed");
+  check(width, "Opening a decision at the bottom reveals the reply and link");
   await show("history");
   assert.equal(await page.getByText("Warehouse opening checklist").count(), 0);
   await query.fill("warehouse");

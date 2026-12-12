@@ -9,6 +9,12 @@ const OWN_PLUGIN = "radar-sidebar";
 const sdk = {
   plugins: {
     async callRpc<T>({ pluginId, method, input, outputSchema }: RpcCall<T>): Promise<T> {
+      JSON.stringify(input, (field, value) => {
+        if (value === undefined || typeof value === "number" && !Number.isFinite(value)) {
+          throw new Error(`${pluginId}.${method} cannot send a non-JSON value in ${field}`);
+        }
+        return value;
+      });
       await new Promise(resolve => setTimeout(resolve, 20));
       if (new URLSearchParams(location.search).has("legacy") && method.startsWith("sidebar")) throw new Error("Plugin has no RPC method " + method);
       if (pluginId === "desks" && (method === "queue" || method === "sidebar")) {

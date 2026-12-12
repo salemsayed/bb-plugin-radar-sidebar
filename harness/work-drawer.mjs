@@ -5,7 +5,7 @@ export const drawers = [
   [320, 621, 214],
   [375, 754, 262],
   [390, 786, 275],
-  [430, 874, 310],
+  [430, 873, 299],
 ];
 
 export function drawerMetrics() {
@@ -84,4 +84,39 @@ export async function checkDrawers({ page, origin, out, check }) {
     assert.equal(await page.locator(".home-main[data-picking]").count(), 0);
     check(width, "BB phone drawer at " + drawer + "px, title, labels and saved list");
   }
+}
+
+export async function checkRepeatTap({ page, width, show, refetch, button, writes, check }) {
+  const drawer = width === 320 ? 214 : width === 390 ? 275 : 271;
+  const settings = encodeURIComponent(JSON.stringify({ botsSwitch: true }));
+  await show("needs&surface=switched&width=" + drawer + "&settings=" + settings);
+  await page.evaluate(lines => {
+    const world = window.harnessWorld();
+    const owner = world.overview.bots.find(b => b.key === "erbareeq");
+    const first = owner.open[0];
+    first.body = { question: Array(lines).fill("Review this?").join("\n"), options: ["First", "Second"] };
+    owner.open.unshift({ ...first, id: "next-choice", openedAt: first.openedAt + 1,
+      body: { question: "Next question?", options: ["Yes", "No"] } });
+    world.overview.version++;
+  }, width === 390 ? 4 : 5);
+  await refetch();
+  await button("First").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const box = await button("First").boundingBox();
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  const touch = () => width === 1280 ? page.mouse.click(x, y) : page.touchscreen.tap(x, y);
+  await touch();
+  await button("Yes").waitFor();
+  await page.waitForTimeout(70);
+  const overlaps = await button("Yes").evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x, y });
+  assert.ok(overlaps, "The next choice must actually be under the first tap");
+  await touch();
+  await page.waitForTimeout(80);
+  assert.deepEqual((await writes()).map(c => c.input.answer), ["First"]);
+  await page.waitForTimeout(450);
+  await touch();
+  await page.waitForFunction(() => window.harnessCalls().filter(x => x.method === "item.answer").length === 2);
+  assert.deepEqual((await writes()).map(c => c.input.answer), ["First", "Yes"]);
+  check(width, "A repeat tap cannot answer the next card, a new tap can");
 }
