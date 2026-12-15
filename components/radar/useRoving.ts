@@ -5,10 +5,10 @@ export interface RovingOptions {
   row: string;
   side?: string;
   preferred?: string | null;
-  grid?: boolean;
+  columns?: number;
 }
 
-export function useRoving(container: RefObject<HTMLElement | null>, { item, row, side, preferred = null, grid = false }: RovingOptions) {
+export function useRoving(container: RefObject<HTMLElement | null>, { item, row, side, preferred = null, columns = 0 }: RovingOptions) {
   const last = useRef<string | null>(null);
   const items = () => Array.from(container.current?.querySelectorAll<HTMLElement>(item) ?? []);
   const settle = () => {
@@ -33,10 +33,8 @@ export function useRoving(container: RefObject<HTMLElement | null>, { item, row,
     const at = list.findIndex(el => el.closest(row) === here);
     if (at < 0) return;
     const to = (index: number) => { event.preventDefault(); list[(index + list.length) % list.length]?.focus(); };
-    if (grid && event.key.startsWith("Arrow") && container.current && target.matches(item)) {
-      const style = getComputedStyle(container.current);
-      const columns = Math.max(1, style.gridTemplateColumns.split(" ").length);
-      const rtl = style.direction === "rtl";
+    if (columns > 0 && event.key.startsWith("Arrow") && container.current && target.matches(item)) {
+      const rtl = getComputedStyle(container.current).direction === "rtl";
       if (event.key === "ArrowRight") to(at + (rtl ? -1 : 1));
       if (event.key === "ArrowLeft") to(at + (rtl ? 1 : -1));
       if (event.key === "ArrowDown") to(at + columns >= list.length ? at % columns : at + columns);

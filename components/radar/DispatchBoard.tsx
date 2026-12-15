@@ -20,6 +20,9 @@ import { keepHyphens, sentenceEnd } from "./displayText";
 import { Icon } from "@/components/ui/icon";
 import { CollapsedBots } from "./CollapsedBots";
 import { useRoving } from "./useRoving";
+import { useBotGrid } from "./useBotGrid";
+import { cellStyle, gridStyle } from "./botGrid";
+import { textWidth } from "./textWidth";
 import { StageFace } from "./StageFace";
 import { useRailHomeCurrent } from "./useRailHomeCurrent";
 import type { RowLook } from "./botLook";
@@ -43,6 +46,11 @@ export function botMenuLabel(name: string, needs: boolean): string {
   return needs ? `What ${name} needs from you, its work and settings` : `${name}: work, desks and settings`;
 }
 
+function compactLabel(name: string): string {
+  const short = shortBotName(name);
+  return short === "Chief of Staff" ? "Chief" : short;
+}
+
 function StageRow({ bot, compact, look, current, here, marked, opening, unread, needs, onChat, onShowWork }: {
   bot: RosterBot; compact: boolean; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
   onChat: () => void; onShowWork: (anchor: PanelAnchor) => void;
@@ -50,7 +58,7 @@ function StageRow({ bot, compact, look, current, here, marked, opening, unread, 
   const panelOpen = useContext(SelectedPanel)?.key === bot.key;
   const press = useDeskPress();
   const name = compact ? shortBotName(bot.name) : bot.name;
-  const label = compact && name === "Chief of Staff" ? "Chief" : name;
+  const label = compact ? compactLabel(bot.name) : name;
   const full = look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · ");
   const when = look.time === "<1m" ? "last reply under a minute ago" : look.time ? `last reply ${look.time} ago` : "";
   const spoken = [unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
@@ -101,16 +109,7 @@ function StageRow({ bot, compact, look, current, here, marked, opening, unread, 
     </div>;
 }
 
-let lineCanvas: HTMLCanvasElement | null = null;
 const MARK_PX = 10;
-
-function lineWidth(text: string, font: string): number {
-  lineCanvas ??= document.createElement("canvas");
-  const context = lineCanvas.getContext("2d");
-  if (!context) return text.length * 7;
-  context.font = font;
-  return Math.ceil(context.measureText(text).width);
-}
 
 const KEEP_WORD = /[\d#!@/\u2192]|^(?:no|not|never|without|un\w+)$/i;
 
@@ -144,11 +143,11 @@ const FitLine = memo(function FitLine({ look }: { look: RowLook }) {
       const style = getComputedStyle(box);
       const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const room = box.clientWidth - (look.tone === "ask" || look.tone === "busy" ? MARK_PX : 0);
-      const fits = (option: string) => lineWidth(option, font) <= room;
+      const fits = (option: string) => textWidth(option, font) <= room;
       const whole = options.findIndex(option => !/\u2026$/.test(option) && fits(option));
       if (whole >= 0 || room <= 0) { setPick(Math.max(whole, 0)); setCut(null); return; }
       const plain = options.filter(option => !/\u2026$/.test(option));
-      const narrowest = [...plain].sort((a, b) => lineWidth(a, font) - lineWidth(b, font))[0] ?? options[0]!;
+      const narrowest = [...plain].sort((a, b) => textWidth(a, font) - textWidth(b, font))[0] ?? options[0]!;
       const shorter = look.exact ? undefined : plain.flatMap(shorterForms).find(fits);
       if (shorter) { setCut(shorter); return; }
       if (look.bare && fits(look.bare)) { setCut(look.bare); return; }
@@ -222,7 +221,9 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
   const hereKey = currentKey ?? (activeThreadId ? ownerOf(activeThreadId, roster, byId) : null);
   const askers = useMemo(() => new Set(live.waits.groups.flatMap(group => group.rows.map(row => row.kind === "item" ? row.item.asker : row.desk.thread ?? ""))), [live.waits]);
   const needMarked = !!activeThreadId && askers.has(activeThreadId);
-  const roving = useRoving(list, { item: ".stage-chat", row: ".stage-row", side: ".stage-more", preferred: hereKey, grid: !expanded });
+  const labels = useMemo(() => rows.map(row => compactLabel(row.bot.name)), [rows]);
+  const grid = useBotGrid(list, labels, !expanded);
+  const roving = useRoving(list, { item: ".stage-chat", row: ".stage-row", side: ".stage-more", preferred: hereKey, columns: expanded ? 0 : grid?.columns ?? 5 });
   const scope = root.current?.closest("[data-bb-plugin]")?.getAttribute("data-bb-plugin") ?? undefined;
   const loose = threadsSummary(claims.ready ? claims.loose : []);
   const collapsedThreads = { text: loose.text, tone: loose.needs ? "needs" as const : loose.failed ? "failed" as const : loose.loud ? "unread" as const : null, count: claims.ready ? claims.loose.length : null };
@@ -238,8 +239,8 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
             <HugeiconsIcon icon={expanded ? GridViewIcon : ListViewIcon} aria-hidden="true" />
           </button>
         </header>
-        <div className="stage-bots" data-compact={!expanded || undefined} role="list" aria-label="Bots" ref={list} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
-          {shown.map(({ bot, unread, look, current, here, needs }) => <div role="listitem" key={bot.key}>
+        <div className="stage-bots" data-compact={!expanded || undefined} role="list" aria-label="Bots" ref={list} style={grid ? gridStyle(grid) : undefined} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
+          {shown.map(({ bot, unread, look, current, here, needs }, index) => <div role="listitem" key={bot.key} style={grid ? cellStyle(grid, index, shown.length) : undefined}>
             <StageRow compact={!expanded} bot={bot} look={look} current={current} here={here} marked={!needMarked} opening={opening === bot.current} unread={unread} needs={needs}
               onChat={() => open(bot.current)}
               onShowWork={showPanel(bot.key)} />

@@ -47,7 +47,7 @@ export async function checkDrawers({ page, origin, out, check }) {
     assert.equal(metrics.small, 0);
     assert.equal(metrics.split, false);
     assert.ok(metrics.header <= 46);
-    if (width >= 390) assert.equal(metrics.visible, 10);
+    if (width >= 390) assert.equal(metrics.visible, await page.locator(".stage-chat").count());
     const input = page.getByRole("searchbox");
     const answer = page.getByLabel("Your answer", { exact: true });
     const steps = () => page.evaluate(() => window.harnessCalls().filter(c => !c.method.endsWith("version")).length);
@@ -55,7 +55,7 @@ export async function checkDrawers({ page, origin, out, check }) {
     const initial = await steps();
     await input.tap();
     await page.getByRole("button", { name: "Close search" }).waitFor();
-    assert.equal((await page.evaluate(drawerMetrics)).visible, 10);
+    assert.equal((await page.evaluate(drawerMetrics)).visible, await page.locator(".stage-chat").count());
     await page.screenshot({path: resolve(out, "quick-" + width + ".png"), clip: { x: 0, y: 0, width: drawer, height }});
     await input.press("ArrowDown");
     assert.ok(await page.evaluate(() => document.activeElement.matches(".stage-chat")));

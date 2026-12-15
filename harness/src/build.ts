@@ -16,8 +16,14 @@ export const BOTS = [
   { key: "factory", name: "Factory Bot" },
 ] as const;
 export type BotKey = typeof BOTS[number]["key"];
+const EXTRA_BOTS = ["Atlas", "Nova", "Orbit", "Pixel", "Echo"].map(name => ({ key: name.toLowerCase(), name: `${name} Bot` }));
 
-export function coordinator(key: BotKey): string {
+export function crewOf(count: number | null): readonly { key: string; name: string }[] {
+  const crew = [...BOTS, ...EXTRA_BOTS];
+  return count === null ? BOTS : crew.slice(0, Math.max(1, Math.min(count, crew.length)));
+}
+
+export function coordinator(key: string): string {
   return `thr_chat_${key}`;
 }
 
@@ -97,12 +103,12 @@ function sidebarThread(fields: Pick<PluginSidebarThread, "id" | "projectId" | "d
   } as PluginSidebarThread;
 }
 
-function deskOf(bot: BotKey, desk: DeskSketch): DeskInput {
+function deskOf(bot: string, desk: DeskSketch): DeskInput {
   const id = nextId("desk");
   return { id, bot, kind: "chat", key: id, revision: 1, thread: `thr_${id}`, title: desk.title, label: desk.label, summary: desk.summary ?? "", ready: desk.ready ?? (desk.label === "needs-you" ? 1 : 0), openItems: desk.openItems ?? 0, updatedAt: desk.at } as DeskInput;
 }
 
-function deskProject(key: BotKey): string {
+function deskProject(key: string): string {
   return `proj_${key}_desks`;
 }
 
@@ -110,11 +116,12 @@ function deskProjectName(name: string): string {
   return `${name.slice(0, 3).toUpperCase()} desks`;
 }
 
-export function buildWorld(sketch: Sketch): World {
+export function buildWorld(sketch: Sketch, count: number | null = null): World {
+  const crew = crewOf(count);
   const sidebarThreads: PluginSidebarThread[] = [];
   const desks: DeskInput[] = [];
-  const overviewBots = BOTS.map(({ key, name }, order) => {
-    const content = sketch.bots[key] ?? {};
+  const overviewBots = crew.map(({ key, name }, order) => {
+    const content = sketch.bots[key as BotKey] ?? {};
     const lastReply = content.lastReply ?? ago((order + 2) * 17 * MINUTE);
     sidebarThreads.push(sidebarThread({ id: coordinator(key), projectId: `proj_${key}`, displayTitle: name, latestAttentionAt: lastReply, isPinned: true, isUnread: !!content.unread, status: content.chatting ? "active" : "idle", experimental_statusChangedAt: content.chatting ? ago(2 * MINUTE) : lastReply }));
     for (const worker of content.workers ?? []) {
@@ -126,7 +133,7 @@ export function buildWorld(sketch: Sketch): World {
       desks.push(row);
       if (desk.listed && row.thread) sidebarThreads.push(sidebarThread({ id: row.thread, projectId: deskProject(key), displayTitle: desk.title, latestAttentionAt: desk.at, lifecycleOwnerThreadId: coordinator(key), queuedWork: desk.held ? "waiting" : "none" }));
     }
-    const owes = Array.from({ length: content.owes ?? 0 }, (_, index) => items.handoff(key, `Handoff ${index + 1}`, { at: ago((index + 1) * HOUR), asker: coordinator("chief") }));
+    const owes = Array.from({ length: content.owes ?? 0 }, (_, index) => items.handoff(key as BotKey, `Handoff ${index + 1}`, { at: ago((index + 1) * HOUR), asker: coordinator("chief") }));
     return { key, name, chat: coordinator(key), private: !!content.private, order, open: content.open ?? [], later: content.later ?? [], closedUnseen: content.closedUnseen ?? [], owes };
   });
   for (const [index, wait] of (sketch.waiting ?? []).entries()) {
@@ -135,10 +142,10 @@ export function buildWorld(sketch: Sketch): World {
   return {
     now: NOW,
     overview: { bots: overviewBots, version: 1 },
-    directory: BOTS.map(({ key, name }, order) => ({ key, name, chat: coordinator(key), homeProject: `proj_${key}`, projects: [], private: !!sketch.bots[key]?.private, order })),
+    directory: crew.map(({ key, name }, order) => ({ key, name, chat: coordinator(key), homeProject: `proj_${key}`, projects: [], private: !!sketch.bots[key as BotKey]?.private, order })),
     desks: sketch.desks === false ? null : desks,
     sidebarThreads,
-    projects: [...BOTS.flatMap(({ key, name }) => [{ id: `proj_${key}`, name }, { id: deskProject(key), name: deskProjectName(name) }]), { id: "proj_side", name: "Side projects" }],
+    projects: [...crew.flatMap(({ key, name }) => [{ id: `proj_${key}`, name }, { id: deskProject(key), name: deskProjectName(name) }]), { id: "proj_side", name: "Side projects" }],
     threadActions: [],
     calls: [],
   };

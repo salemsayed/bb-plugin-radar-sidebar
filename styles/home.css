@@ -191,7 +191,8 @@
 .home-warn-error { font-size: 12px; line-height: 16px; color: var(--stage-blocked); margin: 0; }
 .home-warnings h2 { white-space: nowrap; }
 .home-warnings h2 span { margin-inline-start: 4px; color: var(--stage-ask); font-variant-numeric: tabular-nums; }
-.home .stage-bots[data-compact] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 0; }
+.home .stage-bots[data-compact] { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px 0; justify-content: center; }
+.home .stage-bots[data-compact] > [role="listitem"] { grid-column-end: span 2; min-width: 0; }
 .stage-bots[data-compact] .stage-row { border-radius: 8px; }
 .stage-bots[data-compact] .stage-chat { display: flex; flex-direction: column; min-height: 60px; height: auto; padding: 0 0 4px; gap: 0; border-radius: 8px; }
 .stage-bots[data-compact] .stage-chat .stage-figure { align-self: center; width: 40px; }
@@ -335,8 +336,6 @@
   .home .rw-card { padding: 8px 8px 4px; gap: 8px; }
   .home .rw-foot { margin-top: -4px; }
   .home-chats { padding-block-start: 0; }
-}
-@container (min-width: 254px) and (max-width: 282px) {
   .stage-bots[data-compact] .stage-chat { min-height: 52px; }
   .stage-bots[data-compact] .stage-chat .stage-figure .stage-face { width: 32px; height: 32px; }
   .stage-bots[data-compact] .stage-head b { font-size: clamp(11px, 4.32cqi, 12px); letter-spacing: -.015em; }
@@ -349,11 +348,4 @@
 @container (width < 254px) {
   .home-entry .home-line-body small { gap: 0 4px; }
   .home-entry .home-line-body small b + span { order: 1; flex-basis: 100%; }
-  .home .stage-bots[data-compact] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
-  .stage-bots[data-compact] .stage-chat { flex-direction: row; min-height: 44px; padding: 0 4px; gap: 4px; }
-  .stage-bots[data-compact] .stage-chat .stage-figure { width: 28px; }
-  .stage-bots[data-compact] .stage-chat .stage-figure .stage-face { width: 30px; height: 32px; }
-  .stage-bots[data-compact] .stage-chat .stage-copy { align-self: center; }
-  .stage-bots[data-compact] .stage-head b { text-align: start; }
-  .stage-bots[data-compact] .stage-aside, .stage-bots[data-compact] .stage-opening { inset-inline-end: 4px; }
 }

@@ -26,12 +26,15 @@ function readParams() {
   const view = params.get("view");
   const surface = SURFACES.find(item => item === params.get("surface")) ?? "board";
   const width = Number(params.get("width"));
+  const bots = Number(params.get("bots"));
   return {
     scenario: SCENARIOS.find(item => item.id === params.get("s")) ?? null,
     view: (view === "phone" || view === "desktop" ? view : window.innerWidth <= PHONE_MAX_WIDTH ? "phone" : "desktop") as View,
     dark: params.get("theme") === "dark",
     surface,
     sidebarWidth: Number.isFinite(width) && width > 0 ? width : null,
+    bots: Number.isInteger(bots) && bots > 0 ? bots : null,
+    active: params.get("active"),
     panel: params.get("panel") === "open",
     gallery: params.get("gallery"),
   };
@@ -69,13 +72,14 @@ function announce(text: string): void {
 const opening = (threadId: string, messageSeq?: number) => messageSeq === undefined ? `open ${threadId}` : `open ${threadId} at message ${messageSeq}`;
 
 function Board({ view }: { view: View }) {
+  const { active } = readParams();
   const { threads } = experimental_useSidebarThreads();
   const roster = useBotRoster(true);
   const { overview } = useBotsLive(true);
   const waiting = useMemo(() => waitingThreads(threads, roster), [threads, roster]);
   const live = useWaits({ threads: waiting, now: NOW });
   return <div className="radar-list-shell" data-radar-mode="bots"><div className={`radar-list radar-bots-list${view === "phone" ? " radar-list-compact" : ""}`}><div className="radar-list-body">
-    <BotsView roster={roster} live={live} status={overview.status} activeThreadId={null} isCompactViewport={view === "phone"} now={NOW}
+    <BotsView roster={roster} live={live} status={overview.status} activeThreadId={active ? coordinator(active) : null} isCompactViewport={view === "phone"} now={NOW}
       onOpen={(threadId, messageSeq) => announce(opening(threadId, messageSeq))} onShowThreads={() => announce("show all threads")} />
   </div></div></div>;
 }
@@ -159,7 +163,7 @@ freezeClock();
 try { localStorage.clear(); } catch { void 0; }
 const chosen = readParams().scenario;
 if (chosen) {
-  const mock = buildWorld(chosen.sketch);
+  const mock = buildWorld(chosen.sketch, readParams().bots);
   const snapshot = (window as Window & { harnessSnapshot?: Partial<typeof mock> }).harnessSnapshot;
   setWorld({ ...mock, ...snapshot, calls: [] });
 }

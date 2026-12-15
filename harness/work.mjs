@@ -94,7 +94,7 @@ try {
     for (const scenario of ["quiet", "pile", "needs", "shelf", "rtl"]) {
       await show(scenario);
       assert.equal(await page.locator(".work-switch").count(), 0);
-      assert.equal(await page.locator(".stage-row").count(), 10);
+      assert.equal(await page.locator(".stage-row").count(), 11);
       await shot(scenario);
     }
     await page.getByLabel("Address", { exact: true }).fill("8 Example Road");
@@ -261,7 +261,7 @@ try {
     await firstBot.press("ArrowRight");
     assert.ok(await page.locator(".stage-chat").nth(1).evaluate(el => el === document.activeElement));
     await page.keyboard.press("ArrowDown");
-    const columns = await page.locator(".stage-bots").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    const columns = await page.locator(".stage-bots").evaluate(el => { const tops = [...el.querySelectorAll(".stage-row")].map(row => Math.round(row.getBoundingClientRect().top)); return tops.filter(top => top === tops[0]).length; });
     assert.ok(await page.locator(".stage-chat").nth(1 + columns).evaluate(el => el === document.activeElement));
     await page.keyboard.press("Shift+F10");
     await page.locator(".dispatch-panel").first().waitFor();
