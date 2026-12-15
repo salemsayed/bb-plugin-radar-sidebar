@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type CrewShape = "personal" | "home" | "bricks" | "work" | "erbareeq" | "store" | "lab" | "security" | "chief" | "redflag" | "generic";
+export type CrewShape = "personal" | "home" | "bricks" | "work" | "erbareeq" | "store" | "lab" | "security" | "chief" | "redflag" | "factory" | "generic";
 export type CrewLook = "idle" | "working" | "asking" | "waiting" | "checking" | "stuck" | "done" | "asleep";
 export type CrewTab = "question" | "clock" | "lens" | "alert" | "letter" | "sleep" | "confetti";
 export type CrewHands = "raised" | "cheer";
@@ -8,7 +8,7 @@ export type CrewDetail = "glyph" | "face" | "figure";
 export interface CrewPaper { paper: string; shade: string; tint: string }
 
 const HUE: Record<Exclude<CrewShape, "generic">, number> = {
-  personal: 212, home: 146, bricks: 24, work: 268, erbareeq: 44, store: 95, lab: 335, security: 185, chief: 300, redflag: 354,
+  personal: 212, home: 146, bricks: 24, work: 268, erbareeq: 44, store: 95, lab: 335, security: 185, chief: 300, redflag: 354, factory: 236,
 };
 const TAKEN_HUES = Object.values(HUE);
 const HUE_CLEARANCE = 20;
@@ -24,6 +24,7 @@ const PAPER: Record<Exclude<CrewShape, "generic">, CrewPaper> = {
   security: { paper: "hsl(186 66% 39%)", shade: "hsl(191 70% 24%)", tint: "hsl(180 62% 66%)" },
   chief: { paper: "hsl(298 44% 50%)", shade: "hsl(296 50% 31%)", tint: "hsl(300 66% 78%)" },
   redflag: { paper: "hsl(354 76% 53%)", shade: "hsl(353 70% 34%)", tint: "hsl(2 96% 80%)" },
+  factory: { paper: "hsl(234 54% 56%)", shade: "hsl(238 52% 34%)", tint: "hsl(228 92% 82%)" },
 };
 const ASLEEP: CrewPaper = { paper: "hsl(258 8% 60%)", shade: "hsl(258 10% 40%)", tint: "hsl(258 12% 78%)" };
 
@@ -168,6 +169,13 @@ const SHAPES: Record<CrewShape, Shape> = {
     crop: [5.4, 5.2, 39.8],
     back: paper => <path d="M10.8 9.5v34" stroke={paper.shade} strokeWidth="2.8" strokeLinecap="round" />,
     front: () => <circle cx="10.8" cy="7.8" r="2.3" fill={SUN} />,
+  },
+  factory: {
+    d: "M8 23 18.5 16.5V23L29 16.5V23L40 16.5V37.6a3.4 3.4 0 0 1-3.4 3.4H11.4A3.4 3.4 0 0 1 8 37.6Z",
+    face: [24, 30.6],
+    crop: [5.2, 4.8, 38.4],
+    back: paper => <rect x="11.6" y="10.4" width="4.8" height="11.6" rx="1" fill={paper.shade} />,
+    front: (paper, detail) => detail === "glyph" ? null : <g fill={paper.tint}><circle cx="14" cy="7.6" r="2.1" /><circle cx="17.9" cy="6.2" r="1.4" /></g>,
   },
   generic: {
     d: "M24 12.5c9.4 0 15 5.4 15 14v4c0 7.4-6 11-15 11S9 37.9 9 30.5v-4c0-8.6 5.6-14 15-14Z",
