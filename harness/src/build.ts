@@ -13,6 +13,7 @@ export const BOTS = [
   { key: "lab", name: "Lab Bot" },
   { key: "redflag", name: "Red Flag Bot" },
   { key: "security", name: "Security Bot" },
+  { key: "factory", name: "Factory Bot" },
 ] as const;
 export type BotKey = typeof BOTS[number]["key"];
 
