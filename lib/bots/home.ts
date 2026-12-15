@@ -5,6 +5,7 @@ import { headline, type ItemRow, type WaitRow, type Waits } from "./waits";
 import { itemWords, newestFirst, workRows, type WorkBoard, type WorkRow } from "./work";
 import { linkJobs } from "./links";
 import { withReviews } from "./parked";
+import { isWorkerDismissed } from "./dismissedWarnings";
 
 export type ReviewRow = WaitRow | { id: "rules"; kind: "rules"; count: number };
 export type Timeline = ReturnType<typeof homeTimeline>;
@@ -51,29 +52,38 @@ export function deskActivity(desk: DeskRow, bot: { name: string; private: boolea
   };
 }
 
-function threadActivity(thread: BoardRow["previous"][number], bot: BoardRow["bot"], tracked: boolean, resolved: boolean): WorkRow | null {
+function threadActivity(
+  thread: BoardRow["previous"][number],
+  bot: BoardRow["bot"],
+  tracked: boolean,
+  resolved: boolean,
+  dismissed?: ReadonlyMap<string, number>,
+): WorkRow | null {
   const coordinator = thread.id === bot.current;
   const running = isRunningThread(thread);
   const indicator = effectiveIndicator(thread);
   const historical = resolved && indicator === "queued-failed" && thread.status === "idle" && !thread.hasPendingInteraction;
-  const failed = !historical && (indicator === "unread-error" || indicator === "queued-failed");
+  const rawFailed = !historical && (indicator === "unread-error" || indicator === "queued-failed");
+  const at = (running && !rawFailed ? thread.experimental_statusChangedAt || thread.latestAttentionAt
+    : thread.latestAttentionAt || thread.experimental_statusChangedAt) || thread.createdAt;
+  const dismissedFailure = rawFailed && isWorkerDismissed(dismissed, thread.id, at);
+  const failed = rawFailed && !dismissedFailure;
   if (!failed && (tracked || coordinator && !running)) return null;
   const pending = thread.hasPendingInteraction || indicator === "waiting-for-input";
   const state = failed ? (indicator === "queued-failed" ? "Send failed" : "Failed")
+    : dismissedFailure ? "Dismissed"
     : running ? "Running" : pending ? "Needs input" : historical ? "Resolved"
     : thread.status === "error" ? "Failed" : isHeldThread(thread) ? "Queued" : thread.isUnread ? "Unread" : "Earlier work";
   const title = coordinator ? (running && !failed ? "Chat in progress" : "Bot chat")
     : bot.private ? "Private worker" : thread.displayTitle;
-  const at = running && !failed ? thread.experimental_statusChangedAt || thread.latestAttentionAt
-    : thread.latestAttentionAt || thread.experimental_statusChangedAt;
   return {
     id: thread.id, thread: thread.id, bot: bot.key, kind: "worker", owner: bot.name, hidden: bot.private,
-    title, state, text: "", risk: failed, at: at || thread.createdAt, result: !running && !pending,
+    title, state, text: "", risk: failed, at, result: !running && !pending,
   };
 }
 
 export function homeTimeline(waits: Waits, overview: Overview | null, board: WorkBoard | null, queue: Queue | null,
-  rows: readonly BoardRow[], now: number, only?: string, resolved?: ReadonlySet<string>) {
+  rows: readonly BoardRow[], now: number, only?: string, resolved?: ReadonlySet<string>, dismissedWorkers?: ReadonlyMap<string, number>) {
   const review = nextUp(waits, only ? 0 : queue?.proposed);
   const known = new Set([...review.now, ...review.receipts, ...review.saved].map(row => row.id));
   const activity = overview ? workRows(overview, board, now).filter(row => (!only || row.bot === only) && !known.has(row.id)) : [];
@@ -96,15 +106,16 @@ export function homeTimeline(waits: Waits, overview: Overview | null, board: Wor
     for (const thread of [...running, ...previous, ...(chat ? [chat] : [])]) {
       if (listed.has(thread.id)) continue;
       listed.add(thread.id);
-      const entry = threadActivity(thread, bot, tracked.has(thread.id), resolved?.has(thread.id) ?? false);
+      const entry = threadActivity(thread, bot, tracked.has(thread.id), resolved?.has(thread.id) ?? false, dismissedWorkers);
       if (entry) activity.push(entry);
     }
   }
   const timeline = linkJobs(review, activity.sort(newestFirst));
   const warnings = timeline.updates.filter(row => row.risk);
-  const updates = timeline.updates.filter(row => !row.risk &&
+  const running = timeline.updates.filter(row => !row.risk && row.kind === "worker" && !row.result).sort(newestFirst);
+  const updates = timeline.updates.filter(row => !row.risk && row.kind !== "worker" &&
     (!row.result || row.kind === "work" || row.kind === "decision" && !!row.receipt)).sort(newestFirst);
-  return { ...timeline, updates, warnings, saved: withReviews(timeline.saved, overview?.parked) };
+  return { ...timeline, running, updates, warnings, saved: withReviews(timeline.saved, overview?.parked) };
 }
 
 export function normalize(text: string): string {

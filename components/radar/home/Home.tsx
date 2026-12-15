@@ -7,7 +7,8 @@ import { Updates } from "./Updates";
 import { useResolvedRepairs } from "./useResolvedRepairs";
 import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import { homeTimeline } from "@/lib/bots/home";
-import { useBotsLive } from "@/lib/bots/live";
+import { useBotsLive, useWarningActions } from "@/lib/bots/live";
+import { useDismissedWorkers } from "@/lib/bots/dismissedWarnings";
 import { useWorkBoard } from "@/lib/bots/history";
 import type { BoardRow } from "../board";
 import { Review, ReviewLine, SyncStatus, type ReviewContext } from "./Review";
@@ -52,11 +53,13 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
   const { queue } = useBotsLive();
   const { overview, board, historyBoard, loading, error, retry, more } = useWorkBoard(history || !!term);
   const resolved = useResolvedRepairs(rows, only);
-  const timeline = useMemo(() => homeTimeline(live.waits, overview, board, queue.data, rows, now, only, resolved),
-    [live.waits, overview, board, queue.data, rows, now, only, resolved]);
+  const dismissedWorkers = useDismissedWorkers();
+  const warnings = useWarningActions();
+  const timeline = useMemo(() => homeTimeline(live.waits, overview, board, queue.data, rows, now, only, resolved, dismissedWorkers),
+    [live.waits, overview, board, queue.data, rows, now, only, resolved, dismissedWorkers]);
   const archive = useMemo(() => historyBoard && historyBoard !== board
-    ? homeTimeline(live.waits, overview, historyBoard, queue.data, rows, now, only, resolved) : timeline,
-    [historyBoard, board, timeline, live.waits, overview, queue.data, rows, now, only, resolved]);
+    ? homeTimeline(live.waits, overview, historyBoard, queue.data, rows, now, only, resolved, dismissedWorkers) : timeline,
+    [historyBoard, board, timeline, live.waits, overview, queue.data, rows, now, only, resolved, dismissedWorkers]);
   const [restored, onRestore] = useState<string | null>(null);
   const context = { live, now, nav: { ...nav, restored: onRestore } };
   const reviewingSaved = !!destination?.saved && timeline.saved.length > 0;
@@ -104,7 +107,7 @@ export function Home({ live, now, nav, rows, loose, chats, threads, only }: Revi
       </div>
       {picking ? null : contacts}
       <Updates timeline={timeline} activity={archive.activity} history={history} setHistory={setHistory} find={find} open={nav.openThread}
-        loading={loading} error={!!error} now={now} more={more} only={!!only} />
+        loading={loading} error={!!error} now={now} more={more} only={!!only} warningActions={warnings} />
       {threads}
     </div>
   </>);

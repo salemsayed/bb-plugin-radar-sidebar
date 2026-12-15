@@ -24,6 +24,23 @@ export async function checkUpdates({ page, width, show, shot, tap, button, refet
     const receipt = { id: replied.id, state: "finished", thread: replied.asker, redirected: false, retries: 0 };
     const gap = { ...receipt, id: missing.id, state: "sent", unconfirmed: true };
     const old = { ...replied, id: "old", closedAt: at - 86400000, body: { question: "Previous roster?" } };
+    const labChat = world.overview.bots.find(bot => bot.key === "lab")?.chat ?? "thr_chat_lab";
+    world.sidebarThreads = [...world.sidebarThreads, {
+      id: "thr_failed_worker",
+      displayTitle: "Failed build check",
+      parentThreadId: labChat,
+      status: "idle",
+      indicator: "unread-error",
+      isUnread: true,
+      hasPendingInteraction: false,
+      isArchived: false,
+      isHidden: false,
+      createdAt: at - 900000,
+      updatedAt: at - 600000,
+      latestAttentionAt: at - 600000,
+      experimental_statusChangedAt: at - 600000,
+      activity: { workflows: 0, backgroundAgents: 0, backgroundCommands: 0, planMode: 0 },
+    }];
     const version = ++world.overview.version;
     world.highlights = { version, work, results: [replied, missing], receipts: [receipt, gap] };
     world.board = { work, results: [replied, missing, old], receipts: [receipt, gap, { ...receipt, id: "old", state: "removed" }] };
@@ -33,20 +50,31 @@ export async function checkUpdates({ page, width, show, shot, tap, button, refet
   const warnings = () => entries(".home-warnings");
   const expected = ["latest", "reply", "waiting"];
   await refetch();
-  await page.locator(".home-warnings [data-id=blocked]").waitFor();
+  await page.locator(".home-warnings [data-id=thr_failed_worker]").waitFor();
+  await page.locator(".home-running-toggle").waitFor();
+  assert.equal(await page.locator(".home-running-count").innerText(), "3 running");
+  assert.equal(await page.locator(".home-running .home-entry").count(), 0);
   assert.deepEqual(await updates(), expected);
-  assert.deepEqual(await warnings(), ["blocked", "gap"]);
-  assert.equal(await page.locator(".home-warnings h2 span").innerText(), "3");
+  assert.deepEqual(await warnings(), ["thr_failed_worker", "blocked"]);
+  assert.equal(await page.locator(".home-warnings h2 span").innerText(), "4");
   assert.ok(await button("Show all warnings").evaluate(node => node.scrollWidth <= node.clientWidth));
   await shot("updates");
+  await tap(page.locator(".home-running-toggle"));
+  assert.equal((await entries(".home-running")).length, 3);
+  await shot("updates-running-open");
+  await tap(page.locator(".home-running-toggle"));
   await tap(button("Show all warnings"));
-  assert.deepEqual(await warnings(), ["blocked", "gap", "late"]);
+  assert.deepEqual(await warnings(), ["thr_failed_worker", "blocked", "gap", "late"]);
+  await tap(page.locator(".home-warnings [data-id=blocked] .home-line"));
+  await page.locator(".home-warnings .home-warn-btn").first().waitFor();
+  await shot("updates-warning-open");
+  await tap(page.locator(".home-warnings [data-id=blocked] .home-line"));
   await tap(page.locator(".home-warnings [data-id=gap] .home-line"));
   await page.locator(".home-warnings .home-answer").waitFor();
   await tap(page.locator(".home-warnings [data-id=gap] .home-line"));
   await tap(button("View all activity"));
   await page.locator(".home-activity [data-id=old]").waitFor();
-  assert.deepEqual(await warnings(), ["blocked", "gap", "late"]);
+  assert.deepEqual(await warnings(), ["thr_failed_worker", "blocked", "gap", "late"]);
   assert.equal(await page.locator(".home-activity [data-risk]").count(), 0);
   const times = await page.locator(".home-activity time").evaluateAll(rows => rows.map(row => Date.parse(row.dateTime)));
   assert.deepEqual(times, [...times].sort((a, b) => b - a));
@@ -55,19 +83,20 @@ export async function checkUpdates({ page, width, show, shot, tap, button, refet
   await page.locator(".home-results [data-id=old]").waitFor();
   await query.press("Escape");
   assert.deepEqual(await updates(), expected);
-  assert.deepEqual(await warnings(), ["blocked", "gap", "late"]);
-  await page.evaluate(() => {
-    const world = window.harnessWorld();
-    const board = world.highlights;
-    board.version = ++world.overview.version;
-    board.receipts[1] = { ...board.receipts[0], id: "gap" };
-    board.work[0] = { ...board.work[0], phase: "completed", at: world.now - 2000 };
-    board.work[2] = { ...board.work[2], phase: "active", at: world.now - 5000 };
-  });
-  await refetch();
+  assert.deepEqual(await warnings(), ["thr_failed_worker", "blocked", "gap", "late"]);
+  await tap(page.locator(".home-warnings [data-id=thr_failed_worker] .home-line"));
+  await tap(page.locator(".home-warnings [data-id=thr_failed_worker] .home-warn-btn", { hasText: "Dismiss" }));
+  await page.locator(".home-warnings [data-id=thr_failed_worker]").waitFor({ state: "detached" });
+  await tap(page.locator(".home-warnings [data-id=late] .home-line"));
+  await tap(page.locator(".home-warnings [data-id=late] .home-warn-btn", { hasText: "Clear deadline" }));
+  await page.locator(".home-warnings [data-id=late]").waitFor({ state: "detached" });
+  await tap(page.locator(".home-warnings [data-id=blocked] .home-line"));
+  await tap(page.locator(".home-warnings [data-id=blocked] .home-warn-btn", { hasText: "Cancel job" }));
+  await page.locator(".home-warnings [data-id=blocked]").waitFor({ state: "detached" });
+  await tap(page.locator(".home-warnings [data-id=gap] .home-line"));
+  await tap(page.locator(".home-warnings [data-id=gap] .home-warn-btn", { hasText: "Dismiss" }));
   await page.locator(".home-warnings").waitFor({ state: "detached" });
-  assert.deepEqual(await updates(), ["late", "blocked", "latest"]);
-  assert.equal((await writes()).length, 0);
+  assert.deepEqual(await updates(), ["blocked", "late", "latest"]);
   await shot("updates-cleared");
-  check(width, "Updates follow event time across bots, warnings survive history and search, and resolved warnings clear on refresh");
+  check(width, "Running threads stay in a collapsible pill, updates stay calm, and every warning dismisses cleanly");
 }

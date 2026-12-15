@@ -31,6 +31,7 @@ export type WorkBoard = z.infer<typeof workBoard>;
 export type WorkRow = {
   id: string; thread: string; owner: string; title: string; text: string; state: string;
   bot: string; kind: "handoff" | "work" | "decision" | "worker" | "desk";
+  phase?: "active" | "waiting" | "blocked" | "completed" | "cancelled";
   detail?: string; evidence?: string | null; link?: string | null; hidden?: boolean;
   revision?: number; original?: { thread: string; seq: number };
   receipt?: z.infer<typeof receipt>; source?: string; responder?: string; terms?: string;
@@ -83,7 +84,7 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
     const linked = job.dependency && waiting.has(job.dependency);
     const state = late ? "Overdue" : linked && !result && job.phase !== "blocked" ? "Waiting on an item" : job.phase;
     const original = owner.private ? null : /^(thr_[a-z0-9_]+):(\d+)$/i.exec(job.source ?? "");
-    rows.push({ id: job.id, revision: job.revision,
+    rows.push({ id: job.id, revision: job.revision, phase: job.phase,
       handoffId: owner.private ? undefined : job.handoffId,
       original: original ? { thread: original[1]!, seq: Number(original[2]) } : undefined, bot: owner.key, kind: "work", hidden: owner.private, link: job.dependency,
       evidence: owner.private ? null : job.evidence, detail: owner.private ? "" : job.note, thread: job.thread, owner: owner.name, title: owner.private ? "Private assignment" : job.title,
@@ -101,7 +102,7 @@ export function workRows(overview: Overview, board: WorkBoard | null, now: numbe
       requestedBy: !owner.private && decision.state === "answered" && decision.kind !== "alert" ? owner.key : undefined,
       responder: decision.kind === "handoff" ? bots.get(decision.waitsOn)?.name : undefined,
       detail: owner.private ? "" : detailOf(decision), terms: owner.private ? "" : itemWords(decision),
-      risk: !!sent?.unconfirmed || sent?.state === "failed" && !sent.acknowledged,
+      risk: (!!sent?.unconfirmed || sent?.state === "failed") && !sent?.acknowledged,
       thread: sent?.thread ?? decision.asker, owner: owner.name, title: owner.private ? "Private item" : headline(decision),
       text: owner.private ? "" : decision.answer ?? "", state: status ?? (decision.state === "withdrawn" ? (decision.closedBy === "card" ? "Dismissed" : "Withdrawn") :
         decision.kind === "alert" ? "Seen" : decision.kind === "handoff" ? "Bot replied" : "Answered"),

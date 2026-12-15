@@ -47,7 +47,7 @@ export function currentWorld(): World {
 
 function findItem(state: World, id: string): { list: ItemInput[]; at: number; row: OverviewInput["bots"][number] } {
   for (const row of state.overview.bots) {
-    for (const list of [row.open, row.later, row.closedUnseen] as ItemInput[][]) {
+    for (const list of [row.open, row.later, row.closedUnseen, row.owes] as ItemInput[][]) {
       const at = list.findIndex(entry => entry.id === id);
       if (at >= 0) return { list, at, row };
     }
@@ -111,7 +111,51 @@ function write(state: World, method: string, input: Write): { item: ItemInput; c
     (row.open as ItemInput[]).push(open);
     return { item: open };
   }
+  if (method === "handoff.cancel") {
+    const item = { ...current, replyWait: undefined, state: "withdrawn" as const, answer: "Cancelled by Salem from the sidebar.", laterUntil: null, closedBy: "asker", seenAt: state.now, closedAt: state.now };
+    state.board ??= { work: [], results: [], receipts: [] };
+    state.board.results.unshift(item);
+    return { item };
+  }
   return { item: { ...current, state: current.state === "withdrawn" ? "withdrawn" : "answered", seenAt: state.now, closedAt: current.closedAt ?? state.now } };
+}
+
+function mutateWork(state: World, method: "work.cancel" | "work.clearDue", input: { bot: string; id: string; revision: number }) {
+  const boards = [state.board, state.highlights as BoardInput | undefined].filter((b): b is BoardInput => !!b && Array.isArray(b.work));
+  let updated: Record<string, unknown> | null = null;
+  for (const board of boards) {
+    const at = board.work.findIndex(entry => (entry as { id?: string; bot?: string }).id === input.id && (entry as { bot?: string }).bot === input.bot);
+    if (at < 0) continue;
+    const current = board.work[at] as Record<string, unknown>;
+    if (current.revision !== input.revision && !updated) return { work: current, changedElsewhere: true as const };
+    updated ??= method === "work.cancel"
+      ? { ...current, phase: "cancelled", due: null, dependency: null, note: "Cancelled by Salem from the sidebar.", revision: (current.revision as number) + 1, at: state.now }
+      : { ...current, due: null, note: "Deadline cleared by Salem from the sidebar.", revision: (current.revision as number) + 1, at: state.now };
+    board.work[at] = updated;
+  }
+  if (!updated) throw new Error(`No work ${input.id}`);
+  state.overview.version += 1;
+  if (state.highlights && typeof state.highlights === "object") (state.highlights as { version?: number }).version = state.overview.version;
+  return { work: updated };
+}
+
+function acknowledgeDelivery(state: World, id: string) {
+  const boards = [state.board, state.highlights as BoardInput | undefined].filter((b): b is BoardInput => !!b && Array.isArray(b.receipts));
+  let acknowledged = false;
+  for (const board of boards) {
+    const at = board.receipts.findIndex(entry => (entry as { id?: string }).id === id);
+    if (at < 0) continue;
+    const current = { ...(board.receipts[at] as Record<string, unknown>) };
+    delete current.unconfirmed;
+    current.acknowledged = true;
+    board.receipts[at] = current;
+    acknowledged = true;
+  }
+  if (acknowledged) {
+    state.overview.version += 1;
+    if (state.highlights && typeof state.highlights === "object") (state.highlights as { version?: number }).version = state.overview.version;
+  }
+  return { acknowledged };
 }
 
 export function answerRpc(plugin: string, method: string, input: unknown): unknown {
@@ -119,6 +163,9 @@ export function answerRpc(plugin: string, method: string, input: unknown): unkno
   state.calls.push({ plugin, method, input });
   if (plugin === "bots") {
     if (method === "work.revisions") return state.revisions ?? [];
+    if (method === "work.cancel" || method === "work.clearDue") return mutateWork(state, method, input as { bot: string; id: string; revision: number });
+    if (method === "delivery.acknowledge") return acknowledgeDelivery(state, (input as { id: string }).id);
+    if (method === "handoff.cancel") return write(state, method, input as Write);
     if (method === "work.board" && input && state.olderBoard) return { version: state.overview.version, ...state.olderBoard };
     if (method === "work.active" || method === "work.board" || method === "sidebar") {
       const board = { version: state.overview.version, ...(state.board ?? { results: [], work: new URLSearchParams(location.search).get("work") === "demo" ? [

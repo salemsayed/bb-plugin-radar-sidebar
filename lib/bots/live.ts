@@ -10,6 +10,8 @@ import { homeSource, deskSource } from "./sources";
 import type { DirectoryBot } from "./shapes";
 import { buildWaits, type WaitThread, type Waits } from "./waits";
 import { createWrites } from "./writes";
+import { dismissWorkerWarning } from "./dismissedWarnings";
+import { createWarningActions } from "./warningWrites";
 
 let sdk: PluginCaller | null = null;
 
@@ -69,6 +71,12 @@ export const writes = createWrites({
   written: () => poller.now(),
   now: time,
   later: (ms, run) => { setTimeout(run, ms); },
+});
+
+export const warningWrites = createWarningActions({
+  bots,
+  dismissWorker: (threadId, at) => dismissWorkerWarning(threadId, at, time()),
+  written: () => poller.now(),
 });
 
 const place = placeWithin(bots.place, ms => new Promise(resolve => { setTimeout(resolve, ms); }));
@@ -136,6 +144,12 @@ export function useWaits({ enabled = true, threads = NO_THREADS, bot = null, now
     undo: overview.data?.highlights ? writes.undo : undefined,
     place,
   };
+}
+
+export function useWarningActions() {
+  sdk = useSdk();
+  const state = useSyncExternalStore(warningWrites.subscribe, warningWrites.get);
+  return { ...state, resolve: warningWrites.run, clearError: warningWrites.clearError };
 }
 
 export function refreshInbox() {

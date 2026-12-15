@@ -1,6 +1,10 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { Place } from "./place";
 import { BOTS_PLUGIN, DESKS_PLUGIN, directory, itemResult, overview, place, queue, version, type DirectoryBot, type Item, type Overview, type Queue } from "./shapes";
+import { assignment } from "./work";
+
+const workMutation = z.object({ work: assignment, changedElsewhere: z.literal(true).optional() });
+const ackResult = z.object({ acknowledged: z.boolean() });
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -23,6 +27,10 @@ export interface BotsCalls {
   directory(): Promise<DirectoryBot[]>;
   write(action: ItemWrite, id: string, answer?: string, until?: Reminder, before?: Item): Promise<Item>;
   place(id: string, thread?: string): Promise<Place>;
+  cancelWork(bot: string, id: string, revision: number): Promise<{ changedElsewhere?: true }>;
+  clearWorkDue(bot: string, id: string, revision: number): Promise<{ changedElsewhere?: true }>;
+  cancelHandoff(id: string): Promise<{ changedElsewhere?: true }>;
+  acknowledgeDelivery(id: string): Promise<{ acknowledged: boolean }>;
 }
 
 export interface DesksCalls {
@@ -56,6 +64,10 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
       return result.item;
     },
     place: (id, thread) => call("item.place", thread === undefined ? { id } : { id, thread }, place),
+    cancelWork: (bot, id, revision) => call("work.cancel", { bot, id, revision }, workMutation),
+    clearWorkDue: (bot, id, revision) => call("work.clearDue", { bot, id, revision }, workMutation),
+    cancelHandoff: id => call("handoff.cancel", { id }, itemResult),
+    acknowledgeDelivery: id => call("delivery.acknowledge", { id }, ackResult),
   };
 }
 
