@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type CrewShape = "personal" | "home" | "bricks" | "work" | "erbareeq" | "store" | "lab" | "security" | "chief" | "redflag" | "factory" | "generic";
+export type CrewShape = "personal" | "home" | "bricks" | "work" | "erbareeq" | "store" | "lab" | "security" | "chief" | "redflag" | "factory" | "support" | "generic";
 export type CrewLook = "idle" | "working" | "asking" | "waiting" | "checking" | "stuck" | "done" | "asleep";
 export type CrewTab = "question" | "clock" | "lens" | "alert" | "letter" | "sleep" | "confetti";
 export type CrewHands = "raised" | "cheer";
@@ -8,7 +8,7 @@ export type CrewDetail = "glyph" | "face" | "figure";
 export interface CrewPaper { paper: string; shade: string; tint: string }
 
 const HUE: Record<Exclude<CrewShape, "generic">, number> = {
-  personal: 212, home: 146, bricks: 24, work: 268, erbareeq: 44, store: 95, lab: 335, security: 185, chief: 300, redflag: 354, factory: 236,
+  personal: 212, home: 146, bricks: 24, work: 268, erbareeq: 44, store: 95, lab: 335, security: 185, chief: 300, redflag: 354, factory: 236, support: 68,
 };
 const TAKEN_HUES = Object.values(HUE);
 const HUE_CLEARANCE = 20;
@@ -25,6 +25,7 @@ const PAPER: Record<Exclude<CrewShape, "generic">, CrewPaper> = {
   chief: { paper: "hsl(298 44% 50%)", shade: "hsl(296 50% 31%)", tint: "hsl(300 66% 78%)" },
   redflag: { paper: "hsl(354 76% 53%)", shade: "hsl(353 70% 34%)", tint: "hsl(2 96% 80%)" },
   factory: { paper: "hsl(234 54% 56%)", shade: "hsl(238 52% 34%)", tint: "hsl(228 92% 82%)" },
+  support: { paper: "hsl(66 74% 41%)", shade: "hsl(76 70% 23%)", tint: "hsl(58 100% 74%)" },
 };
 const ASLEEP: CrewPaper = { paper: "hsl(258 8% 60%)", shade: "hsl(258 10% 40%)", tint: "hsl(258 12% 78%)" };
 
@@ -176,6 +177,16 @@ const SHAPES: Record<CrewShape, Shape> = {
     crop: [5.2, 4.8, 38.4],
     back: paper => <rect x="11.6" y="10.4" width="4.8" height="11.6" rx="1" fill={paper.shade} />,
     front: (paper, detail) => detail === "glyph" ? null : <g fill={paper.tint}><circle cx="14" cy="7.6" r="2.1" /><circle cx="17.9" cy="6.2" r="1.4" /></g>,
+  },
+  support: {
+    d: "M17.6 14.6h12.8a7.6 7.6 0 0 1 7.6 7.6v8.6a7.6 7.6 0 0 1-4.2 6.8v4.8l-5-4H17.6a7.6 7.6 0 0 1-7.6-7.6v-8.6a7.6 7.6 0 0 1 7.6-7.6Z",
+    face: [24, 26.6],
+    crop: [5, 5.2, 38.4],
+    back: paper => <path d="M8.8 22.6v-2.4a15.2 13.4 0 0 1 30.4 0v2.4" fill="none" stroke={paper.shade} strokeWidth="2.8" strokeLinecap="round" />,
+    front: (paper, detail) => <>
+      {detail === "glyph" ? null : <g fill="none" stroke={paper.tint} strokeLinecap="round"><path d="M8.8 30c0 4 2.4 6 6.2 6" strokeWidth="1.6" /><path d="M15.4 36h1.4" strokeWidth="3" /></g>}
+      <g fill={paper.tint} stroke={paper.shade} strokeWidth="0.8"><rect x="6.2" y="20.4" width="5.2" height="10.4" rx="2.6" /><rect x="36.6" y="20.4" width="5.2" height="10.4" rx="2.6" /></g>
+    </>,
   },
   generic: {
     d: "M24 12.5c9.4 0 15 5.4 15 14v4c0 7.4-6 11-15 11S9 37.9 9 30.5v-4c0-8.6 5.6-14 15-14Z",
