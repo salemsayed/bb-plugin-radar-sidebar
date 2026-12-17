@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ASLEEP_AFTER_MS, DONE_FOR_MS, facePose } from "../components/radar/board";
 import type { RowLook } from "../components/radar/botLook";
-import { characterFor } from "../components/radar/BotFace";
+import { BotFace, characterFor, waitPose } from "../components/radar/BotFace";
 import { stageCharacter, type StagePose } from "../components/radar/StageFace";
 import { CHARACTER_FILES } from "../components/radar/crew/characterFiles";
 import { CHARACTER_CLIPS, characterClip, characterFile, characterStill, hasCharacter, type CharacterPose } from "../components/radar/crew/characters";
@@ -90,4 +92,30 @@ test("sprite frames hold each cell and wrap to the first", () => {
   assert.deepEqual(frames[24], { backgroundPosition: "0% 0%", offset: 1 });
   const pulse = spriteFrames({ ...clip, frames: 12, rows: 2 }, 8000);
   assert.ok(pulse[11]!.offset! < 0.1, "an idle pulse plays in the first 0.8 s of 8 s");
+});
+
+test("every bot with art draws its character still at every size, unknown bots keep the vector face", () => {
+  const draw = (botKey: string, size: number | string, extra: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(BotFace, { botKey, name: botKey, size, ...extra }));
+  for (const bot of Object.keys(CHARACTER_FILES)) {
+    for (const size of [12, 16, 20, 21, 22, 24, 40, "100%"]) {
+      const html = draw(bot, size);
+      assert.match(html, /<img class="bot-mascot bot-character"/, `${bot} at ${size}`);
+      assert.doesNotMatch(html, /<svg/, `${bot} at ${size}`);
+      assert.ok(html.includes(`f=${encodeURIComponent(`${bot}/idle-still.webp`)}`), `${bot} at ${size}`);
+    }
+    assert.ok(draw(bot, 20, { pose: "asking" }).includes(encodeURIComponent(`${bot}/asking-still.webp`)));
+    assert.ok(draw(bot, 16, { state: "failed" }).includes(encodeURIComponent(`${bot}/stuck-still.webp`)));
+  }
+  assert.match(draw("atlas", 16), /^<svg /);
+  assert.match(draw("atlas", 40), /^<svg /);
+});
+
+test("a Needs-you group face asks for questions, sits at its desk for desk-only rows", () => {
+  const bot = { key: "accounts" } as never;
+  const item = (kind: "question" | "alert") => ({ kind: "item", id: kind, bot, item: { kind }, hold: null }) as never;
+  const desk = { kind: "desk", id: "d", bot, desk: {} } as never;
+  assert.equal(waitPose([item("question")]), "asking");
+  assert.equal(waitPose([desk, item("question")]), "asking");
+  assert.equal(waitPose([desk, item("alert")]), "desk");
+  assert.equal(waitPose([item("alert")]), "idle");
 });

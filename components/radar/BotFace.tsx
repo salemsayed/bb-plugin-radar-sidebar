@@ -1,6 +1,7 @@
 import { crewBody, crewCrop, crewPaper, crewPupils, crewShape, type CrewDetail, type CrewLook } from "./crew/art";
-import { CHARACTER_MIN_PX, characterStill, hasCharacter, type CharacterPose } from "./crew/characters";
+import { characterStill, hasCharacter, type CharacterPose } from "./crew/characters";
 import type { BotState } from "./bots";
+import type { WaitGroup } from "@/lib/bots/waits";
 
 const GLYPH_BELOW_PX = 22;
 
@@ -16,9 +17,14 @@ export function characterFor(state: BotState | undefined): CharacterPose {
   return state === "unavailable" ? "offline" : lookFor(state) as CharacterPose;
 }
 
-export function BotFace({ botKey, state, size = 24 }: { botKey: string; name: string; state?: BotState; size?: number | string }) {
-  if (hasCharacter(botKey) && !(typeof size === "number" && size < CHARACTER_MIN_PX)) {
-    const pose = characterFor(state);
+export function waitPose(rows: WaitGroup["rows"]): CharacterPose {
+  if (rows.some(row => row.kind === "item" && row.item.kind !== "alert")) return "asking";
+  return rows.some(row => row.kind === "desk") ? "desk" : "idle";
+}
+
+export function BotFace({ botKey, state, pose: given, size = 24 }: { botKey: string; name: string; state?: BotState; pose?: CharacterPose; size?: number | string }) {
+  if (hasCharacter(botKey)) {
+    const pose = given ?? characterFor(state);
     return <img className="bot-mascot bot-character" data-mascot={botKey} data-look={pose} src={characterStill(botKey, pose)} alt="" aria-hidden="true"
       draggable={false} decoding="async" style={{ width: size, height: size }} />;
   }

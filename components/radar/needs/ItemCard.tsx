@@ -84,7 +84,7 @@ function Source({ item, bot, hidden, now, actions, onFold, children }: { item: I
   const elsewhere = item.asker !== bot.chat;
   const verb = item.kind === "alert" ? "tells you" : "asks";
   return <header className="rw-source">
-    <BotFace botKey={bot.key} name={bot.name} size={20} />
+    <BotFace botKey={bot.key} name={bot.name} pose={item.kind === "alert" ? "idle" : "asking"} size={20} />
     <span className="rw-who">
       <b>{`${shortBotName(bot.name)} ${verb}`}</b>
       {elsewhere && !hidden ? <>

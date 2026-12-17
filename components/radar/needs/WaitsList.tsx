@@ -11,7 +11,7 @@ import { opensAtPlace, opensWhereAsked } from "@/lib/bots/place";
 import { headline } from "@/lib/bots/waits";
 import type { DeskWaitRow, ItemRow, ThreadWaitRow, WaitGroup } from "@/lib/bots/waits";
 import { clock, deskHref, plural, staleText } from "@/lib/bots/words";
-import { BotFace } from "../BotFace";
+import { BotFace, waitPose } from "../BotFace";
 import { shortBotName } from "../bots";
 import { DeskTitle } from "./DeskTitle";
 import { ItemCard, type CardActions, type CardFold } from "./ItemCard";
@@ -96,7 +96,7 @@ function BotGroup({ group, head, now, nav, shown, onReveal, actionsFor, foldFor,
   const stack = stackOf(group.rows, openId, unfolded);
   return <section className="rw-bot" data-bot={bot.key} aria-label={`${name}: ${plural(group.rows.length, "waits on you", "wait on you")}`}>
     {head ? <header className="rw-bot-head">
-      <BotFace botKey={bot.key} name={bot.name} size={16} />
+      <BotFace botKey={bot.key} name={bot.name} pose={waitPose(group.rows)} size={16} />
       <b>{name}</b>
       {group.owes ? <span className="rw-owes" title="Asks from other bots this bot has not answered yet">{plural(group.owes, "handoff", "handoffs")} from bots</span> : null}
     </header> : null}

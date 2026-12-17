@@ -19,7 +19,6 @@ export const CHARACTER_CLIPS: Readonly<Record<CharacterPose, Clip>> = {
 
 export const IDLE_EVERY_MS = 8000;
 export const IDLE_MIN_PX = 44;
-export const CHARACTER_MIN_PX = 22;
 const ROUTE = "/api/v1/plugins/radar-sidebar/http/characters";
 
 export function hasCharacter(bot: string): boolean {
