@@ -7,6 +7,7 @@
 // peek's per-thread digests.
 import { registerScroll } from "./lib/scrollServer";
 import { registerPresence } from "./lib/presenceServer";
+import { registerCharacters } from "./lib/characterServer";
 import { scheduleStorageTidy } from "./lib/storageTidy";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { digestTimeline, workingRpcContract, type TimelineLike, type WorkingDigest } from "./lib/workingDigest";
@@ -139,6 +140,7 @@ export default async function plugin(bb: BbPluginApi) {
   });
 
   await registerPresence(bb);
+  registerCharacters(bb);
   const scroll = registerScroll(bb);
   scheduleStorageTidy(bb, [scroll.tidy]);
   // Several sidebars peeking at once share one timeline read per thread.

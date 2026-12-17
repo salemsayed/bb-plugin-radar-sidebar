@@ -69,7 +69,7 @@ const NOUN: Record<Exclude<Kind, "closed">, [string, string]> = {
   desk: ["desk", "desks"],
 };
 
-function kindsOf(group: WaitGroup): Kind[] {
+export function kindsOf(group: WaitGroup): Kind[] {
   return group.rows.flatMap((row): Kind[] => {
     if (row.kind === "desk") return ["desk"];
     if (row.hold) return [];

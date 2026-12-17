@@ -23,7 +23,7 @@ import { useRoving } from "./useRoving";
 import { useBotGrid } from "./useBotGrid";
 import { cellStyle, gridStyle } from "./botGrid";
 import { textWidth } from "./textWidth";
-import { StageFace } from "./StageFace";
+import { StageFace, type StagePose } from "./StageFace";
 import { useRailHomeCurrent } from "./useRailHomeCurrent";
 import type { RowLook } from "./botLook";
 import { boardRows, ownerOf, type BoardRow } from "./board";
@@ -51,8 +51,8 @@ function compactLabel(name: string): string {
   return short === "Chief of Staff" ? "Chief" : short;
 }
 
-function StageRow({ bot, compact, look, current, here, marked, opening, unread, needs, onChat, onShowWork }: {
-  bot: RosterBot; compact: boolean; look: RowLook; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
+function StageRow({ bot, compact, look, face, current, here, marked, opening, unread, needs, onChat, onShowWork }: {
+  bot: RosterBot; compact: boolean; look: RowLook; face: StagePose; current: boolean; here: boolean; marked: boolean; opening: boolean; unread: boolean; needs: number;
   onChat: () => void; onShowWork: (anchor: PanelAnchor) => void;
 }) {
   const panelOpen = useContext(SelectedPanel)?.key === bot.key;
@@ -85,7 +85,7 @@ function StageRow({ bot, compact, look, current, here, marked, opening, unread, 
       <button type="button" className="stage-chat" data-rove={bot.key} aria-current={marked && (current || here) ? "page" : undefined} aria-busy={opening || undefined}
         aria-label={`${name}: ${sentenceEnd(spoken)} Open chat. ${compact ? "Shift F10" : "Right arrow"} for its work and settings`} aria-keyshortcuts={compact ? "Shift+F10" : "ArrowRight"} title={full} onClick={onChat}>
         <span className="stage-figure">
-          <StageFace botKey={bot.key} name={bot.name} pose={look.pose} size={compact ? 36 : 88} bare />
+          <StageFace botKey={bot.key} name={bot.name} pose={face} size={compact ? 36 : 88} bare />
         </span>
         <span className="stage-copy">
           <span className="stage-head">
@@ -240,15 +240,15 @@ function Board({ roster, live, activeThreadId, isCompactViewport, now, onOpen, o
           </button>
         </header>
         <div className="stage-bots" data-compact={!expanded || undefined} role="list" aria-label="Bots" ref={list} style={grid ? gridStyle(grid) : undefined} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
-          {shown.map(({ bot, unread, look, current, here, needs }, index) => <div role="listitem" key={bot.key} style={grid ? cellStyle(grid, index, shown.length) : undefined}>
-            <StageRow compact={!expanded} bot={bot} look={look} current={current} here={here} marked={!needMarked} opening={opening === bot.current} unread={unread} needs={needs}
+          {shown.map(({ bot, unread, look, face, current, here, needs }, index) => <div role="listitem" key={bot.key} style={grid ? cellStyle(grid, index, shown.length) : undefined}>
+            <StageRow compact={!expanded} bot={bot} look={look} face={face} current={current} here={here} marked={!needMarked} opening={opening === bot.current} unread={unread} needs={needs}
               onChat={() => open(bot.current)}
               onShowWork={showPanel(bot.key)} />
           </div>)}
         </div>
       </section>} />
-    <CollapsedBots root={root} scope={scope} onOpen={open} threads={collapsedThreads} bots={shown.map(({ bot, unread, look, current, here, needs }) => ({
-      key: bot.key, name: bot.name, pose: look.pose, status: look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · "), needs, unread, working: look.tone === "busy", current, here, threadId: bot.current,
+    <CollapsedBots root={root} scope={scope} onOpen={open} threads={collapsedThreads} bots={shown.map(({ bot, unread, look, face, current, here, needs }) => ({
+      key: bot.key, name: bot.name, pose: face, status: look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · "), needs, unread, working: look.tone === "busy", current, here, threadId: bot.current,
     }))} />
     <WorkPanel rows={rows} yours={claims.byBot} activeThreadId={activeThreadId} isCompactViewport={isCompactViewport} now={now}
       onShowThreads={onShowThreads} onNavigate={open} />

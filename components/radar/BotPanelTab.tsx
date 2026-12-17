@@ -44,7 +44,7 @@ function BotPanel({ bot, here }: { bot: RosterBot; here: string }) {
   const go = (id: string, messageSeq?: number) => { if (id !== here || messageSeq !== undefined) navigate.toThread(id, atMessage(messageSeq)); };
   return <div className="bot-panel" data-kind={look.kind} style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties}>
     <header className="bot-hero">
-      <StageFace botKey={bot.key} name={bot.name} pose={look.pose} size={64} />
+      <StageFace botKey={bot.key} name={bot.name} pose={row.face} size={64} />
       <div className="bot-hero-copy">
         <h2>{bot.name}</h2>
         <p className="bot-status">{statusWords(look)}</p>

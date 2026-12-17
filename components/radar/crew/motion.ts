@@ -6,7 +6,8 @@ const PHASES = 4;
 
 type CrewElement = HTMLElement | SVGElement;
 type Part = "root" | "pupils" | "hands";
-export type CrewLoop = "typing" | "tick" | "slow-tick";
+export type CrewLoop = "typing" | "tick" | "slow-tick" | "sprite";
+export interface SpriteClip { sheet: string; frames: number; cols: number; rows: number; fps: number; every?: number }
 
 interface LoopClip { id: string; part: Part; frames: readonly Keyframe[]; beatsPerFrame: number }
 interface EnterClip { id: string; part: Part; frames: readonly Keyframe[]; frameMs: number }
@@ -17,7 +18,7 @@ const still: Keyframe = { transform: "none" };
 const shift = (x: string): Keyframe => ({ transform: `translateX(${x})` });
 const turns = Array.from({ length: 8 }, (_, step): Keyframe => ({ rotate: `${step * 45}deg` }));
 
-const LOOPS: Record<CrewLoop, readonly LoopClip[]> = {
+const LOOPS: Record<Exclude<CrewLoop, "sprite">, readonly LoopClip[]> = {
   typing: [
     { id: "crew-loop-bob", part: "root", beatsPerFrame: 1, frames: [still, { transform: "translateY(2.2%)" }] },
     { id: "crew-loop-dart", part: "pupils", beatsPerFrame: 1, frames: [shift("-2.6%"), shift("-2.6%"), shift("-2.6%"), still, shift("2.6%"), shift("2.6%"), shift("2.6%"), still] },
@@ -37,9 +38,11 @@ interface Member {
   element: CrewElement;
   width: number;
   loop: CrewLoop | null;
+  sprite: SpriteClip | null;
   visible: boolean;
   entering: boolean;
   playing: Animation[];
+  pending: object | null;
 }
 
 const members = new Map<CrewElement, Member>();
@@ -64,8 +67,73 @@ function held(frames: readonly Keyframe[]): Keyframe[] {
   return [...frames.map((frame, index) => ({ ...frame, offset: index / frames.length, easing: "step-end" })), { ...frames[0], offset: 1 }];
 }
 
+function cell(clip: SpriteClip, index: number): string {
+  const x = clip.cols > 1 ? (index % clip.cols) / (clip.cols - 1) * 100 : 0;
+  const y = clip.rows > 1 ? Math.floor(index / clip.cols) / (clip.rows - 1) * 100 : 0;
+  return `${x}% ${y}%`;
+}
+
+export function spriteFrames(clip: SpriteClip, duration: number): Keyframe[] {
+  const step = 1000 / clip.fps;
+  return [
+    ...Array.from({ length: clip.frames }, (_, index): Keyframe => ({ backgroundPosition: cell(clip, index), offset: Math.min(1, index * step / duration), easing: "step-end" })),
+    { backgroundPosition: cell(clip, 0), offset: 1 },
+  ];
+}
+
+const sheets = new Map<string, Promise<void>>();
+function loaded(url: string): Promise<void> {
+  let ready = sheets.get(url);
+  if (!ready) {
+    ready = new Promise<void>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve();
+      image.onerror = () => { sheets.delete(url); reject(new Error("sheet")); };
+      image.src = url;
+    });
+    sheets.set(url, ready);
+  }
+  return ready;
+}
+
+function spriteLayer(element: CrewElement): HTMLElement | null {
+  return element.querySelector<HTMLElement>(":scope > .crew-sprite");
+}
+
+function showSheet(element: CrewElement, clip: SpriteClip | null): void {
+  const layer = spriteLayer(element);
+  if (!layer) return;
+  layer.style.backgroundImage = clip ? `url("${clip.sheet}")` : "";
+  layer.style.backgroundSize = clip ? `${clip.cols * 100}% ${clip.rows * 100}%` : "";
+  element.classList.toggle("crew-playing", !!clip);
+}
+
+function playSprite(member: Member, clip: SpriteClip, iterations: number, done?: () => void): void {
+  const layer = spriteLayer(member.element);
+  if (!layer) { done?.(); return; }
+  const duration = Math.max(clip.every ?? 0, clip.frames * 1000 / clip.fps);
+  const token = {};
+  member.pending = token;
+  loaded(clip.sheet).then(() => {
+    if (member.pending !== token || !members.has(member.element)) return;
+    showSheet(member.element, clip);
+    const animation = layer.animate(spriteFrames(clip, duration), { duration, iterations });
+    animation.id = "crew-sprite";
+    member.playing.push(animation);
+    if (done) void animation.finished.then(() => {
+      showSheet(member.element, null);
+      member.playing = member.playing.filter(item => item !== animation);
+      done();
+    }, () => done());
+  }, () => done?.());
+}
+
 function startLoop(member: Member, phase: number): void {
   if (!member.loop) return;
+  if (member.loop === "sprite") {
+    if (member.sprite) playSprite(member, member.sprite, Infinity);
+    return;
+  }
   for (const clip of LOOPS[member.loop]) {
     const target = partOf(member.element, clip.part);
     if (!target) continue;
@@ -79,8 +147,10 @@ function startLoop(member: Member, phase: number): void {
 }
 
 function stopLoop(member: Member): void {
+  member.pending = null;
   for (const animation of member.playing) animation.cancel();
   member.playing = [];
+  if (member.sprite || member.element.classList.contains("crew-playing")) showSheet(member.element, null);
 }
 
 function chosen(candidates: Member[]): Member[] {
@@ -124,7 +194,7 @@ function start(): void {
 
 function join(element: CrewElement): () => void {
   start();
-  const member: Member = { element, width: 0, loop: null, visible: false, entering: false, playing: [] };
+  const member: Member = { element, width: 0, loop: null, sprite: null, visible: false, entering: false, playing: [], pending: null };
   members.set(element, member);
   observer!.observe(element);
   return () => {
@@ -135,19 +205,27 @@ function join(element: CrewElement): () => void {
   };
 }
 
-function setLoop(element: CrewElement, loop: CrewLoop | null): void {
+function setLoop(element: CrewElement, loop: CrewLoop | null, sprite: SpriteClip | null): void {
   const member = members.get(element);
-  if (!member || member.loop === loop) return;
+  if (!member || (member.loop === loop && member.sprite?.sheet === sprite?.sheet && member.sprite?.every === sprite?.every)) return;
   stopLoop(member);
   member.loop = loop;
+  member.sprite = sprite;
   requestElection();
 }
 
-function playEnter(element: CrewElement, pose: string): void {
+function playEnter(element: CrewElement, pose: string, sprite: SpriteClip | null): void {
   const member = members.get(element);
   if (!member?.visible || !motionAllowed()) return;
   stopLoop(member);
   member.entering = true;
+  if (sprite) {
+    playSprite(member, sprite, 1, () => {
+      member.entering = false;
+      requestElection();
+    });
+    return;
+  }
   const entrance = (ENTERS[pose] ?? [POP]).flatMap(clip => {
     const target = partOf(element, clip.part);
     if (!target) return [];
@@ -167,7 +245,7 @@ export function setCrewMotionEnabled(on: boolean): void {
   requestElection();
 }
 
-export function useCrewMotion(ref: RefObject<CrewElement | null>, { loop, pose }: { loop: CrewLoop | null; pose?: string }): void {
+export function useCrewMotion(ref: RefObject<CrewElement | null>, { loop, pose, sprite = null, enter = null }: { loop: CrewLoop | null; pose?: string; sprite?: SpriteClip | null; enter?: SpriteClip | null }): void {
   const joined = useRef<{ element: CrewElement; leave: () => void } | null>(null);
   const seen = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -176,7 +254,7 @@ export function useCrewMotion(ref: RefObject<CrewElement | null>, { loop, pose }
       joined.current?.leave();
       joined.current = element ? { element, leave: join(element) } : null;
     }
-    if (element) setLoop(element, loop);
+    if (element) setLoop(element, loop, loop === "sprite" ? sprite : null);
   });
   useEffect(() => () => {
     joined.current?.leave();
@@ -185,6 +263,6 @@ export function useCrewMotion(ref: RefObject<CrewElement | null>, { loop, pose }
   useEffect(() => {
     const before = seen.current;
     seen.current = pose;
-    if (pose !== undefined && before !== undefined && before !== pose && ref.current) playEnter(ref.current, pose);
-  }, [ref, pose]);
+    if (pose !== undefined && before !== undefined && before !== pose && ref.current) playEnter(ref.current, pose, enter);
+  }, [ref, pose, enter]);
 }

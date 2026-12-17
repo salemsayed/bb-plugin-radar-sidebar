@@ -6,8 +6,8 @@ import type { BotState } from "@/components/radar/bots";
 import { BOTS } from "./build";
 
 const CREW = [...BOTS, { key: "atlas", name: "Atlas Bot" }];
-const POSES: StagePose[] = ["idle", "working", "asking", "waiting", "checking", "blocked", "done", "unread", "offline"];
-const POSE_WORDS: Record<StagePose, string> = { idle: "Idle", working: "Working", asking: "Waiting on you", waiting: "Waiting", checking: "Checking", blocked: "Stuck", done: "Done", unread: "New reply", offline: "Machine off" };
+const POSES: StagePose[] = ["idle", "working", "asking", "desk", "waiting", "checking", "blocked", "done", "unread", "offline", "asleep"];
+const POSE_WORDS: Record<StagePose, string> = { idle: "Idle", working: "Working", asking: "Waiting on you", desk: "Reply ready", waiting: "Waiting", checking: "Checking", blocked: "Stuck", done: "Done", unread: "New reply", offline: "Machine off", asleep: "Asleep" };
 const SMALL = [14, 16, 20, 24, 32];
 const LARGE = [30, 48, 64, 88];
 const AVATAR_STATES: BotState[] = ["idle", "working", "rollover", "needs-you", "decision", "failed", "updates", "unread", "unavailable"];
