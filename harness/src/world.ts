@@ -71,7 +71,7 @@ function place(state: World, input: { id: string; thread?: string }): { thread: 
 }
 
 interface Write {
-  id: string; answer?: string; until?: number | null; onReply?: string;
+  id: string; answer?: string; text?: string; until?: number | null; onReply?: string;
   expected?: Pick<ItemInput, "state" | "laterUntil" | "openedAt"> & { replyRevision?: number };
 }
 
@@ -82,6 +82,12 @@ function write(state: World, method: string, input: Write): { item: ItemInput; c
   if (input.expected && (input.expected.state !== current.state || input.expected.laterUntil !== (current.laterUntil ?? null) ||
     input.expected.openedAt !== current.openedAt || input.expected.replyRevision !== wait?.revision)) {
     return { item: current, changedElsewhere: true };
+  }
+  if (method === "item.clarify") {
+    if (current.kind !== "question" || !current.clarify) throw new Error("Ask about this is not on for this card.");
+    current.clarify = { ...current.clarify, waiting: true, entries: [...current.clarify.entries, { by: "salem", text: input.text ?? "", at: state.now }] };
+    state.overview.version += 1;
+    return { item: current };
   }
   if (input.onReply && (input.onReply !== wait?.handoff || input.until === null || !input.expected)) throw new Error("Missing handoff");
   if (wait && (method === "item.later" || method === "item.reopen")) {

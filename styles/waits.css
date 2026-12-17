@@ -243,3 +243,9 @@ textarea.rw-input { field-sizing: content; resize: none; max-block-size: 144px; 
 .radar-group-needs-you .rw-list { padding-top: 6px; }
 [data-radar-motion="off"] .rw-option[aria-busy="true"], [data-radar-motion="off"] .rw-tick[aria-busy="true"] .rw-tick-ring { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rw-option[aria-busy="true"], .rw-tick[aria-busy="true"] .rw-tick-ring { animation: none; } }
+.rw-talk { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rw-talk .rw-update { border-inline-start: 2px solid var(--primary); padding-inline-start: 10px; }
+.rw-talk .rw-update[data-by="salem"] { border-inline-start-color: var(--border); }
+.rw-send[data-quiet] { font-weight: 500; border-color: var(--border); }
+.rw-type:has(.rw-send[data-quiet]) { flex-wrap: wrap; justify-content: flex-end; }
+.rw-type:has(.rw-send[data-quiet]) .rw-input { flex-basis: 100%; }

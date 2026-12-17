@@ -2,6 +2,7 @@ import type { Item } from "./shapes";
 
 const STACK_AT = 22;
 export const MAX_ANSWER = 4000;
+export const MAX_QUESTION = 2000;
 
 export const offersDone = (item: Item) => item.kind === "alert" && !item.body.closesItself;
 

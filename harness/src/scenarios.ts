@@ -28,6 +28,31 @@ const acVisit = items.closed(items.question("home", {
 const banner = items.later(items.question("store", { question: "Approve the new homepage banner?", options: ["Approve", "Change it"] }, { at: ago(5 * HOUR) }), cairo(1, "09:00"));
 const stock = items.later(items.alert("store", { title: "Low stock on 12 products" }, { at: ago(6 * HOUR) }), cairo(1, "09:00"));
 
+const woMove = {
+  ...items.question("erbareeq", {
+    question: "WO 5514's 15 Dec entries are locked because that day's batch was already posted to the ERP at 10:00. How should I handle the move to 14 Dec?",
+    options: ["Leave it on 15 Dec, tell Mohamed why", "Move only the log date, ERP untouched"],
+    recommend: "Move only the log date, ERP untouched",
+    why: "The ERP receipts keep 15 Dec whatever the log says.",
+  }, { at: ago(4 * MINUTE) }),
+  contentRevision: "rev2",
+  clarify: { name: "ERBareeq Bot", waiting: false, entries: [
+    { by: "salem" as const, text: "how is that related to the erp am confused?", at: ago(3 * MINUTE) },
+    { by: "owner" as const, text: "The log feeds the ERP. Each day's entries for a work order become one production batch, and that batch becomes the ERP production receipt. 15 Dec's batch was posted at 10:00, so its entries are locked.", at: ago(2 * MINUTE), revised: true as const },
+  ] },
+};
+
+const repHandover = {
+  ...items.question("erbareeq", {
+    question: "Rep handovers: when a rep makes the transfer in Bricks, ERBareeq posts it to the ERP. Should I build it like that?",
+    options: ["Yes, as a new sync job", "Yes, inside the custody build", "Not yet"],
+    recommend: "Yes, as a new sync job",
+    why: "Same checks and retry as the collections sync.",
+  }, { at: ago(MINUTE) }),
+  contentRevision: "rev1",
+  clarify: { name: "ERBareeq Bot", waiting: true, entries: [{ by: "salem" as const, text: "But that assumes we keep the main safe at Bricks?", at: ago(20_000) }] },
+};
+
 const gym = items.question("personal", { question: "Renew the gym membership for another year?", options: ["Renew", "Not now"] }, { at: ago(40 * MINUTE) });
 
 const needs: Sketch = {
@@ -195,6 +220,7 @@ export const SCENARIOS: Scenario[] = [
     focus: "bricks", bots: { bricks: { desks: [{ title: "Reply to Ahmed about the delivery date", summary: "Draft ready: delivery moves to Tuesday", label: "needs-you", at: ago(50 * MINUTE) }] } }
   } },
   { id: "needs", title: "Everything that can wait on you", look: "Questions with buttons, an alert, a private bot, a closed row, desks, a waiting thread, handoffs and Later.", sketch: needs },
+  { id: "clarify", title: "Ask about this", look: "A card Salem asked about stays one card: his question and the bot's reply sit under the options, a revised card says so, and a pending question says the choice stays open.", sketch: { focus: "erbareeq", bots: { erbareeq: { open: [woMove, repHandover] } } } },
   { id: "history", title: "Earlier workers", look: "An earlier thread stays searchable. Hidden and private names stay out of search.", sketch: history },
   { id: "quiet", title: "Nothing waits on you", look: "Empty list, running workers and a chatting bot.", sketch: quiet },
   { id: "no-desks", title: "No desks plugin", look: "The desks plugin is not installed: no desk rows and no error.", sketch: noDesks },

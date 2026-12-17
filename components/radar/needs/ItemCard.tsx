@@ -1,10 +1,10 @@
 import { ChoiceMedia } from "./ChoiceMedia";
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { ItemWrite, Reminder } from "@/lib/bots/calls";
 import type { Alert, Item, Question } from "@/lib/bots/shapes";
 import { headline, type BotRef, type ItemRow } from "@/lib/bots/waits";
-import { choicesOf, clock, direction, MAX_ANSWER, offersDone, stacked } from "@/lib/bots/words";
+import { choicesOf, clock, direction, MAX_ANSWER, MAX_QUESTION, offersDone, stacked } from "@/lib/bots/words";
 import type { SwipeActionView } from "@/lib/swipe";
 import { shortBotName } from "../bots";
 import { useRowSwipe } from "../useRowSwipe";
@@ -205,9 +205,19 @@ function OpenQuestion({ item, actions, now }: { item: Question; actions: CardAct
     field.style.height = (field.scrollHeight + 2) + "px";
   }, [text]);
   const choices = form ? [] : choicesOf(body.options, body.recommend);
+  const talk = item.clarify;
+  const asked = talk?.entries.at(-1);
+  const pending = useRef(text);
+  pending.current = text;
+  useEffect(() => {
+    if (asked?.by === "salem" && asked.text === pending.current.trim()) update({ text: "" });
+  }, [asked?.at]);
   const typed = (event: FormEvent) => {
     event.preventDefault();
     if (!busy && length && length <= MAX_ANSWER) actions.run("answer", text);
+  };
+  const ask = () => {
+    if (!busy && length && length <= MAX_QUESTION) actions.run("clarify", text);
   };
   return <>
     <div className="rw-body" dir="auto">
@@ -238,21 +248,36 @@ function OpenQuestion({ item, actions, now }: { item: Question; actions: CardAct
         {!updated && option === body.recommend ? <small>suggested</small> : null}
       </button>)}
     </div> : null}
+    {talk && talk.entries.length > 0 ? <Clarifications talk={talk} open={actions.openThread} /> : null}
     <form className="rw-type" onSubmit={typed}>
       <textarea className="rw-input" ref={editor} dir="auto" rows={1} value={text} disabled={busy}
-        placeholder={form || choices.length > 0 ? "Or type an answer" : "Type an answer"} aria-label="Your answer"
+        placeholder={(form || choices.length > 0 ? "Or type an answer" : "Type an answer") + (talk ? " or a question" : "")} aria-label="Your answer"
         aria-invalid={length > MAX_ANSWER || undefined}
         onChange={event => update({ text: event.target.value })}
         onKeyDown={event => {
-          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (talk || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
           event.preventDefault();
           if (!event.repeat) event.currentTarget.form?.requestSubmit();
         }} />
-      {length || !form && !choices.length ? <button type="submit" className="rw-send" disabled={busy || !length || length > MAX_ANSWER}>Send</button> : null}
+      {talk && length ? <button type="button" className="rw-send" data-quiet disabled={busy || length > MAX_QUESTION}
+        aria-busy={actions.busy === "clarify" || undefined} onClick={ask}>{actions.busy === "clarify" ? "Asking" : "Ask about this"}</button> : null}
+      {length || !form && !choices.length ? <button type="submit" className="rw-send" disabled={busy || !length || length > MAX_ANSWER}>{talk ? "Answer" : "Send"}</button> : null}
     </form>
+    {talk && length > MAX_QUESTION && length <= MAX_ANSWER ? <span className="rw-note">A question can be {MAX_QUESTION} characters at most.</span> : null}
     {length > MAX_ANSWER ? <span className="rw-note" role="alert">Shorten your answer by {length - MAX_ANSWER} characters.</span> : null}
     <Foot item={item} actions={actions} />
   </>;
+}
+
+function Clarifications({ talk, open }: { talk: NonNullable<Question["clarify"]>; open: CardActions["openThread"] }) {
+  const name = shortBotName(talk.name);
+  return <ol className="rw-talk" aria-label={`Questions to ${name}`}>
+    {talk.entries.map((entry, index) => <li key={index} className="rw-update" data-by={entry.by}>
+      <b>{entry.by === "salem" ? "You asked" : entry.revised ? `${name} replied and updated the choices` : `${name} replied`}</b>
+      <p dir="auto"><LinkedText text={entry.text} onOpen={open} /></p>
+    </li>)}
+    {talk.waiting ? <li className="rw-note" role="status">Waiting for {name}. Your choice stays open.</li> : null}
+  </ol>;
 }
 
 function OpenAlert({ item, actions }: { item: Alert; actions: CardActions }) {

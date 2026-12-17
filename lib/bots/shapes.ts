@@ -35,6 +35,11 @@ const itemBase = {
     handoff: text, name: text, revision: z.number(), excerpt: nullableText, truncated: z.literal(true).optional(),
     status: z.enum(["offered", "armed", "elapsed", "answered", "withdrawn"]),
   }).optional(),
+  clarify: z.object({
+    name: text,
+    entries: z.array(z.object({ by: z.enum(["salem", "owner"]), text, at: time, revised: z.literal(true).optional() })),
+    waiting: z.boolean(),
+  }).optional(),
   answer: nullableText,
   closedBy: nullableText,
   seenAt: time.nullable().default(null),

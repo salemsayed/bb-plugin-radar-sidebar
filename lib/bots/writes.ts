@@ -3,7 +3,7 @@ import type { Item } from "./shapes";
 
 export const HOLD_MS = 3_000;
 
-export interface Hold { item: Item; action: Exclude<ItemWrite, "reopen">; until: number; before?: Item; conflict?: boolean }
+export interface Hold { item: Item; action: Exclude<ItemWrite, "reopen" | "clarify">; until: number; before?: Item; conflict?: boolean }
 
 export interface WritesState {
   busy: ReadonlyMap<string, ItemWrite>;
@@ -27,6 +27,7 @@ export interface WritesDeps {
 
 const FAILED: Record<ItemWrite, string> = {
   answer: "Couldn't send the answer. Try again.",
+  clarify: "Couldn't send your question. Try again.",
   later: "Couldn't move it to Later. Try again.",
   dismiss: "Couldn't dismiss the question. Try again.",
   seen: "Couldn't mark it done. Try again.",
@@ -58,16 +59,16 @@ export function createWrites(deps: WritesDeps): Writes {
   async function send(id: string, action: ItemWrite, answer?: string, until?: Reminder, before?: Item, undoing = false) {
     const words = answer?.trim() ?? "";
     if (state.busy.has(id) || (!undoing && state.holds.has(id))) return null;
-    if (action === "answer" && words === "") return null;
+    if ((action === "answer" || action === "clarify") && words === "") return null;
     change({ busy: new Map(state.busy).set(id, action), errors: without(state.errors, id) });
     try {
-      const item = await deps.write(action, id, action === "answer" ? words : undefined, until, before);
+      const item = await deps.write(action, id, action === "answer" || action === "clarify" ? words : undefined, until, before);
       if (undoing) change({ holds: without(state.holds, id) });
-      else if (action !== "reopen") hold(id, { item, action, before: action === "later" ? before : undefined });
+      else if (action !== "reopen" && action !== "clarify") hold(id, { item, action, before: action === "later" ? before : undefined });
       return item;
     } catch (error) {
       if (error instanceof ItemChanged) {
-        hold(id, { item: error.current, action: action === "reopen" ? "later" : action, conflict: true });
+        hold(id, { item: error.current, action: action === "reopen" ? "later" : action === "clarify" ? "answer" : action, conflict: true });
       } else {
         change({ errors: new Map(state.errors).set(id, FAILED[action]) });
       }

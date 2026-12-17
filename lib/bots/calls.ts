@@ -14,7 +14,7 @@ export interface PluginCaller {
   };
 }
 
-export type ItemWrite = "answer" | "later" | "seen" | "dismiss" | "reopen";
+export type ItemWrite = "answer" | "clarify" | "later" | "seen" | "dismiss" | "reopen";
 export type Reminder = number | null | { onReply: string; until?: number };
 
 export class ItemChanged extends Error {
@@ -38,7 +38,7 @@ export interface DesksCalls {
   queue(): Promise<Queue>;
 }
 
-const WRITE_METHOD: Record<ItemWrite, string> = { answer: "item.answer", later: "item.later", seen: "item.seen", dismiss: "item.dismiss", reopen: "item.reopen" };
+const WRITE_METHOD: Record<ItemWrite, string> = { answer: "item.answer", clarify: "item.clarify", later: "item.later", seen: "item.seen", dismiss: "item.dismiss", reopen: "item.reopen" };
 
 export function botsCalls(sdk: PluginCaller): BotsCalls {
   const call = <T>(method: string, input: Json, outputSchema: z.ZodType<T>) => sdk.plugins.callRpc({ pluginId: BOTS_PLUGIN, method, input, outputSchema });
@@ -53,6 +53,7 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
         const id = before?.kind === "question" && before.body.choices?.find(choice => choice.label === answer)?.id;
         if (id) input.optionId = id;
       }
+      if (action === "clarify") input.text = answer ?? "";
       if (action === "later" && until !== undefined) {
         if (until !== null && typeof until === "object") {
           input.onReply = until.onReply;
