@@ -44,11 +44,14 @@ export function AnswerDrafts({ waits, children }: { waits: Waits; children: Reac
   return <Drafts.Provider value={store}>{children}</Drafts.Provider>;
 }
 
+export const draftSignature = (item: Question) =>
+  JSON.stringify([item.bot, item.openedAt, item.body.fields.length ? item.body.fields : item.body]);
+
 export function useAnswerDraft(item: Question) {
   const shared = useContext(Drafts);
   const [local] = useState(() => shared ?? draftStore());
   const store = shared ?? local;
-  const signature = JSON.stringify([item.bot, item.openedAt, item.body]);
+  const signature = draftSignature(item);
   const read = () => store.read(item.id, signature);
   const draft = useSyncExternalStore(store.subscribe, read, () => blank);
   const update = (patch: Partial<Draft>) => store.write(item.id, signature, { ...read(), ...patch });

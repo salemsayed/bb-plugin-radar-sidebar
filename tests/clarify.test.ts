@@ -7,6 +7,7 @@ import { item as itemShape, overview } from "../lib/bots/shapes";
 import { buildWaits } from "../lib/bots/waits";
 import { createWrites } from "../lib/bots/writes";
 import { WaitsList } from "../components/radar/needs/WaitsList";
+import { draftSignature } from "../components/radar/needs/Drafts";
 import { T, wire } from "./fixtures/botsWire";
 
 const talk = { name: "ERBareeq Bot", waiting: false, entries: [
@@ -42,4 +43,25 @@ test("the card shows the exchange under its options and offers a question beside
   assert.match(markup, /ERBareeq replied and updated the choices/);
   assert.match(markup, /Or type an answer or a question/);
   assert.doesNotMatch(markup, /Waiting for ERBareeq/);
+});
+
+test("a form card offers a question too, and its typed values survive the bot rewording the card", () => {
+  const fields = [{ key: "qty", label: "Quantity", options: [] }, { key: "unit", label: "Unit", options: ["Box", "Piece"] }];
+  const form = wire.question("e2", "erbareeq", "How many to reorder?", { contentRevision: "rev1", clarify: { name: "ERBareeq Bot", waiting: false, entries: [] } },
+    { options: [], recommend: null, why: "Stock is low.", fields });
+  const data = overview.parse({ version: 1, bots: [{ key: "erbareeq", name: "ERBareeq Bot", chat: "thr_chat_erbareeq", order: 1, open: [form], later: [], closedUnseen: [], owes: [] }] });
+  const live = { waits: buildWaits({ overview: data, queue: null, threads: [], holds: new Map(), now: T }), ready: true, stale: null,
+    writing: { busy: new Map(), holds: new Map(), errors: new Map() }, run: async () => null, place: async () => null };
+  const markup = renderToStaticMarkup(createElement(WaitsList, { live, now: T, nav: { openThread: () => undefined } }));
+  assert.match(markup, /Or type an answer or a question/);
+  const before = itemShape.parse(form);
+  const reworded = itemShape.parse({ ...form, contentRevision: "rev2", body: { ...(form.body as object), question: "How many boxes to reorder this week?" } });
+  const regrouped = itemShape.parse({ ...form, contentRevision: "rev3", body: { ...(form.body as object), fields: [fields[0]] } });
+  assert.ok(before.kind === "question" && reworded.kind === "question" && regrouped.kind === "question");
+  assert.equal(draftSignature(reworded), draftSignature(before));
+  assert.notEqual(draftSignature(regrouped), draftSignature(before));
+  const plain = itemShape.parse(card);
+  const replaced = itemShape.parse({ ...card, body: { ...(card.body as object), options: ["Leave it", "Move it"], recommend: "Move it" } });
+  assert.ok(plain.kind === "question" && replaced.kind === "question");
+  assert.notEqual(draftSignature(replaced), draftSignature(plain));
 });
