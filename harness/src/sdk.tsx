@@ -36,7 +36,28 @@ const sdk = {
       return outputSchema ? outputSchema.parse(answer) : answer as T;
     },
   },
+  projects: { attachments: {
+    async read({ path }: { path: string }) {
+      if (path !== "amber.png" && path !== "blue.png") throw Error();
+      const canvas = document.createElement("canvas");
+      canvas.width = 480;
+      canvas.height = 240;
+      const ctx = canvas.getContext("2d")!;
+      const gradient = ctx.createRadialGradient(240, 165, 12, 240, 165, 185);
+      gradient.addColorStop(0, path === "amber.png" ? "#ffd391" : "#b4e2ff");
+      gradient.addColorStop(1, "#313139");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 480, 240);
+      ctx.fillStyle = "#242029";
+      ctx.fillRect(238, 0, 4, 82);
+      ctx.beginPath();
+      ctx.arc(240, 136, 75, Math.PI, 2 * Math.PI);
+      ctx.fill();
+      return { bytes: Uint8Array.from(atob(canvas.toDataURL().split(",")[1]!), c => c.charCodeAt(0)), mimeType: "image/png" };
+    },
+  } },
   threads: {
+    async get() { return { projectId: "fixture" }; },
     async list() {
       return [];
     },

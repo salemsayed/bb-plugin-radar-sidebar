@@ -10,6 +10,8 @@ const time = z.number();
 
 export const askBody = z.object({
   question: text,
+  choices: z.array(z.object({ id: text, label: text, attachment: text.optional() })).optional(),
+  quick: z.literal("reply-length").optional(),
   options: z.array(text).default([]),
   recommend: nullableText,
   why: nullableText,
@@ -21,6 +23,7 @@ export const alertBody = z.object({ title: text, text: text.default(""), link: n
 export const handoffBody = z.object({ request: text, source: nullableText });
 
 const itemBase = {
+  contentRevision: text.optional(),
   id: text,
   bot: text,
   waitsOn: text,
@@ -106,6 +109,7 @@ export const deskRow = z.object({
   ready: z.number().default(0),
   openItems: z.number().default(0),
   questionOnly: z.boolean().optional(),
+  replyHead: z.object({ id: text, rev: time, stagedAt: time }).optional(),
   updatedAt: time,
 });
 

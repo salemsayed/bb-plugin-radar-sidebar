@@ -44,9 +44,10 @@ export function remainingDesk(desk: DeskRow, overview: Overview | null) {
 }
 
 const byOpened = (a: ItemRow | DeskWaitRow, b: ItemRow | DeskWaitRow) => {
-  const at = (row: ItemRow | DeskWaitRow) => row.kind === "item" ? row.item.openedAt : row.desk.updatedAt;
+  const at = (row: ItemRow | DeskWaitRow) => row.kind === "item" ? row.item.openedAt : row.desk.replyHead?.stagedAt ?? row.desk.updatedAt;
   const rank = (row: ItemRow | DeskWaitRow) => row.kind === "desk" ? 2 : row.item.kind === "question" ? 0 : 1;
-  return rank(a) - rank(b) || at(a) - at(b) || a.id.localeCompare(b.id);
+  const key = (row: ItemRow | DeskWaitRow) => row.kind === "desk" ? row.desk.replyHead?.id ?? row.id : row.id;
+  return rank(a) - rank(b) || at(a) - at(b) || key(a).localeCompare(key(b));
 };
 
 export function buildWaits({ overview, queue, threads = [], holds = new Map(), now, bot = null }: WaitsInput): Waits {

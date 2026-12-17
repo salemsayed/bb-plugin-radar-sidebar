@@ -1,3 +1,4 @@
+import { ChoiceMedia } from "./ChoiceMedia";
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { ItemWrite, Reminder } from "@/lib/bots/calls";
@@ -229,7 +230,8 @@ function OpenQuestion({ item, actions, now }: { item: Question; actions: CardAct
       ) : body.why ? <p className="rw-why"><LinkedText text={body.why} onOpen={actions.openThread} /></p> : null}
     </div>
     {form ? <QuestionForm values={fields} onChange={values => update({ fields: values })} fields={body.fields} dir={direction(body.question)} busy={busy} sending={actions.busy === "answer"} onSend={answer => actions.run("answer", answer)} /> : null}
-    {choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
+    {body.choices ? <ChoiceMedia key={item.id + item.contentRevision} choices={body.choices} threadId={item.asker}
+      busy={busy} send={label => actions.run("answer", label)} recommend={updated ? null : body.recommend} /> : choices.length > 0 ? <div className="rw-options" dir={direction(body.question)} data-stacked={stacked(choices) || undefined}>
       {choices.map(option => <button key={option} type="button" className="rw-option" data-suggested={!updated && option === body.recommend || undefined}
         disabled={busy} aria-busy={actions.busy === "answer" || undefined} onClick={() => actions.run("answer", option)}>
         <bdi dir="auto">{option}</bdi>

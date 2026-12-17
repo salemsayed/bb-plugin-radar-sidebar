@@ -48,7 +48,11 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
     directory: async () => (await call("directory.list", null, directory)).bots,
     write: async (action, id, answer, until, before) => {
       const input: Json = { id };
-      if (action === "answer") input.answer = answer ?? "";
+      if (action === "answer") {
+        input.answer = answer ?? "";
+        const id = before?.kind === "question" && before.body.choices?.find(choice => choice.label === answer)?.id;
+        if (id) input.optionId = id;
+      }
       if (action === "later" && until !== undefined) {
         if (until !== null && typeof until === "object") {
           input.onReply = until.onReply;
@@ -56,6 +60,7 @@ export function botsCalls(sdk: PluginCaller): BotsCalls {
         } else input.until = until;
       }
       if (before) input.expected = {
+        ...(before.contentRevision && { contentRevision: before.contentRevision }),
         state: before.state, openedAt: before.openedAt, laterUntil: before.laterUntil,
         ...(before.replyWait && { replyRevision: before.replyWait.revision }),
       };

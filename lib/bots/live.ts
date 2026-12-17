@@ -67,7 +67,7 @@ const poller = createPoller(browserHost(), together(() => {
 }));
 
 export const writes = createWrites({
-  write: (action, id, answer, until, before) => bots.write(action, id, answer, until, action === "dismiss" || before?.replyWait || botsFeed.get().data?.highlights ? before : undefined),
+  write: (action, id, answer, until, before) => bots.write(action, id, answer, until, action === "dismiss" || before?.contentRevision || before?.replyWait || botsFeed.get().data?.highlights ? before : undefined),
   written: () => poller.now(),
   now: time,
   later: (ms, run) => { setTimeout(run, ms); },

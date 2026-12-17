@@ -181,7 +181,16 @@ const shelf: Sketch = {
   },
 };
 
+const picture = items.question("lab", {
+  question: "Which light should lead the collection?", options: ["Amber", "Blue"], recommend: "Amber", why: "The warmer shade shows the silhouette.",
+}, { at: ago(5 * MINUTE) });
+if (picture.kind === "question") {
+  picture.contentRevision = "rev1";
+  picture.body.choices = [{ id: "warm", label: "Amber", attachment: "amber.png" }, { id: "cool", label: "Blue", attachment: "blue.png" }];
+}
+
 export const SCENARIOS: Scenario[] = [
+  { id: "picture", title: "Picture choice", look: "Preview and confirm one option.", sketch: { focus: "lab", bots: { lab: { open: [picture] } } } },
   { id: "desk-only", title: "Desk only", look: "An approval is the only item.", sketch: {
     focus: "bricks", bots: { bricks: { desks: [{ title: "Reply to Ahmed about the delivery date", summary: "Draft ready: delivery moves to Tuesday", label: "needs-you", at: ago(50 * MINUTE) }] } }
   } },
