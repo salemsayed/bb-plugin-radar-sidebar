@@ -8,9 +8,9 @@
 }
 .crew > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
 .crew-character { height: var(--crew-size); }
-.crew-character > .crew-still, .crew-character > .crew-sprite { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.crew-character > .crew-still, .crew-character > .crew-sprite { position: absolute; inset: 0; display: block; width: 100%; height: 100%; transform: scale(1.15); }
 .crew-character > .crew-still { object-fit: contain; user-select: none; pointer-events: none; }
 .crew-character > .crew-sprite { background-repeat: no-repeat; background-position: 0 0; pointer-events: none; }
 .crew-character.crew-playing > .crew-still { visibility: hidden; }
 .crew-character > .crew-tab { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-img.bot-mascot.bot-character { object-fit: contain; user-select: none; }
+img.bot-mascot.bot-character { object-fit: contain; user-select: none; transform: scale(1.15); }
