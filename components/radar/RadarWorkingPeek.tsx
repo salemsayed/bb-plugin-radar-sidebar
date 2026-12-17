@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useRpc, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
-import type { Phase, WorkingDigest, workingRpcContract } from "@/lib/workingDigest";
+import type { Phase, WorkingDigest } from "@/lib/workingDigest";
+import { useWorkingDigests } from "./useWorkingDigests";
 
-const REFRESH_MS = 6_000;
 /** No row, thought or background update for this long reads as stalled. */
 const QUIET_MS = 5 * 60_000;
 const SHOWN = 6;
@@ -20,38 +20,6 @@ const PHASE_LABELS: Record<Phase, string> = {
   delegating: "Delegating",
   running: "Running commands",
 };
-
-// Last answers survive the card closing, so a second peek paints at once.
-const remembered = new Map<string, WorkingDigest>();
-
-/** Server-side digests for the working threads, refreshed while the peek is open. */
-export function useWorkingDigests(threadIds: readonly string[]): ReadonlyMap<string, WorkingDigest> {
-  const rpc = useRpc<typeof workingRpcContract>();
-  const [digests, setDigests] = useState<ReadonlyMap<string, WorkingDigest>>(
-    () => new Map(threadIds.flatMap((id) => (remembered.has(id) ? [[id, remembered.get(id)!]] : []))),
-  );
-  const key = threadIds.join("|");
-  useEffect(() => {
-    if (!key) return;
-    let cancelled = false;
-    const load = () => {
-      rpc.call("working_digest", { threadIds: key.split("|").slice(0, 12) }).then((result) => {
-        if (cancelled) return;
-        for (const digest of result.digests) remembered.set(digest.threadId, digest);
-        setDigests(new Map(result.digests.map((digest) => [digest.threadId, digest])));
-      }).catch(() => {
-        // An older Radar server or a transient failure: the card shows sidebar facts only.
-      });
-    };
-    load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [rpc, key]);
-  return digests;
-}
 
 export function duration(ms: number): string {
   const minutes = Math.floor(ms / 60_000);

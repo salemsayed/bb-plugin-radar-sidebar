@@ -346,6 +346,7 @@
   .home-review .home-position > svg { grid-area: 1 / 2 / span 2; }
 }
 @container (width < 254px) {
+  .home-running-list .home-line-body > bdi { -webkit-line-clamp: 3; }
   .home-entry .home-line-body small { gap: 0 4px; }
   .home-entry .home-line-body small b + span { order: 1; flex-basis: 100%; }
 }

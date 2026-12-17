@@ -147,12 +147,13 @@ export default async function plugin(bb: BbPluginApi) {
   const digest = (threadId: string): Promise<WorkingDigest | null> => {
     const cached = digests.get(threadId);
     if (cached && Date.now() - cached.at < DIGEST_FRESH_MS) return cached.digest;
+    const readAt = Date.now();
     const next = bb.sdk.threads
       .timeline({ threadId, segmentLimit: "1" })
-      .then((timeline) => digestTimeline(threadId, timeline as TimelineLike))
+      .then((timeline) => digestTimeline(threadId, timeline as TimelineLike, readAt))
       .catch(() => null);
     for (const [id, entry] of digests) if (Date.now() - entry.at >= DIGEST_FRESH_MS) digests.delete(id);
-    digests.set(threadId, { at: Date.now(), digest: next });
+    digests.set(threadId, { at: readAt, digest: next });
     return next;
   };
   bb.rpc.register(workingRpcContract, {

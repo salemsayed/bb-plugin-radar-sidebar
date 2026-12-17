@@ -94,7 +94,7 @@ try {
     for (const scenario of ["quiet", "pile", "needs", "shelf", "rtl"]) {
       await show(scenario);
       assert.equal(await page.locator(".work-switch").count(), 0);
-      assert.equal(await page.locator(".stage-row").count(), 11);
+      assert.equal(await page.locator(".stage-row").count(), await page.evaluate(() => window.harnessWorld().directory.length));
       await shot(scenario);
     }
     await page.getByLabel("Address", { exact: true }).fill("8 Example Road");

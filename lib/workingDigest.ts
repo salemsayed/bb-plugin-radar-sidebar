@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { plainText } from "./bots/refs";
 import { withoutChatDirectives } from "./chatDirectives";
 
 export const PHASES = ["thinking", "exploring", "editing", "testing", "building", "shipping", "researching", "delegating", "running"] as const;
@@ -13,6 +14,7 @@ export type Phase = (typeof PHASES)[number];
 
 export const workingDigestSchema = z.object({
   threadId: z.string(),
+  chat: z.object({ readAt: z.number(), title: z.string() }).optional(),
   /** When the current run's request arrived. */
   runningSince: z.number().nullable(),
   /** The newest row, thought or background update. */
@@ -48,6 +50,11 @@ export const workingRpcContract = {
 export interface TimelineRowLike {
   kind?: string;
   role?: string | null;
+  initiator?: string;
+  turnId?: string | null;
+  turnRequest?: { status?: string } | null;
+  systemMessageKind?: string;
+  systemMessageSubject?: { kind: string; threadName?: string; count?: number } | null;
   text?: string | null;
   workKind?: string;
   status?: string | null;
@@ -68,7 +75,7 @@ export interface TimelineLike {
   activeThinking?: { text?: string; updatedAt?: number } | null;
   activeBackgroundCommands?: readonly TaskLike[];
   activeWorkflows?: readonly TaskLike[];
-  pendingTodos?: { items?: readonly { status?: string; text?: string }[] } | null;
+  pendingTodos?: { updatedAt?: number; items?: readonly { status?: string; text?: string }[] } | null;
   goal?: { objective?: string; status?: string } | null;
   modelFallback?: { fallbackModel?: string } | null;
   contextWindowUsage?: {
@@ -129,8 +136,41 @@ function isRunning(task: TaskLike): boolean {
   return task.taskStatus === "running" || task.taskStatus === "pending" || task.status === "pending";
 }
 
-export function digestTimeline(threadId: string, timeline: TimelineLike): WorkingDigest {
+function chatTitle(rows: TimelineRowLike[], todos: TimelineLike["pendingTodos"]): string | null {
+  const request = [...rows].reverse().find(row => row.kind === "conversation" && row.role === "user" &&
+    (!row.turnRequest || row.turnRequest.status === "accepted"));
+  if (!request) return null;
+  const title = (text?: string | null) => text ? oneLine(plainText(text.split("```", 1)[0]!), 100) : "";
+  const start = request.startedAt ?? request.createdAt ?? 0;
+  if (todos && (todos.updatedAt ?? 0) >= start) {
+    const current = title(todos.items?.find(item => item.status === "in_progress")?.text);
+    if (current) return current;
+  }
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]!;
+    if (row === request) break;
+    if (row.kind !== "conversation" || row.role !== "assistant" || row.turnId !== request.turnId) continue;
+    const update = title(row.text);
+    if (update) return update;
+  }
+  const subject = request.systemMessageSubject;
+  if (request.systemMessageKind?.startsWith("child-")) {
+    if (subject?.kind === "thread" && subject.threadName) return title("Reviewing " + subject.threadName);
+    return subject?.kind === "thread-batch" ? "Reviewing worker results" : "Reviewing a worker update";
+  }
+  const first = request.text?.trim().split("\n", 1)[0] ?? "";
+  const report = /^(?:Urgent )?(?:Report|Finding|Failed|Decision|Alert) from \S+: (.+)$/.exec(first);
+  if (report) return title(report[1]?.replace(/^Assignment from desk /, "Reviewing ")) || null;
+  if (request.initiator === "user" && !/^(?:\[bb |::|```)/i.test(first)) {
+    const topic = title(first);
+    if (topic) return "“" + topic + "”";
+  }
+  return null;
+}
+
+export function digestTimeline(threadId: string, timeline: TimelineLike, readAt = Date.now()): WorkingDigest {
   const rows = flatten(timeline.rows ?? []);
+  const topic = chatTitle(rows, timeline.pendingTodos);
   const at = (row: TimelineRowLike) => row.startedAt ?? row.createdAt ?? 0;
   const work = rows.filter((row) => row.kind === "work");
   const request = [...rows].reverse().find((row) => row.kind === "conversation" && row.role === "user");
@@ -182,6 +222,7 @@ export function digestTimeline(threadId: string, timeline: TimelineLike): Workin
 
   return {
     threadId,
+    ...(topic ? { chat: { title: topic, readAt } } : {}),
     runningSince: request ? at(request) : rows.length > 0 ? Math.min(...rows.map(at).filter(Boolean)) || null : null,
     lastActivityAt,
     saying: said?.text ? oneLine(said.text) || null : null,

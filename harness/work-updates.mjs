@@ -6,6 +6,10 @@ export async function checkUpdates({ page, width, show, shot, tap, button, refet
   await page.evaluate(() => {
     const world = window.harnessWorld();
     const at = world.now;
+    world.timelines = { thr_chat_chief: { rows: [
+      { kind: "conversation", role: "user", initiator: "user", text: "Check my calendar" },
+      { kind: "conversation", role: "assistant", text: "Checking Friday’s meetings for conflicts" },
+    ] } };
     const sample = {
       bot: "store", id: "latest", thread: "thr_stock", title: "Inventory count verified", note: "Counted 12 items.",
       phase: "completed", evidence: "All 12 matched.", at: at - 10000, due: null, dependency: null, revision: 1,
@@ -58,10 +62,24 @@ export async function checkUpdates({ page, width, show, shot, tap, button, refet
   assert.deepEqual(await warnings(), ["thr_failed_worker", "blocked"]);
   assert.equal(await page.locator(".home-warnings h2 span").innerText(), "4");
   assert.ok(await button("Show all warnings").evaluate(node => node.scrollWidth <= node.clientWidth));
+  const reads = () => page.evaluate(() => window.harnessCalls().filter(c => c.method === "working_digest").map(c => c.input.threadIds));
+  assert.deepEqual(await reads(), []);
   await shot("updates");
   await tap(page.locator(".home-running-toggle"));
   assert.equal((await entries(".home-running")).length, 3);
+  const chat = page.locator(".home-running [data-id=thr_chat_chief] bdi");
+  await chat.filter({ hasText: "Checking Friday’s meetings for conflicts" }).waitFor();
+  assert.deepEqual(await reads(), [["thr_chat_chief"]]);
+  assert.ok(await chat.evaluate(node => node.scrollHeight <= node.clientHeight + 1));
   await shot("updates-running-open");
+  await page.evaluate(() => {
+    const world = window.harnessWorld();
+    world.sidebarThreads = world.sidebarThreads.map(row => row.id === "thr_chat_chief"
+      ? { ...row, experimental_statusChangedAt: world.now + 1 } : row);
+    ++world.overview.version;
+  });
+  await refetch();
+  await chat.filter({ hasText: "Chat in progress" }).waitFor();
   await tap(page.locator(".home-running-toggle"));
   await tap(button("Show all warnings"));
   assert.deepEqual(await warnings(), ["thr_failed_worker", "blocked", "gap", "late"]);

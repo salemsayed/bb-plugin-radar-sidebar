@@ -1,3 +1,4 @@
+import { digestTimeline, type TimelineLike } from "@/lib/workingDigest";
 import type { z } from "zod";
 import type { PluginSidebarThread, PluginThreadActionEntry } from "@get-bb/plugin-sdk/app";
 import type { deskRow, directoryBot, item, overview } from "@/lib/bots/shapes";
@@ -16,6 +17,7 @@ interface BoardInput {
 
 export interface World {
   now: number;
+  timelines?: Record<string, TimelineLike>;
   board?: BoardInput;
   olderBoard?: BoardInput;
   revisions?: unknown[];
@@ -161,6 +163,10 @@ function acknowledgeDelivery(state: World, id: string) {
 export function answerRpc(plugin: string, method: string, input: unknown): unknown {
   const state = currentWorld();
   state.calls.push({ plugin, method, input });
+  if (plugin === "radar-sidebar" && method === "working_digest") {
+    const { threadIds } = input as { threadIds: string[] };
+    return { digests: threadIds.map(id => digestTimeline(id, state.timelines?.[id] ?? {}, state.now)) };
+  }
   if (plugin === "bots") {
     if (method === "work.revisions") return state.revisions ?? [];
     if (method === "work.cancel" || method === "work.clearDue") return mutateWork(state, method, input as { bot: string; id: string; revision: number });

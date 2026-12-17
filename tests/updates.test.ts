@@ -163,3 +163,18 @@ test("warning actions dispatch each warning kind, report conflicts and handle ol
     ["dismissWorker", "thr_1", T],
   ]);
 });
+
+test("only active public bot chats request a title, never private chats, workers or background commands", () => {
+  const active = { status: "active", indicator: "runtime", parentThreadId: null } as const;
+  const rows = rowsFor([
+    thread("thr_chat_store", active),
+    thread("thr_chat_personal", { ...active, displayTitle: PRIVATE_TEXT }),
+    thread("thr_helper", { ...active, parentThreadId: "thr_chat_store", displayTitle: "Check stock" }),
+    thread("thr_chat_work", { ...active, status: "idle", activity: { ...thread("base").activity, backgroundCommands: 1 } }),
+  ]);
+  const { running } = homeTimeline({ ...waits, groups: [] }, data, null, null, rows, T);
+  assert.deepEqual(ids(running.filter(row => row.activeChat)), ["thr_chat_store"]);
+  assert.equal(running.find(row => row.id === "thr_chat_personal")?.title, "Private chat");
+  assert.equal(running.find(row => row.id === "thr_chat_work")?.title, "Running a background command");
+  assert.equal(running.find(row => row.id === "thr_helper")?.title, "Check stock");
+});

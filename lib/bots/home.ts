@@ -52,6 +52,17 @@ export function deskActivity(desk: DeskRow, bot: { name: string; private: boolea
   };
 }
 
+function chatLabel(thread: BoardRow["previous"][number], hidden: boolean, failed: boolean) {
+  if (failed) return "Bot chat";
+  if (hidden) return "Private chat";
+  if (thread.status === "starting") return "Starting a reply";
+  if (thread.status === "stopping") return "Stopping";
+  if (thread.status === "active") return "Chat in progress";
+  if (thread.activity.backgroundCommands) return "Running a background command";
+  if (thread.activity.workflows) return "Running a workflow";
+  return "Working in the background";
+}
+
 function threadActivity(
   thread: BoardRow["previous"][number],
   bot: BoardRow["bot"],
@@ -74,11 +85,12 @@ function threadActivity(
     : dismissedFailure ? "Dismissed"
     : running ? "Running" : pending ? "Needs input" : historical ? "Resolved"
     : thread.status === "error" ? "Failed" : isHeldThread(thread) ? "Queued" : thread.isUnread ? "Unread" : "Earlier work";
-  const title = coordinator ? (running && !failed ? "Chat in progress" : "Bot chat")
+  const activeChat = coordinator && !failed && thread.status === "active" && !bot.private;
+  const title = coordinator ? chatLabel(thread, bot.private, failed)
     : bot.private ? "Private worker" : thread.displayTitle;
   return {
     id: thread.id, thread: thread.id, bot: bot.key, kind: "worker", owner: bot.name, hidden: bot.private,
-    title, state, text: "", risk: failed, at, result: !running && !pending,
+    title, state, activeChat, text: "", risk: failed, at, result: !running && !pending,
   };
 }
 
