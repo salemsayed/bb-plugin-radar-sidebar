@@ -1,5 +1,3 @@
-// Copies the BB Bots character art into assets/characters and writes components/radar/crew/characterFiles.ts.
-// node tools/characters.mjs [mobile repo] (default ../../mobile, the BB Bots checkout next to plugins/)
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

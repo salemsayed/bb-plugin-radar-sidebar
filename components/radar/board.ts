@@ -9,7 +9,6 @@ import { isHeldThread, isRunningThread } from "./time";
 export const ASLEEP_AFTER_MS = 24 * 60 * 60 * 1000;
 export const DONE_FOR_MS = 10 * 60 * 1000;
 
-/** The face follows BB Bots' table: failure, question, work, desk, waiting, done, idle and sleep after a quiet day. */
 export function facePose({ look, chat, previous, desksOnly, now }: {
   look: RowLook;
   chat?: PluginSidebarThread;
