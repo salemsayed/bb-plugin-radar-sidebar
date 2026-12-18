@@ -1,6 +1,6 @@
 import { useMemo, useRef, type CSSProperties } from "react";
 import { CREW_BOX, crewBody, crewEyeLine, crewHands, crewHasPupils, crewPaper, crewPupils, crewShape, crewShoulder, crewTab, type CrewDetail, type CrewHands, type CrewLook, type CrewTab } from "./crew/art";
-import { characterClip, characterStill, hasCharacter, IDLE_EVERY_MS, IDLE_MIN_PX, type CharacterPose } from "./crew/characters";
+import { characterClip, characterRest, characterStill, hasCharacter, type CharacterPose } from "./crew/characters";
 import { useCrewMotion } from "./crew/motion";
 
 export type StagePose = "idle" | "working" | "asking" | "desk" | "unread" | "waiting" | "checking" | "blocked" | "offline" | "asleep" | "done";
@@ -41,10 +41,11 @@ function CharacterStage({ botKey, pose, size, bare }: { botKey: string; name: st
   const parts = POSES[pose];
   const character = parts.character;
   const tab = parts.characterTab && !(bare && ROW_OWNED_TABS.has(parts.characterTab)) ? parts.characterTab : undefined;
-  const loop = character === "working" || (character === "idle" && size >= IDLE_MIN_PX) ? "sprite" : null;
-  const sprite = useMemo(() => loop ? characterClip(botKey, character, character === "idle" ? IDLE_EVERY_MS : undefined) : null, [botKey, character, loop]);
+  const loop = character === "working" ? "sprite" : null;
+  const sprite = useMemo(() => loop ? characterClip(botKey, character) : null, [botKey, character, loop]);
   const enter = useMemo(() => character === "working" || character === "idle" ? null : characterClip(botKey, character), [botKey, character]);
-  useCrewMotion(root, { loop, pose, sprite, enter });
+  const rest = useMemo(() => characterRest(botKey, character), [botKey, character]);
+  useCrewMotion(root, { loop, pose, sprite, enter, rest });
   return (
     <span ref={root} className="stage-face crew crew-character" data-pose={pose} data-character={character} data-mascot={botKey} style={{ "--crew-size": `${size}px`, "--crew-eye": CHARACTER_EYE } as CSSProperties} aria-hidden="true">
       <img className="crew-still" src={characterStill(botKey, character)} alt="" draggable={false} decoding="async" />

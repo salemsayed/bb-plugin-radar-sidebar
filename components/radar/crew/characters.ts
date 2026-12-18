@@ -17,8 +17,6 @@ export const CHARACTER_CLIPS: Readonly<Record<CharacterPose, Clip>> = {
   offline: { frames: 1, cols: 1, fps: 1 },
 };
 
-export const IDLE_EVERY_MS = 8000;
-export const IDLE_MIN_PX = 44;
 const ROUTE = "/api/v1/plugins/radar-sidebar/http/characters";
 
 export function hasCharacter(bot: string): boolean {
@@ -38,6 +36,10 @@ export function characterClip(bot: string, pose: CharacterPose, every?: number):
   if (pose === "offline" || !CHARACTER_FILES[bot]?.[pose]) return null;
   const clip = CHARACTER_CLIPS[pose];
   return { sheet: url(bot, pose), frames: clip.frames, cols: clip.cols, rows: Math.ceil(clip.frames / clip.cols), fps: clip.fps, ...(every ? { every } : {}) };
+}
+
+export function characterRest(bot: string, pose: CharacterPose): SpriteClip | null {
+  return pose === "idle" || pose === "asleep" ? characterClip(bot, pose) : null;
 }
 
 export const CHARACTER_FILE = /^([a-z][a-z0-9-]{0,31})\/((idle|working|asking|desk|done|stuck|asleep|waiting|offline)(-still)?)\.webp$/;

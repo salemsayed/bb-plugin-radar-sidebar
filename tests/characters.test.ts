@@ -10,7 +10,7 @@ import type { RowLook } from "../components/radar/botLook";
 import { BotFace, characterFor, waitPose } from "../components/radar/BotFace";
 import { stageCharacter, type StagePose } from "../components/radar/StageFace";
 import { CHARACTER_FILES } from "../components/radar/crew/characterFiles";
-import { CHARACTER_CLIPS, characterClip, characterFile, characterStill, hasCharacter, type CharacterPose } from "../components/radar/crew/characters";
+import { CHARACTER_CLIPS, characterClip, characterFile, characterRest, characterStill, hasCharacter, type CharacterPose } from "../components/radar/crew/characters";
 import { spriteFrames } from "../components/radar/crew/motion";
 
 const now = 100 * 24 * 60 * 60 * 1000;
@@ -90,8 +90,18 @@ test("sprite frames hold each cell and wrap to the first", () => {
   assert.equal(frames[6]!.backgroundPosition, "0% 33.33333333333333%");
   assert.equal(frames[23]!.backgroundPosition, "100% 100%");
   assert.deepEqual(frames[24], { backgroundPosition: "0% 0%", offset: 1 });
-  const pulse = spriteFrames({ ...clip, frames: 12, rows: 2 }, 8000);
-  assert.ok(pulse[11]!.offset! < 0.1, "an idle pulse plays in the first 0.8 s of 8 s");
+});
+
+test("only idle and asleep faces rest with their own clip; working loops, the rest play on change", () => {
+  for (const bot of Object.keys(CHARACTER_FILES)) {
+    for (const pose of ["idle", "asleep"] as const) {
+      const rest = characterRest(bot, pose);
+      assert.ok(rest?.sheet.includes(encodeURIComponent(`${bot}/${pose}.webp`)), `${bot} ${pose}`);
+      assert.equal(rest?.every, undefined, "a rest plays once at its own speed");
+    }
+    for (const pose of ["working", "asking", "desk", "done", "stuck", "waiting", "offline"] as const) assert.equal(characterRest(bot, pose), null, `${bot} ${pose}`);
+  }
+  assert.equal(characterRest("atlas", "idle"), null);
 });
 
 test("every bot with art draws its character still at every size, unknown bots keep the vector face", () => {
@@ -99,7 +109,7 @@ test("every bot with art draws its character still at every size, unknown bots k
   for (const bot of Object.keys(CHARACTER_FILES)) {
     for (const size of [12, 16, 20, 21, 22, 24, 40, "100%"]) {
       const html = draw(bot, size);
-      assert.match(html, /<img class="bot-mascot bot-character"/, `${bot} at ${size}`);
+      assert.match(html, /<span class="bot-mascot bot-character"[^>]*><img class="crew-still"[^>]*\/><span class="crew-sprite"><\/span><\/span>$/, `${bot} at ${size}`);
       assert.doesNotMatch(html, /<svg/, `${bot} at ${size}`);
       assert.ok(html.includes(`f=${encodeURIComponent(`${bot}/idle-still.webp`)}`), `${bot} at ${size}`);
     }

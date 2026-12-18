@@ -61,6 +61,7 @@ const sdk = {
     async list() {
       return [];
     },
+    async defaultExecutionOptions() { return null; },
   },
 };
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { createRestBeats } from "./restBeats";
 
 const CREW_BEAT_MS = 320;
 const CREW_MAX_LIVE = 3;
@@ -39,8 +40,11 @@ interface Member {
   width: number;
   loop: CrewLoop | null;
   sprite: SpriteClip | null;
+  rest: SpriteClip | null;
   visible: boolean;
   entering: boolean;
+  resting: boolean;
+  leaveRest: (() => void) | null;
   playing: Animation[];
   pending: object | null;
 }
@@ -50,6 +54,12 @@ let observer: IntersectionObserver | null = null;
 let reduced: MediaQueryList | null = null;
 let enabled = true;
 let electing = false;
+const restBeats = createRestBeats({
+  now: () => performance.now(),
+  random: () => Math.random(),
+  setTimer: (run, ms) => window.setTimeout(run, ms),
+  clearTimer: timer => window.clearTimeout(timer as number),
+});
 
 function motionAllowed(): boolean {
   return enabled && document.visibilityState === "visible" && !reduced?.matches;
@@ -124,8 +134,8 @@ function playSprite(member: Member, clip: SpriteClip, iterations: number, done?:
       showSheet(member.element, null);
       member.playing = member.playing.filter(item => item !== animation);
       done();
-    }, () => done());
-  }, () => done?.());
+    }, () => { if (member.pending === token) done(); });
+  }, () => { if (member.pending === token) done?.(); });
 }
 
 function startLoop(member: Member, phase: number): void {
@@ -148,6 +158,8 @@ function startLoop(member: Member, phase: number): void {
 
 function stopLoop(member: Member): void {
   member.pending = null;
+  member.entering = false;
+  member.resting = false;
   for (const animation of member.playing) animation.cancel();
   member.playing = [];
   if (member.sprite || member.element.classList.contains("crew-playing")) showSheet(member.element, null);
@@ -158,12 +170,31 @@ function chosen(candidates: Member[]): Member[] {
   return [...candidates].sort((a, b) => b.width - a.width || inDocumentOrder(a, b)).slice(0, CREW_MAX_LIVE);
 }
 
+function restBeat(member: Member): void {
+  if (!member.rest || !member.visible || !motionAllowed() || member.entering || member.resting || member.playing.length) return;
+  member.resting = true;
+  playSprite(member, member.rest, 1, () => { member.resting = false; });
+}
+
+function syncRest(member: Member, allowed: boolean): void {
+  const wanted = allowed && member.visible && !!member.rest && members.has(member.element);
+  if (wanted && !member.leaveRest) member.leaveRest = restBeats.join(() => restBeat(member));
+  else if (!wanted && member.leaveRest) {
+    member.leaveRest();
+    member.leaveRest = null;
+  }
+}
+
 function elect(): void {
   electing = false;
-  const candidates = motionAllowed() ? [...members.values()].filter(member => member.loop && member.visible) : [];
+  const allowed = motionAllowed();
+  const candidates = allowed ? [...members.values()].filter(member => member.loop && member.visible) : [];
   const next = chosen(candidates);
   for (const member of members.values()) {
-    if (member.playing.length && !next.includes(member)) stopLoop(member);
+    syncRest(member, allowed);
+    if (!member.playing.length || next.includes(member)) continue;
+    if ((member.entering || member.resting) && member.visible && allowed) continue;
+    stopLoop(member);
   }
   next.forEach((member, index) => {
     if (!member.playing.length && !member.entering) startLoop(member, index % PHASES);
@@ -194,23 +225,28 @@ function start(): void {
 
 function join(element: CrewElement): () => void {
   start();
-  const member: Member = { element, width: 0, loop: null, sprite: null, visible: false, entering: false, playing: [], pending: null };
+  const member: Member = { element, width: 0, loop: null, sprite: null, rest: null, visible: false, entering: false, resting: false, leaveRest: null, playing: [], pending: null };
   members.set(element, member);
   observer!.observe(element);
   return () => {
     observer!.unobserve(element);
     members.delete(element);
+    syncRest(member, false);
     stopLoop(member);
     requestElection();
   };
 }
 
-function setLoop(element: CrewElement, loop: CrewLoop | null, sprite: SpriteClip | null): void {
+function setLoop(element: CrewElement, loop: CrewLoop | null, sprite: SpriteClip | null, rest: SpriteClip | null): void {
   const member = members.get(element);
-  if (!member || (member.loop === loop && member.sprite?.sheet === sprite?.sheet && member.sprite?.every === sprite?.every)) return;
-  stopLoop(member);
+  if (!member) return;
+  const sameLoop = member.loop === loop && member.sprite?.sheet === sprite?.sheet && member.sprite?.every === sprite?.every;
+  const sameRest = member.rest?.sheet === rest?.sheet;
+  if (sameLoop && sameRest) return;
+  if (!sameLoop || member.resting) stopLoop(member);
   member.loop = loop;
   member.sprite = sprite;
+  member.rest = rest;
   requestElection();
 }
 
@@ -245,7 +281,7 @@ export function setCrewMotionEnabled(on: boolean): void {
   requestElection();
 }
 
-export function useCrewMotion(ref: RefObject<CrewElement | null>, { loop, pose, sprite = null, enter = null }: { loop: CrewLoop | null; pose?: string; sprite?: SpriteClip | null; enter?: SpriteClip | null }): void {
+export function useCrewMotion(ref: RefObject<CrewElement | null>, { loop, pose, sprite = null, enter = null, rest = null }: { loop: CrewLoop | null; pose?: string; sprite?: SpriteClip | null; enter?: SpriteClip | null; rest?: SpriteClip | null }): void {
   const joined = useRef<{ element: CrewElement; leave: () => void } | null>(null);
   const seen = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -254,7 +290,7 @@ export function useCrewMotion(ref: RefObject<CrewElement | null>, { loop, pose, 
       joined.current?.leave();
       joined.current = element ? { element, leave: join(element) } : null;
     }
-    if (element) setLoop(element, loop, loop === "sprite" ? sprite : null);
+    if (element) setLoop(element, loop, loop === "sprite" ? sprite : null, rest);
   });
   useEffect(() => () => {
     joined.current?.leave();
