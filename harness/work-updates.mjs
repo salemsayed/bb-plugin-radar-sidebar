@@ -29,6 +29,9 @@ export async function checkUpdates({ page, width, show, shot, tap, button, refet
     const gap = { ...receipt, id: missing.id, state: "sent", unconfirmed: true };
     const old = { ...replied, id: "old", closedAt: at - 86400000, body: { question: "Previous roster?" } };
     const labChat = world.overview.bots.find(bot => bot.key === "lab")?.chat ?? "thr_chat_lab";
+    const worker = world.sidebarThreads.find(row => row.displayTitle.startsWith("Draft release notes"));
+    Object.assign(worker, { displayTitle: "Check the mobile release", parentThreadId: labChat, lifecycleOwnerThreadId: labChat, projectId: "proj_lab" });
+    world.overview.workerRequests = [{ thread: worker.id, at: at - 240000, text: "Open since 13:36 (4m) · Poll the iOS build queue" }];
     world.sidebarThreads = [...world.sidebarThreads, {
       id: "thr_failed_worker",
       displayTitle: "Failed build check",
@@ -71,6 +74,10 @@ export async function checkUpdates({ page, width, show, shot, tap, button, refet
   await chat.filter({ hasText: "Checking Friday’s meetings for conflicts" }).waitFor();
   assert.deepEqual(await reads(), [["thr_chat_chief"]]);
   assert.ok(await chat.evaluate(node => node.scrollHeight <= node.clientHeight + 1));
+  const request = page.locator(".home-running .home-request");
+  await request.scrollIntoViewIfNeeded();
+  assert.equal(await request.innerText(), "Open since 13:36 (4m) · Poll the iOS build queue");
+  assert.ok(await request.evaluate(n => n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1));
   await shot("updates-running-open");
   await page.evaluate(() => {
     const world = window.harnessWorld();

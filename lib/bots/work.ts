@@ -31,7 +31,7 @@ export type WorkBoard = z.infer<typeof workBoard>;
 export type WorkRow = {
   id: string; thread: string; owner: string; title: string; text: string; state: string;
   bot: string; kind: "handoff" | "work" | "decision" | "worker" | "desk";
-  activeChat?: boolean;
+  activeChat?: boolean; request?: string;
   phase?: "active" | "waiting" | "blocked" | "completed" | "cancelled";
   detail?: string; evidence?: string | null; link?: string | null; hidden?: boolean;
   revision?: number; original?: { thread: string; seq: number };

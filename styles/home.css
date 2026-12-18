@@ -244,6 +244,7 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+.home-request { font-size: 13px; line-height: 18px; margin-block: 2px; overflow-wrap: anywhere; white-space: normal; }
 .home-line-body small {
   display: flex;
   gap: 4px 8px;

@@ -122,6 +122,12 @@ export function homeTimeline(waits: Waits, overview: Overview | null, board: Wor
       if (entry) activity.push(entry);
     }
   }
+  for (const row of activity) {
+    if (row.bot !== "lab" || row.hidden || row.result || row.risk) continue;
+    const request = overview?.workerRequests?.find(item => item.thread === row.thread);
+    if (request && (row.kind === "work" || row.kind === "worker" && row.state === "Running" && request.at >= row.at))
+      row.request = request.text;
+  }
   const timeline = linkJobs(review, activity.sort(newestFirst));
   const warnings = timeline.updates.filter(row => row.risk);
   const running = timeline.updates.filter(row => !row.risk && row.kind === "worker" && !row.result).sort(newestFirst);

@@ -107,6 +107,7 @@ export function ActivityLine({ row, now, open, selected, pick, onFind, scoped, w
     {scoped ? null : <BotFace botKey={row.bot} name={row.owner} size={24} />}
     <span className="home-line-body">
       {row.kind === "desk" ? <DeskTitle title={row.title} /> : <bdi dir="auto">{detailTitle ? label(row, now) : plainText(row.title)}</bdi>}
+      {row.request ? <span className="home-request">{row.request}</span> : null}
       <small>{scoped ? null : <b>{shortBotName(row.owner)}</b>}
         {detailTitle ? null : <span>{label(row, now)}{duration ? " · " + duration : null}</span>}
         <time dateTime={new Date(row.at).toISOString()}>{clock(row.at, now)}</time>

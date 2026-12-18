@@ -83,7 +83,9 @@ export const parkedReview = z.object({
 
 export type ParkedReview = z.infer<typeof parkedReview>;
 
-export const overview = z.object({ bots: z.array(botOverview), version: z.number(), parked: rowsOf(parkedReview).catch([]).optional() });
+export const overview = z.object({
+  workerRequests: z.array(z.object({ thread: z.string(), at: z.number(), text: z.string().max(340) })).optional().catch(undefined),
+  bots: z.array(botOverview), version: z.number(), parked: rowsOf(parkedReview).catch([]).optional() });
 
 export const version = z.object({ version: z.number() });
 
