@@ -1,5 +1,5 @@
 import { remainingDesk } from "./waits";
-import { SALEM, type DirectoryBot, type Overview, type Queue } from "./shapes";
+import { SALEM, type DirectoryBot, type Overview, type Queue, type TabCounts } from "./shapes";
 
 export interface RosterBot {
   key: string;
@@ -12,6 +12,7 @@ export interface RosterBot {
   deskThreadIds: string[];
   actionableNeeds: number;
   unseenAttention: number;
+  tabCounts?: TabCounts;
 }
 
 export function rosterOf(directory: readonly DirectoryBot[] | null, overview: Overview | null, queue: Queue | null): RosterBot[] {
@@ -38,6 +39,7 @@ export function rosterOf(directory: readonly DirectoryBot[] | null, overview: Ov
       actionableNeeds: (row?.open.length ?? 0) + mine.filter(desk => remainingDesk(desk, overview)).length,
       unseenAttention: row?.closedUnseen.filter(item => item.waitsOn === SALEM).length ?? 0,
     };
+    if (row?.tabCounts && !bot.private && !entry?.private) bot.tabCounts = row.tabCounts;
     return [{ bot, index }];
   });
   return bots.sort((a, b) => a.bot.order - b.bot.order || a.index - b.index).map(({ bot }) => bot);

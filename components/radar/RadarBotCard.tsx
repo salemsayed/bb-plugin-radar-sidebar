@@ -3,6 +3,8 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { STATE_LABELS, shortBotName, type BotState, type Pulse } from "./bots";
 import { BotAvatar } from "./BotAvatar";
+import type { TabCounts } from "@/lib/bots/shapes";
+import { TabCountLine, tabSummary } from "./TabCounts";
 import { botActivityText, type BotActivity } from "./botScope";
 import type { GroupHeaderData } from "./RadarGroupHeader";
 
@@ -13,6 +15,7 @@ interface Props {
   hue: number;
   state: BotState;
   activity?: BotActivity;
+  tabCounts?: TabCounts;
   pulse: Pulse | null;
   group: GroupHeaderData;
   isCollapsed: boolean;
@@ -28,7 +31,7 @@ interface Props {
  * context window does (rollover at 75%), the state, and the one line that
  * matters from its last reply. Workers fold underneath like any family.
  */
-export function RadarBotCard({ thread, name, botKey, hue, state, activity, pulse, group, isCollapsed, hasChildren, timeText, motion, onToggle, onNavigate }: Props) {
+export function RadarBotCard({ thread, name, botKey, hue, state, activity, tabCounts, pulse, group, isCollapsed, hasChildren, timeText, motion, onToggle, onNavigate }: Props) {
   const label = STATE_LABELS[state];
   const short = shortBotName(name);
   const line = pulse?.subject || "No reply yet";
@@ -40,7 +43,7 @@ export function RadarBotCard({ thread, name, botKey, hue, state, activity, pulse
       style={{ "--bot-hue": hue } as React.CSSProperties}
       data-thread-id={thread.id}
     >
-      <a className="radar-bot-main" href={thread.href} onClick={() => onNavigate()} aria-label={`${name}, ${label.text}${activity ? ` · ${botActivityText(activity)}` : ""}`} title={line}>
+      <a className="radar-bot-main" href={thread.href} onClick={() => onNavigate()} aria-label={`${name}, ${label.text}${activity ? ` · ${botActivityText(activity)}` : ""}${tabCounts ? ` · ${tabSummary(tabCounts)}` : ""}`} title={line}>
         <BotAvatar botKey={botKey} name={name} context={context} unread={activity?.unread ?? thread.isUnread} updates={activity?.updates} motion={motion} orbit={state === "working"} />
         <span className="radar-bot-body">
           <span className="radar-bot-head">
@@ -50,6 +53,7 @@ export function RadarBotCard({ thread, name, botKey, hue, state, activity, pulse
           </span>
           {activity ? <span className="radar-bot-facts">{botActivityText(activity)}</span> : null}
           <span className="radar-bot-line">{line}</span>
+          {tabCounts ? <TabCountLine counts={tabCounts} /> : null}
         </span>
       </a>
       {hasChildren ? (

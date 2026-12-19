@@ -662,6 +662,7 @@ export function RadarGroupList({
               thread={root}
               name={bot?.name ?? root.displayTitle}
               botKey={bot?.key ?? root.id}
+              tabCounts={bot?.tabCounts}
               hue={style.hue}
               motion={settings.motion}
               activity={

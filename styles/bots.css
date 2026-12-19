@@ -177,3 +177,17 @@
   color: var(--muted-foreground);
   white-space: normal;
 }
+.radar-tab-counts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 9px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 16px;
+}
+.radar-tab-counts > span { white-space: nowrap; }
+.radar-tab-counts [data-mine] { color: var(--stage-news, var(--foreground)); font-weight: 600; }
+.stage-bots:not([data-compact]) .stage-chat:has(.radar-tab-counts) { height: auto; min-height: 64px; padding-block-end: 6px; }
+.stage-bots[data-compact] .radar-tab-counts { justify-content: center; column-gap: 0; font-size: 11px; line-height: 13px; }
+.stage-bots[data-compact] .radar-tab-counts > span + span::before { content: "·"; padding-inline: 2px; }

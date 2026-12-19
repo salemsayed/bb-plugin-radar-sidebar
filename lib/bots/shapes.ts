@@ -62,8 +62,13 @@ function rowsOf<T extends z.ZodType>(row: T) {
 
 const items = rowsOf(item);
 
+const count = z.number().int().nonnegative();
+const tabCounts = z.object({ salem: count, person: count, bot: count });
+export type TabCounts = z.infer<typeof tabCounts>;
+
 export const botOverview = z.object({
   key: text,
+  tabCounts: tabCounts.optional().catch(undefined),
   name: text,
   chat: text,
   private: z.boolean().default(false),

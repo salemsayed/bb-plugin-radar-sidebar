@@ -24,6 +24,7 @@ import { useBotGrid } from "./useBotGrid";
 import { cellStyle, gridStyle } from "./botGrid";
 import { textWidth } from "./textWidth";
 import { StageFace, type StagePose } from "./StageFace";
+import { TabCountLine, tabSummary } from "./TabCounts";
 import { useRailHomeCurrent } from "./useRailHomeCurrent";
 import type { RowLook } from "./botLook";
 import { boardRows, ownerOf, type BoardRow } from "./board";
@@ -61,7 +62,8 @@ function StageRow({ bot, compact, look, face, current, here, marked, opening, un
   const label = compact ? compactLabel(bot.name) : name;
   const full = look.ask ? `${look.line}: ${look.ask}` : [look.whole ?? look.line, look.extra].filter(Boolean).join(" · ");
   const when = look.time === "<1m" ? "last reply under a minute ago" : look.time ? `last reply ${look.time} ago` : "";
-  const spoken = [unread ? "new reply" : "", full, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
+  const tabs = bot.tabCounts ? tabSummary(bot.tabCounts) : "";
+  const spoken = [unread ? "new reply" : "", full, tabs, when, here ? "you are in one of its chats" : ""].filter(Boolean).join(", ");
   const row = (element: Element) => element.closest<HTMLElement>(".stage-row") ?? (element as HTMLElement);
   const [hover, setHover] = useState(false);
   return <div className="stage-row" data-bot={bot.key} data-tone={look.tone} data-kind={look.kind} data-current={current || undefined} data-here={here && !current || undefined}
@@ -83,7 +85,7 @@ function StageRow({ bot, compact, look, face, current, here, marked, opening, un
         }
       }}>
       <button type="button" className="stage-chat" data-rove={bot.key} aria-current={marked && (current || here) ? "page" : undefined} aria-busy={opening || undefined}
-        aria-label={`${name}: ${sentenceEnd(spoken)} Open chat. ${compact ? "Shift F10" : "Right arrow"} for its work and settings`} aria-keyshortcuts={compact ? "Shift+F10" : "ArrowRight"} title={full} onClick={onChat}>
+        aria-label={`${name}: ${sentenceEnd(spoken)} Open chat. ${compact ? "Shift F10" : "Right arrow"} for its work and settings`} aria-keyshortcuts={compact ? "Shift+F10" : "ArrowRight"} title={tabs ? `${full}\n${tabs}` : full} onClick={onChat}>
         <span className="stage-figure">
           <StageFace botKey={bot.key} name={bot.name} pose={face} size={compact ? 36 : 88} bare />
         </span>
@@ -97,6 +99,7 @@ function StageRow({ bot, compact, look, face, current, here, marked, opening, un
               </span>}
           </span>
           {compact ? null : <FitLine look={look} />}
+          {bot.tabCounts ? <TabCountLine counts={bot.tabCounts} compact={compact} /> : null}
         </span>
       </button>
       <button type="button" className="stage-more" tabIndex={-1} aria-haspopup="dialog" aria-expanded={panelOpen}
