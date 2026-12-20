@@ -19,6 +19,7 @@ import { useListSettings } from "./useListSettings";
 import { BotsView } from "./BotsView";
 import { CLOCK_STEP_MS, clockNow } from "./botLook";
 import { AnswerDrafts } from "./needs/Drafts";
+import { setCrewMotionEnabled } from "./crew/motion";
 import { useBotRoster, useBotsLive, useWaits, waitingThreads } from "@/lib/bots/live";
 
 
@@ -29,7 +30,8 @@ const RadarThreadsList = experimental_lazy(() =>
 );
 
 export function RadarThreadList(props: PluginThreadListProps) {
-  const { botsSwitch } = useListSettings();
+  const { botsSwitch, motion } = useListSettings();
+  useEffect(() => { setCrewMotionEnabled(motion); }, [motion]);
   return botsSwitch ? <RadarSwitchedList {...props} /> : <RadarThreadsList {...props} />;
 }
 

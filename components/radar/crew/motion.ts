@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { createRestBeats } from "./restBeats";
 
 const CREW_BEAT_MS = 320;
@@ -275,9 +275,25 @@ function playEnter(element: CrewElement, pose: string, sprite: SpriteClip | null
   });
 }
 
+const motionListeners = new Set<() => void>();
+
+export function crewMotionEnabled(): boolean {
+  return enabled;
+}
+
+export function subscribeCrewMotion(listener: () => void): () => void {
+  motionListeners.add(listener);
+  return () => { motionListeners.delete(listener); };
+}
+
+export function useCrewMotionEnabled(): boolean {
+  return useSyncExternalStore(subscribeCrewMotion, crewMotionEnabled, crewMotionEnabled);
+}
+
 export function setCrewMotionEnabled(on: boolean): void {
   if (enabled === on) return;
   enabled = on;
+  for (const listener of motionListeners) listener();
   requestElection();
 }
 

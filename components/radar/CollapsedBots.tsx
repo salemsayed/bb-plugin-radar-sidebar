@@ -8,6 +8,7 @@ import { OPEN_THREADS_EVENT, THREADS_OPEN_KEY } from "./ThreadsSection";
 import { writeStored } from "./useListSettings";
 import { Isolated } from "./Isolated";
 import { sentenceEnd } from "./displayText";
+import { useCrewMotionEnabled } from "./crew/motion";
 
 export interface CollapsedBot {
   key: string;
@@ -171,6 +172,7 @@ export function CollapsedBots({ root, bots, threads, scope, onOpen }: {
   onOpen: (threadId: string) => void;
 }) {
   const place = useCollapsedPlace(root);
+  const motion = useCrewMotionEnabled();
   const list = useRef<HTMLElement>(null);
   const badgeId = useId();
   const [tip, setTip] = useState<Tip | null>(null);
@@ -201,16 +203,16 @@ export function CollapsedBots({ root, bots, threads, scope, onOpen }: {
   });
   const threadsTip = threads ? (threads.text || (threads.count !== null ? `${threads.count} ${threads.count === 1 ? "thread" : "threads"}` : "")) : "";
   return <>
-    {createPortal(<nav ref={list} className="radar-rail-bots" data-bb-plugin={scope} aria-label="Bots"
+    {createPortal(<nav ref={list} className="radar-rail-bots" data-bb-plugin={scope} data-motion={motion ? undefined : "off"} aria-label="Bots"
       style={{ top: place.top, bottom: place.bottom, width: place.width } as CSSProperties} onFocus={roving.onFocus} onKeyDown={roving.onKeyDown}>
       {bots.map(bot => <button key={bot.key} type="button" className="radar-rail-bot" data-rove={bot.key} data-current={bot.current || undefined} data-here={bot.here && !bot.current || undefined}
         aria-current={bot.current || bot.here ? "page" : undefined} aria-label={`${sentenceEnd(spoken(bot))} Open chat`}
         style={{ "--bot-hue": botStyle(bot.key, bot.name).hue } as CSSProperties} onClick={() => { hide(); onOpen(bot.threadId); }}
         {...tipProps(bot.name, [[bot.needs ? `${bot.needs} ${bot.needs === 1 ? "question" : "questions"} for you` : "", bot.unread ? "new reply" : ""].filter(Boolean).join(" · ").replace(/^n/, "N"), bot.status])}>
         <StageFace botKey={bot.key} name={bot.name} pose={bot.pose} size={30} bare />
-        {bot.needs ? <span className="radar-rail-needs" aria-hidden="true">{bot.needs}</span> : null}
+        {bot.needs ? <span key={`needs-${bot.needs}`} className="radar-rail-needs" aria-hidden="true">{bot.needs}</span> : null}
         {bot.unread ? <span className="radar-rail-unread" data-with-needs={bot.needs ? "" : undefined} aria-hidden="true" /> : null}
-        {bot.working ? <span className="radar-rail-working" aria-hidden="true" /> : null}
+        {bot.working ? <span className="radar-rail-working" aria-hidden="true"><i /><i /><i /></span> : null}
       </button>)}
       {threads ? <button type="button" className="radar-rail-threads" data-rove="radar-threads" data-tone={threads.tone ?? undefined}
         aria-label={`Other threads${threadsTip ? `, ${threadsTip}` : ""}. Show in the sidebar`}

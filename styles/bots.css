@@ -84,6 +84,7 @@
 .radar-bot-card.radar-bot-working .radar-bot-ring-track { stroke: color-mix(in srgb, var(--bot-color) 45%, transparent); }
 @media (prefers-reduced-motion: no-preference) {
   .radar-bot-motion.radar-bot-working .radar-bot-ring-fill { stroke-dasharray: 22 85; stroke-dashoffset: 0; }
+  .radar-bot-avatar-motion .radar-bot-attention-badge[data-badge="?"] { animation: radar-nudge .56s linear; }
 }
 .radar-bot-toggle {
   display: flex; align-items: center; gap: 4px; padding: 0 4px; border: 0; border-radius: 6px;
