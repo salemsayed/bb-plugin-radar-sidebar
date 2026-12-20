@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type CrewShape = "personal" | "home" | "bricks" | "work" | "erbareeq" | "store" | "lab" | "security" | "chief" | "redflag" | "factory" | "support" | "goldie" | "generic";
+export type CrewShape = "personal" | "home" | "bricks" | "work" | "erbareeq" | "store" | "lab" | "security" | "chief" | "redflag" | "factory" | "support" | "generic";
 export type CrewLook = "idle" | "working" | "asking" | "waiting" | "checking" | "stuck" | "done" | "asleep";
 export type CrewTab = "question" | "clock" | "lens" | "alert" | "letter" | "sleep" | "confetti";
 export type CrewHands = "raised" | "cheer";
@@ -8,7 +8,7 @@ export type CrewDetail = "glyph" | "face" | "figure";
 export interface CrewPaper { paper: string; shade: string; tint: string }
 
 const HUE: Record<Exclude<CrewShape, "generic">, number> = {
-  personal: 212, home: 146, bricks: 24, work: 268, erbareeq: 44, store: 95, lab: 335, security: 185, chief: 300, redflag: 354, factory: 236, support: 68, goldie: 50,
+  personal: 212, home: 146, bricks: 24, work: 268, erbareeq: 44, store: 95, lab: 335, security: 185, chief: 300, redflag: 354, factory: 236, support: 68,
 };
 const TAKEN_HUES = Object.values(HUE);
 const HUE_CLEARANCE = 20;
@@ -26,7 +26,6 @@ const PAPER: Record<Exclude<CrewShape, "generic">, CrewPaper> = {
   redflag: { paper: "hsl(354 76% 53%)", shade: "hsl(353 70% 34%)", tint: "hsl(2 96% 80%)" },
   factory: { paper: "hsl(234 54% 56%)", shade: "hsl(238 52% 34%)", tint: "hsl(228 92% 82%)" },
   support: { paper: "hsl(66 74% 41%)", shade: "hsl(76 70% 23%)", tint: "hsl(58 100% 74%)" },
-  goldie: { paper: "hsl(45 96% 55%)", shade: "hsl(34 82% 36%)", tint: "hsl(50 100% 80%)" },
 };
 const ASLEEP: CrewPaper = { paper: "hsl(258 8% 60%)", shade: "hsl(258 10% 40%)", tint: "hsl(258 12% 78%)" };
 
@@ -41,7 +40,6 @@ const BLUE = "#3d6ff2";
 const BLUE_SHADE = "#2847a8";
 const MINT = "#35c486";
 const ROSE = "#ff6b9a";
-const DOT = "#ff4f97";
 const GLASS = "#cfe4ff";
 const HAZE = "#8e889a";
 const SLATE_SHADE = "#3f3a4a";
@@ -189,15 +187,6 @@ const SHAPES: Record<CrewShape, Shape> = {
       {detail === "glyph" ? null : <g fill="none" stroke={paper.tint} strokeLinecap="round"><path d="M8.8 30c0 4 2.4 6 6.2 6" strokeWidth="1.6" /><path d="M15.4 36h1.4" strokeWidth="3" /></g>}
       <g fill={paper.tint} stroke={paper.shade} strokeWidth="0.8"><rect x="6.2" y="20.4" width="5.2" height="10.4" rx="2.6" /><rect x="36.6" y="20.4" width="5.2" height="10.4" rx="2.6" /></g>
     </>,
-  },
-  goldie: {
-    d: "M24 41C14.5 34.5 7.5 27.5 7.5 19A8.3 8.3 0 1 1 24 17.7A8.3 8.3 0 1 1 40.5 19C40.5 27.5 33.5 34.5 24 41Z",
-    face: [24, 27.4],
-    crop: [5.8, 8, 36.4],
-    front: (_, detail) => <g fill={DOT}>{(detail === "glyph"
-      ? [[14.6, 16.8, 2], [31.6, 15.2, 2], [24, 37.9, 1.3]]
-      : [[14, 17, 1.4], [19.6, 13.6, 1], [30.2, 14.2, 1.4], [35.8, 19.6, 1.1], [11.6, 23.4, 1], [36.4, 25.8, 0.9], [24, 38.4, 0.9], [24, 20.2, 0.8]]
-    ).map(([x, y, r]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} />)}</g>,
   },
   generic: {
     d: "M24 12.5c9.4 0 15 5.4 15 14v4c0 7.4-6 11-15 11S9 37.9 9 30.5v-4c0-8.6 5.6-14 15-14Z",

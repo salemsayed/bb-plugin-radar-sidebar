@@ -109,7 +109,7 @@ export function shortBotName(name: string): string {
 
 export type BotMascot = CrewShape;
 const EMOJI: Record<Exclude<CrewShape, "generic">, string> = {
-  personal: "🧭", home: "🏠", bricks: "🧱", work: "💼", erbareeq: "⚡", store: "🛒", security: "🛡️", lab: "🧪", chief: "📋", redflag: "🚩", factory: "🏭", support: "🎧", goldie: "💛",
+  personal: "🧭", home: "🏠", bricks: "🧱", work: "💼", erbareeq: "⚡", store: "🛒", security: "🛡️", lab: "🧪", chief: "📋", redflag: "🚩", factory: "🏭", support: "🎧",
 };
 export interface BotStyle { emoji: string; hue: number; mascot: BotMascot }
 export function botStyle(key: string, _name?: string): BotStyle {

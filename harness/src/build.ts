@@ -15,7 +15,6 @@ export const BOTS = [
   { key: "security", name: "Security Bot" },
   { key: "factory", name: "Factory Bot" },
   { key: "support", name: "Support Bot" },
-  { key: "goldie", name: "Goldie Bot" },
 ] as const;
 export type BotKey = typeof BOTS[number]["key"];
 const EXTRA_BOTS = ["Atlas", "Nova", "Orbit", "Pixel", "Echo"].map(name => ({ key: name.toLowerCase(), name: `${name} Bot` }));

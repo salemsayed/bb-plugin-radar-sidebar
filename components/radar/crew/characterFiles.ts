@@ -94,25 +94,6 @@ export const CHARACTER_FILES: Readonly<Record<string, Readonly<Record<string, st
     "working-still": "cbd72c923e",
     "working": "283fc7c442"
   },
-  "goldie": {
-    "asking-still": "5874b1e6ef",
-    "asking": "2667b46d3b",
-    "asleep-still": "3c1fa29ac9",
-    "asleep": "fc1fd57a36",
-    "desk-still": "cf4a4b8d45",
-    "desk": "6e3ef406cf",
-    "done-still": "5e252e3789",
-    "done": "15a8aae1ee",
-    "idle-still": "479add031f",
-    "idle": "f7a5d0a9c5",
-    "offline-still": "e132232170",
-    "stuck-still": "a9fd4a7661",
-    "stuck": "40022ae76c",
-    "waiting-still": "990e585fa3",
-    "waiting": "da34b9d64a",
-    "working-still": "c511541814",
-    "working": "a680e9128a"
-  },
   "home": {
     "asking-still": "dbca258f27",
     "asking": "77f8c28e0d",
